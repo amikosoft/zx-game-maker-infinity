@@ -5,11 +5,18 @@ import json
 import math
 from collections import defaultdict
 import os
+import re
 from pathlib import Path
 from pprint import pprint
 import subprocess
 import sys
 import shutil
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from configuration.project import getProjectFolder
+from builder.MapProperties import spritesDrawModeFrom, gameModeFrom, withRenamedProperties
+from builder.JumpTypes import jumpArrayFor
+from builder.HudLayout import writeConfigDefines, loadLayout, configConstants, TITLE_LAYOUT_FILE, TITLE_ELEMENTS, loadModeChars, modeCharDefines, REDEFINE_LAYOUT_FILE, REDEFINE_ELEMENTS
 
 # create function to get os separator
 def getOsSeparator():
@@ -18,7 +25,8 @@ def getOsSeparator():
     else:
         return "/"
     
-SCREENS_FOLDER = str(Path("../assets/screens/")) + getOsSeparator()
+SCREENS_FOLDER = str(Path(getProjectFolder(), "assets", "screens")) + getOsSeparator()
+LANGS_FOLDER = Path(getProjectFolder(), "langs")
 
 def exitWithErrorMessage(message):
     print('\n\n=====================================================================================')
@@ -46,6 +54,7 @@ screenPixelsWidth = screenWidth * tileWidth
 screenPixelsHeight = screenHeight * tileHeight
 
 spriteTileOffset = 0
+spriteAltTileOffset = 0
 darkTilesOffset = 0
 
 maxEnemiesPerScreen = 3
@@ -60,16 +69,25 @@ screenAnimatedTiles = defaultdict(dict)
 
 ammoTile = 0
 keyTile = 0
+keyEndTile = 0
 itemTile = 0
 doorTile = 0
+doorEndTile = 0
+frontTile = 0
+frontEndTile = 0
 lifeTile = 0
 flagTile = 0
 coinTile = 0
+keyboardTile = 0
+keyboardEnabled = False
 
 breakableTile = 0
 unlockableTile = 0
 teleportTile = 0
 switcherTile = 0
+changerTile = 0
+shieldTile = 0
+weaponTile = 0
 
 dropTile = 0
 trampolinTile = 0
@@ -95,6 +113,8 @@ for tileset in data['tilesets']:
                 flagTile = tile['id']
             if tile['type'] == 'coin':
                 coinTile = str(tile['id'])
+            if tile['type'] == 'keyboard':
+                keyboardTile = str(tile['id'])
             if tile['type'] == 'breakable':
                 breakableTile = tile['id']
             if tile['type'] == 'unlockable':
@@ -103,14 +123,28 @@ for tileset in data['tilesets']:
                 teleportTile = tile['id']
             if tile['type'] == 'switcher':
                 switcherTile = str(tile['id'])
+            if tile['type'] == 'changer':
+                changerTile = str(tile['id'])
+            if tile['type'] == 'shield':
+                shieldTile = str(tile['id'])
+            if tile['type'] == 'weapon':
+                weaponTile = tile['id']
             if tile['type'] == 'ammo':
                 ammoTile = str(tile['id'])
             if tile['type'] == 'key':
                 keyTile = str(tile['id'])
+            if tile['type'] == 'key_end':
+                keyEndTile = tile['id']
             if tile['type'] == 'item':
                 itemTile = str(tile['id'])
             if tile['type'] == 'door':
                 doorTile = str(tile['id'])
+            if tile['type'] == 'door_end':
+                doorEndTile = tile['id']
+            if tile['type'] == 'front':
+                frontTile = tile['id']
+            if tile['type'] == 'front_end':
+                frontEndTile = tile['id']
             if tile['type'] == 'life':
                 lifeTile = str(tile['id'])
             if tile['type'] == 'trampolin':
@@ -134,6 +168,9 @@ for tileset in data['tilesets']:
                 damageTiles.append(tile['id'])
     elif tileset['name'] == 'sprites':
         spriteTileOffset = tileset['firstgid']
+    elif tileset['name'] == 'sprites alt':
+        # mismos ids que 'sprites': el indice dentro del tileset es el mismo
+        spriteAltTileOffset = tileset['firstgid']
     elif tileset['name'] == 'dark tileset':
         darkTilesOffset = tileset['firstgid'] - 1
 
@@ -150,6 +187,7 @@ if spriteTileOffset == 0:
 gameName = 'Game Name'
 initialLife = 40
 goalItems = 2
+goalItemsMode = "manual"
 damageAmount = 5
 lifeAmount = 5
 bulletDistance = 0
@@ -166,20 +204,16 @@ shootingPreventJump = False
 shouldKillEnemies = 0
 
 shouldPickUpItems = False
-enabled128K = 1
 hiScore = False
 
 initialScreen = 2
 initialMainCharacterX = 8
 initialMainCharacterY = 8
 
-spritesMergeModeXor = 0
 spritesWithColors = 0
 
 backgroundAttribute = 7
 
-animatePeriodMain = 3
-animatePeriodEnemy = 3
 animatePeriodTile = 10
 
 password = ""
@@ -188,7 +222,6 @@ gameView = 'side'
 
 jumpOnEnemies = 0
 killJumpingOnTop = 0
-laddersEnabled = False
 
 checkpointsEnabled = False
 
@@ -205,6 +238,7 @@ bright = 0
 
 borderDamageColor = 0
 
+doorsEnabled = False
 keysEnabled = 1
 itemsEnabled = 1
 
@@ -222,6 +256,9 @@ redefineKeysEnabled = 0
 
 idleTime = 0
 
+secondCharacter = "disabled"
+spritesAlternativeMode = "screens"
+
 arcadeMode = 0
 levelsMode = 0
 
@@ -232,6 +269,7 @@ gravityLow = False
 duobleJump = False
 jumpWalls = False
 jumpType = 'constant'
+jumpCustomArray = None
 jumpCancelAllowed = False
 jumpArrayCount = 6
 jumpArray = "{-2, -2, -2, -2, -2, 0}"
@@ -246,6 +284,7 @@ enemiesShootDirection = 'all'
 enemiesBulletCollision = True
 enemiesPursuitCollide = True
 enemiesShootSpeed = 2
+enemiesShootCooldown = 0
 enemiesShootingLookAtPlayer = False
 enemiesShootOnlyLookingPlayer = False
 enemiesSound = False
@@ -264,6 +303,10 @@ bulletsCollisionWithBullets = False
 messagesEnabled = False
 enemiesAlertDistance = 10
 bulletType = 'bullet'
+shootingMode = 'bullet'
+swordFrames = 4
+weaponNeedsItem = False
+weaponOnce = False
 bulletDisableCollisions = False
 platformMoveable = False
 adventureTexts = False
@@ -275,12 +318,13 @@ adventureTextsShowTiles = False
 adventureTextsSound = False
 adventureTextsBackgroundColor = 0
 
-unshiftedGraphics = False
 transpasableItems = 16
 screenAttributesEnabled = False
 
 playerReadyConfirmation = False
-fullChangeScreenAnimation = False
+demoModeEnabled = False
+demoModeIdleSeconds = 15
+demoModeScreenSeconds = 4
 
 ulaPlusValidation = False
 fadeTilesInScreenMax = 0
@@ -304,31 +348,51 @@ gameMapSeparatedRooms = False
 gameMapXAdjustment = 14
 gameMapYAdjustment = 10
 gameMapOnlyVisited = False
+gameMapCurrentChar = "X"
+gameMapColors = {"gameMapColorVisited": 15, "gameMapColorNotVisited": 23, "gameMapColorCompleted": 39}
+gameMapCurrentShowChar = True
 
 multicolorEnabled = False
 multicolorItem = False
 
-jumpFallingSprite = False
-jumpContinous = False
+jumpContinuous = False
+jumpGlide = False
 
 # Hud configuration
 hudShowProtaEnergyBar = False
 hudShowEnemiesEnergyBar = False
+hudShowScreenTitle = False
+screenTitles = {}   # pantalla -> {"title": texto, "title_<idioma>": texto}
+SCREEN_TITLE_LENGTH = 20
 
 hudShowCoinsMessage = True
 hudShowLivesMessage = True
 hudShowItemsMessage = True
+hudShowAllItemsMessage = True
 hudShowAmmoMessage = True
 hudShowKeysMessage = True
 hudShowDoorMessage = True
 hudShowEnemiesWallMessage = True
 hudShowChecksMessage = True
 hudShowBossMessage = True
+hudShowChangerMessage = True
+hudShowShieldMessage = True
+hudShowWeaponMessage = True
+hudShowShieldLostMessage = True
+hudShowDoorCodeMessage = True
+codeAction = "doors"
+soundSteps = False
+soundJump = False
+soundWithMusic = False
+soundStepsTone = "medium"
+soundJumpTone = "medium"
 
 coinsEnabled = False
 coinsForAmmo = 0
 coinsForLives = 0
 coinsForKey = 0
+coinsForShield = 0
+coinsForWeapon = 0
 coinsInitial = 40
 coinsIncrement = 10
 
@@ -339,16 +403,32 @@ finalItemMode = "Always shown"
 
 permanentMovement = 'Disabled'
 
-stepsEnabled = True
 stepsCount = 4
 
 itemsAllBehaviour = "Always shown"
 
 invincibleItemPeriod = 0
 
+bossesEnabled = False
+bossInvinciblePeriod = 0
+
+explorationModeEnabled = False
+explorationModeStart = "arcade"
+levelCompleteBig = False
+levelCompleteFrames = 100
+levelCompleteWait = "time"
+levelCompleteColor = 0
+levelCompleteClear = False
+levelCompleteMusic = False
+levelCompleteMulticolor = False
+levelRestartOnDeath = False
+
 print('\nReading properties from maps.json...')
 
 if 'properties' in data:
+    # propiedades renombradas: los proyectos con el nombre antiguo siguen funcionando
+    data['properties'] = [{'name': name, 'value': value} for name, value in
+                          withRenamedProperties({property['name']: property['value'] for property in data['properties']}).items()]
     for property in data['properties']:
         print(property['name'] + ": " + str(property['value']))
 
@@ -358,6 +438,8 @@ if 'properties' in data:
             consoleMode = property['value']
         elif property['name'] == 'goalItems':
             goalItems = property['value']
+        elif property['name'] == 'goalItemsMode':
+            goalItemsMode = property['value']
         elif property['name'] == 'damageAmount':
             damageAmount = property['value']
         elif property['name'] == 'dropTile':
@@ -384,8 +466,6 @@ if 'properties' in data:
             shouldKillEnemies = 1 if property['value'] else 0
         elif property['name'] == 'shouldPickUpItems':
             shouldPickUpItems = property['value']
-        # elif property['name'] == '128Kenabled':
-        #     enabled128K = 1 if property['value'] else 0
         elif property['name'] == 'hiScore':
             hiScore = property['value']
         elif property['name'] == 'maxEnemiesPerScreen':
@@ -393,16 +473,10 @@ if 'properties' in data:
                 maxEnemiesPerScreen = property['value']
             else:
                 maxEnemiesPerScreen = 8
-        elif property['name'] == 'spritesMergeModeXor':
-            spritesMergeModeXor = 1 if property['value'] else 0
         elif property['name'] == 'spritesWithColors':
             spritesWithColors = 1 if property['value'] else 0
         elif property['name'] == 'backgroundAttribute':
             backgroundAttribute = property['value']
-        elif property['name'] == 'animatePeriodMain':
-            animatePeriodMain = property['value']
-        elif property['name'] == 'animatePeriodEnemy':
-            animatePeriodEnemy = property['value']
         elif property['name'] == 'animatePeriodTile':
             animatePeriodTile = property['value']
         elif property['name'] == 'password':
@@ -437,6 +511,7 @@ if 'properties' in data:
             waitPressKeyAfterLoad = 1 if property['value'] else 0
         elif property['name'] == 'keysEnabled':
             keysEnabled = 1 if property['value'] else 0
+            doorsEnabled = True
         elif property['name'] == 'itemsEnabled':
             itemsEnabled = 1 if property['value'] else 0
         elif property['name'] == 'itemsCountdown':
@@ -455,24 +530,26 @@ if 'properties' in data:
             redefineKeysEnabled = 1 if property['value'] else 0
         elif property['name'] == 'idleTime':
             idleTime = property['value']
-        elif property['name'] == 'arcadeMode':
-            arcadeMode = 1 if property['value'] else 0
-        elif property['name'] == 'levelsMode':
-            levelsMode = 1 if property['value'] else 0
+        elif property['name'] == 'secondCharacter':
+            secondCharacter = property['value']
+        elif property['name'] == 'spritesAlternativeMode':
+            spritesAlternativeMode = property['value']
         elif property['name'] == 'jetPackFuel':
             jetPackFuel = property['value'] 
         elif property['name'] == 'gravityLow':
             gravityLow = property['value'] 
         elif property['name'] == 'jumpType':
             jumpType = property['value']
+        elif property['name'] == 'jumpCustomArray':
+            jumpCustomArray = property['value']
         elif property['name'] == 'jumpDouble':
             duobleJump = property['value'] 
         elif property['name'] == 'jumpWalls':
             jumpWalls = property['value'] 
-        elif property['name'] == 'jumpFallingSprite':
-            jumpFallingSprite = property['value'] 
-        elif property['name'] == 'jumpContinous':
-            jumpContinous = property['value']
+        elif property['name'] == 'jumpContinuous':
+            jumpContinuous = property['value']
+        elif property['name'] == 'jumpGlide':
+            jumpGlide = property['value']
         elif property['name'] == 'jumpCancelAllowed':
             jumpCancelAllowed = property['value'] 
         elif property['name'] == 'livesMode':
@@ -512,6 +589,8 @@ if 'properties' in data:
                 enemiesShootSpeed = 1
             else:
                 enemiesShootSpeed = 2
+        elif property['name'] == 'enemiesShootCooldown':
+            enemiesShootCooldown = max(0, min(255, int(property['value'])))
         elif property['name'] == 'enemiesShootingLookAtPlayer':
             enemiesShootingLookAtPlayer = property['value']
         elif property['name'] == 'enemiesShootOnlyLookingPlayer':
@@ -524,8 +603,14 @@ if 'properties' in data:
             enemiesDamageOnCollision = property['value'] 
         elif property['name'] == 'bulletsCollisionWithBullets':
             bulletsCollisionWithBullets = property['value']
-        elif property['name'] == 'bulletType':
-            bulletType = property['value']
+        elif property['name'] == 'shootingMode':
+            shootingMode = property['value']
+        elif property['name'] == 'swordFrames':
+            swordFrames = int(property['value'])
+        elif property['name'] == 'weaponNeedsItem':
+            weaponNeedsItem = property['value']
+        elif property['name'] == 'weaponOnce':
+            weaponOnce = property['value']
         elif property['name'] == 'bulletDisableCollisions':
             bulletDisableCollisions = property['value']    
         elif property['name'] == 'platformMoveable':
@@ -546,20 +631,20 @@ if 'properties' in data:
             adventureTextsSound = property['value']
         elif property['name'] == 'adventureTextsShowTiles':
             adventureTextsShowTiles = property['value']
-        elif property['name'] == 'laddersEnabled':
-            laddersEnabled = property['value']
         elif property['name'] == 'checkpointsEnabled':
             checkpointsEnabled = property['value']
-        elif property['name'] == 'graphicsModeUnshifted':
-            unshiftedGraphics = property['value']
         elif property['name'] == 'transpasableItems':
             transpasableItems = property['value']
         # elif property['name'] == 'screenAttributes':
         #     screenAttributesEnabled = property['value']
         elif property['name'] == 'playerReadyConfirmation':
             playerReadyConfirmation = property['value']
-        elif property['name'] == 'fullChangeScreenAnimation':
-            fullChangeScreenAnimation = property['value']
+        elif property['name'] == 'demoModeEnabled':
+            demoModeEnabled = property['value']
+        elif property['name'] == 'demoModeIdleSeconds':
+            demoModeIdleSeconds = property['value']
+        elif property['name'] == 'demoModeScreenSeconds':
+            demoModeScreenSeconds = property['value']
         elif property['name'] == 'fadeTilesInScreenMax':
             fadeTilesInScreenMax = property['value']
         elif property['name'] == 'fadeTilesFramesCount':
@@ -604,6 +689,12 @@ if 'properties' in data:
             gameMapSeparatedRooms = property['value']
         elif property['name'] == 'gameMapOnlyVisited':
             gameMapOnlyVisited = property['value']
+        elif property['name'] == 'gameMapCurrentChar':
+            gameMapCurrentChar = str(property['value'])
+        elif property['name'] in ('gameMapColorVisited', 'gameMapColorNotVisited', 'gameMapColorCompleted'):
+            gameMapColors[property['name']] = int(property['value'])
+        elif property['name'] == 'gameMapCurrentShowChar':
+            gameMapCurrentShowChar = bool(property['value'])
         elif property['name'] == 'playerColor':
             playerColor = property['value']
         elif property['name'] == 'graphicsSpriteColors':
@@ -612,12 +703,16 @@ if 'properties' in data:
             hudShowProtaEnergyBar = property['value']
         elif property['name'] == 'hudShowEnemiesEnergyBar':
             hudShowEnemiesEnergyBar = property['value']
+        elif property['name'] == 'hudShowScreenTitle':
+            hudShowScreenTitle = property['value']
         elif property['name'] == 'hudShowLivesMessage':
             hudShowLivesMessage = property['value']
         elif property['name'] == 'hudShowCoinsMessage':
             hudShowCoinsMessage = property['value']
         elif property['name'] == 'hudShowItemsMessage':
             hudShowItemsMessage = property['value']
+        elif property['name'] == 'hudShowAllItemsMessage':
+            hudShowAllItemsMessage = property['value']
         elif property['name'] == 'hudShowAmmoMessage':
             hudShowAmmoMessage = property['value']
         elif property['name'] == 'hudShowKeysMessage':
@@ -628,6 +723,28 @@ if 'properties' in data:
             hudShowEnemiesWallMessage = property['value']
         elif property['name'] == 'hudShowBossMessage':
             hudShowBossMessage = property['value']
+        elif property['name'] == 'hudShowChangerMessage':
+            hudShowChangerMessage = property['value']
+        elif property['name'] == 'hudShowShieldMessage':
+            hudShowShieldMessage = property['value']
+        elif property['name'] == 'hudShowWeaponMessage':
+            hudShowWeaponMessage = property['value']
+        elif property['name'] == 'hudShowShieldLostMessage':
+            hudShowShieldLostMessage = property['value']
+        elif property['name'] == 'hudShowDoorCodeMessage':
+            hudShowDoorCodeMessage = property['value']
+        elif property['name'] == 'codeAction':
+            codeAction = property['value']
+        elif property['name'] == 'soundSteps':
+            soundSteps = property['value']
+        elif property['name'] == 'soundJump':
+            soundJump = property['value']
+        elif property['name'] == 'soundWithMusic':
+            soundWithMusic = property['value']
+        elif property['name'] == 'soundStepsTone':
+            soundStepsTone = property['value']
+        elif property['name'] == 'soundJumpTone':
+            soundJumpTone = property['value']
         elif property['name'] == 'hudShowChecksMessage':
             hudShowChecksMessage = property['value']
         elif property['name'] == 'coinsEnabled':
@@ -638,6 +755,10 @@ if 'properties' in data:
             coinsForLives = property['value']
         elif property['name'] == 'coinsForKey':
             coinsForKey = property['value']
+        elif property['name'] == 'coinsForShield':
+            coinsForShield = property['value']
+        elif property['name'] == 'coinsForWeapon':
+            coinsForWeapon = property['value']
         elif property['name'] == 'coinsInitial':
             coinsInitial = property['value']
         elif property['name'] == 'coinsIncrement':
@@ -648,8 +769,6 @@ if 'properties' in data:
             finalItemMode = property['value']
         elif property['name'] == 'permanentMovement':
             permanentMovement = property['value']
-        elif property['name'] == 'stepsEnabled':
-            stepsEnabled = property['value']
         elif property['name'] == 'stepsCount':
             stepsCount = property['value']
         elif property['name'] == 'gameMapXAdjustment':
@@ -660,6 +779,69 @@ if 'properties' in data:
             itemsAllBehaviour = property['value']
         elif property['name'] == 'invincibleItemPeriod':
             invincibleItemPeriod = property['value']
+        elif property['name'] == 'bossInvinciblePeriod':
+            bossInvinciblePeriod = property['value']
+        elif property['name'] == 'explorationModeEnabled':
+            explorationModeEnabled = property['value']
+        elif property['name'] == 'explorationModeStart':
+            explorationModeStart = property['value']
+        elif property['name'] == 'levelCompleteBig':
+            levelCompleteBig = property['value']
+        elif property['name'] == 'levelCompleteFrames':
+            levelCompleteFrames = int(property['value'])
+        elif property['name'] == 'levelCompleteWait':
+            levelCompleteWait = property['value']
+        elif property['name'] == 'levelCompleteColor':
+            levelCompleteColor = int(property['value'])
+        elif property['name'] == 'levelCompleteClear':
+            levelCompleteClear = property['value']
+        elif property['name'] == 'levelCompleteMusic':
+            levelCompleteMusic = property['value']
+        elif property['name'] == 'levelCompleteMulticolor':
+            levelCompleteMulticolor = property['value']
+        elif property['name'] == 'levelRestartOnDeath':
+            levelRestartOnDeath = property['value']
+
+    # modo de juego (normal, arcade o levels): son excluyentes
+    gameMode = gameModeFrom({property['name']: property['value'] for property in data['properties']})
+    arcadeMode = 1 if gameMode == 'arcade' else 0
+    levelsMode = 1 if gameMode == 'levels' else 0
+
+    # modo de disparo: bullet, boomerang, sword, bullet_sword o boomerang_sword (la espada es la bala con
+    # velocidad 0; en los combinados se usa cuando no queda municion)
+    if shootingMode not in ('bullet', 'boomerang', 'sword', 'bullet_sword', 'boomerang_sword'):
+        print("WARNING: unknown shootingMode '" + str(shootingMode) + "': using bullet")
+        shootingMode = 'bullet'
+    bulletType = 'boomerang' if shootingMode.startswith('boomerang') else 'bullet'
+    swordEnabled = shooting == 1 and 'sword' in shootingMode
+    if swordEnabled and shootingMode != 'sword' and ammo < 0:
+        print("WARNING: shootingMode " + shootingMode + " with infinite ammo (-1): the sword is only used without ammo, so it is never used")
+        swordEnabled = False
+
+    # en modo arcade/levels no hay banderas (checkpoints)
+    if checkpointsEnabled and (arcadeMode or levelsMode):
+        print("WARNING: checkpoints (flags) are disabled in " + gameMode + " mode")
+        checkpointsEnabled = False
+
+    # en modo arcade/levels se avanza por pantallas: los teleports no se activan
+    if teleportEnabled and (arcadeMode or levelsMode):
+        print("WARNING: teleports are disabled in " + gameMode + " mode")
+        teleportEnabled = False
+
+    # en modo arcade el item no parpadea en multicolor
+    if itemsMulticolor and arcadeMode:
+        print("WARNING: multicolor items are disabled in arcade mode")
+        itemsMulticolor = False
+
+    # en modo arcade los items de cada pantalla se cuentan hacia arriba
+    if arcadeMode and itemsCountdown:
+        print("WARNING: itemsCountdown has no effect in " + gameMode + " mode")
+        itemsCountdown = 0
+    # los items no dan la victoria: en arcade cada pantalla se completa cogiendo sus items y en levels el
+    # juego se gana llegando al final del ultimo nivel. No hay item final
+    if (arcadeMode or levelsMode) and int(finalItemTile) > 0:
+        print("WARNING: finalItemTile and finalItemMode have no effect in " + gameMode + " mode")
+        finalItemTile = 0
 
 if len(damageTiles) == 0:
     damageTiles.append('0')
@@ -668,6 +850,15 @@ damageTilesCount = len(damageTiles) - 1 if len(damageTiles) > 0 else 0
 animatedTilesIdsCount = len(animatedTilesIds) - 1 if len(animatedTilesIds) > 0 else 0
 
 configStr = "const MAX_ENEMIES_PER_SCREEN as ubyte = " + str(maxEnemiesPerScreen) + "\n"
+
+# sprites de 16x16 de la hoja (filas de 16): las balas van detras
+from builder.SpriteSheet import spriteCount, MAX_SPRITE_ROWS
+spritesCount = spriteCount(str(Path(getProjectFolder(), "assets", "map", "sprites.zxp")))
+if spritesCount > MAX_SPRITE_ROWS * 16:
+    print("ERROR: sprites.zxp tiene " + str(spritesCount) + " sprites; el maximo es " + str(MAX_SPRITE_ROWS * 16))
+    sys.exit(1)
+configStr += "const SPRITES_2x2_COUNT as ubyte = " + str(spritesCount) + "\n"
+configStr += "#define TOTAL_2x2_SPRITES " + str(spritesCount) + "\n"
 
 # if screenHeight == 21:
 #     configStr += "const screenHeight as ubyte = " + str(screenHeight + 1) + "\n"
@@ -684,16 +875,16 @@ if widthSkip > 0:
         print(f"Width overflow: widthSkip({str(widthSkip)}) + screenWidth({str(screenWidth)}) > 32")
         sys.exit(1)
     configStr += "const SKIP_WIDTH_SIZE as ubyte = " + str(widthSkip) + "\n"
-    configStr += "const MAX_SCREEN_LEFT as ubyte = " + str(2+(widthSkip*2)) + "\n"
-    configStr += "const MAX_SCREEN_RIGHT as ubyte = " + str((screenWidth*2)+(widthSkip*2)) + "\n"
     configStr += "const PLAYER_BOUNDS_LEFT as ubyte = " + str((widthSkip*2)) + "\n"
     configStr += "const PLAYER_BOUNDS_RIGHT as ubyte = " + str((screenWidth*2)+(widthSkip*2)-4) + "\n"
 else:
     configStr += "const SKIP_WIDTH_SIZE as ubyte = 0\n"
-    configStr += "const MAX_SCREEN_LEFT as ubyte = 2\n"
-    configStr += "const MAX_SCREEN_RIGHT as ubyte = " + str((screenWidth*2)) + "\n"
     configStr += "const PLAYER_BOUNDS_LEFT as ubyte = 0\n"
     configStr += "const PLAYER_BOUNDS_RIGHT as ubyte = " + str((screenWidth*2)-4) + "\n"
+
+# donde aparece el personaje al entrar por un lado (cambio de pantalla y vuelta al lado contrario en arcade)
+configStr += "const MAX_SCREEN_LEFT as ubyte = " + str((max(widthSkip, 0)*2)+1) + "\n"
+configStr += "const MAX_SCREEN_RIGHT as ubyte = " + str((screenWidth*2)+(max(widthSkip, 0)*2)-5) + "\n"
     
 configStr += "const screenHeight as ubyte = " + str(screenHeight) + "\n"
 
@@ -715,17 +906,33 @@ else:
     configStr += "const PLAYER_BOUNDS_BOTTOM as ubyte = " + str((screenHeight*2)-4) + "\n"
     configStr += "const MAX_SCREEN_BOTTOM_PRINT as ubyte = " + str((screenHeight*2)-3) + "\n"
 
+# Zona de juego en caracteres como #DEFINE, para poder usarla en asm (dibujo oculto de GuSprites)
+configStr += "#DEFINE PLAY_AREA_X " + str(max(widthSkip, 0)) + "\n"
+configStr += "#DEFINE PLAY_AREA_Y " + str(max(heightSkip, 0)) + "\n"
+configStr += "#DEFINE PLAY_AREA_W " + str(screenWidth) + "\n"
+configStr += "#DEFINE PLAY_AREA_H " + str(screenHeight) + "\n"
+
 
 configStr += "const SWITCHER_TILE as ubyte = " + str(switcherTile) + "\n"
+configStr += "const CHANGER_TILE as ubyte = " + str(changerTile) + "\n"
+configStr += "const SHIELD_TILE as ubyte = " + str(shieldTile) + "\n"
 configStr += "const BREAKABLE_TILE as ubyte = " + str(breakableTile) + "\n"
 configStr += "const TELEPORT_TILE as ubyte = " + str(teleportTile) + "\n"
 configStr += "const TELEPORT_QUIT_TILE as ubyte = " + str(teleportTile-1) + "\n"
 configStr += "const ENEMY_DOOR_TILE as ubyte = " + str(unlockableTile) + "\n"
 
-if stepsEnabled:
-    if gameView == 'overhead':
-        exitWithErrorMessage("Steps is not compatible with overhead view")
+# front/front_end: tiles que se dibujan delante de los sprites (GuSprites).
+# Son #define porque se usan dentro del asm de la libreria.
+if frontTile:
+    if frontEndTile < frontTile:
+        frontEndTile = frontTile
+    configStr += "#define FG_TILE_FIRST " + str(frontTile) + "\n"
+    configStr += "#define FG_TILE_END " + str(frontEndTile) + "\n"
+    if frontTile <= unlockableTile:
+        print("AVISO: los tiles front (" + str(frontTile) + "-" + str(frontEndTile) + ") deberian ir despues del tile " + str(unlockableTile) + " para no ser solidos")
 
+# escaleras en diagonal: siempre activas en vista lateral
+if gameView != 'overhead':
     if stepsCount > transpasableItems:
         exitWithErrorMessage("Steps count cannot be higher than transpasable items count")
 
@@ -763,63 +970,44 @@ if consoleMode != "No":
     configStr += "#DEFINE CONSOLE_MODE\n"
 
 # configStr += "#DEFINE GAME_LANGUAGE_" + gameLanguage.upper() + "\n"
-if not os.path.exists("boriel/langs/texts_" + gameLanguage.lower() + ".bas"):
-    print(f"No se encontró el fichero de idiomas: {gameLanguage.lower()}.bas")
+# texts_default.bas es del motor; los textos de cada idioma son del proyecto
+langFile = Path(LANGS_FOLDER, "texts_" + gameLanguage.lower() + ".bas")
+if not langFile.exists():
+    print(f"No se encontró el fichero de idiomas: {langFile}")
     sys.exit(1)
 
 configStr += '#include "../boriel/langs/texts_default.bas"\n'
-configStr += '#include "../boriel/langs/texts_' + gameLanguage.lower() + '.bas"\n'
+# config.bas está en src/output/, así que la ruta del include es relativa a esa carpeta
+configStr += '#include "../' + langFile.as_posix() + '"\n'
+# proyectos anteriores a TEXT_ALL_ITEMS: texto por defecto
+langText = langFile.read_text(encoding="utf-8", errors="ignore")
+if "TEXT_ALL_ITEMS" not in langText:
+    configStr += 'Const TEXT_ALL_ITEMS as String = "ALL ITEMS!"\n'
+if "GENERIC_FIRE_CONTINUE" not in langText:
+    configStr += 'Const GENERIC_FIRE_CONTINUE as String = "Press FIRE..."\n'
 
 # si hay gravityLow el salto se pasa los -2 a -1
 if gravityLow == True:
     configStr += "#DEFINE LOW_GRAVITY\n"
 
-if jumpType == 'constant':
-    if gravityLow == True:
-        jumpArrayCount = 12
-        jumpArray = "{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0}"
-    else:
-        jumpArrayCount = 6
-        jumpArray = "{-2, -2, -2, -2, -2, 0}"
-elif jumpType == 'accelerated':
-    if gravityLow == True:
-        jumpArrayCount = 14
-        jumpArray = "{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0}"
-    else:
-        jumpArrayCount = 8
-        jumpArray = "{-2, -2, -2, -2, -2, 0, 0, 0}"
-elif jumpType == 'smooth':
-    if gravityLow == True:
-        jumpArrayCount = 14
-        jumpArray = "{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0}"
-    else:
-        jumpArrayCount = 8
-        jumpArray = "{-2, -2, -2, -2, -1, -1, 0, 0}"
-elif jumpType == 'mini':
-    if gravityLow == True:
-        jumpArrayCount = 10
-        jumpArray = "{-1, -1, -1, -1, -1, -1, 0, 0, 0, 0}"
-    else:
-        jumpArrayCount = 5
-        jumpArray = "{-2, -2, -2, 0, 0}"
-elif jumpType == 'levitate':
-    if gravityLow == True:
-        jumpArrayCount = 14
-        jumpArray = "{-1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}"
-    else:
-        jumpArrayCount = 12
-        jumpArray = "{-2, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}"
+# array de salto: presets o el personalizado del editor de salto (ver builder/JumpTypes.py)
+jumpSteps = jumpArrayFor(jumpType, gravityLow, jumpCustomArray)
+jumpArrayCount = len(jumpSteps)
+jumpArray = "{" + ", ".join(str(step) for step in jumpSteps) + "}"
 
-if unshiftedGraphics:
-    configStr += "#DEFINE STORE_UNSHIFTED_SPRITES\n"
+# los sprites se guardan siempre sin prerrotar (ocupan mucha menos memoria)
+configStr += "#DEFINE STORE_UNSHIFTED_SPRITES\n"
 
 configStr += "const MAX_GENERIC_TILE as ubyte = " + str(flagTile + 1) + "\n"
 
 if playerReadyConfirmation:
     configStr += "#DEFINE PLAYER_READY_CONFIRMATION\n"
 
-if fullChangeScreenAnimation:
-    configStr += "#DEFINE FULL_SCREEN_CHANGE_ANIMATION\n"
+# Modo demostracion en el menu (tiempos en segundos -> fotogramas a 50 Hz)
+if demoModeEnabled:
+    configStr += "#DEFINE DEMO_MODE_ENABLED\n"
+    configStr += "const DEMO_IDLE_FRAMES as uinteger = " + str(max(1, min(1300, int(demoModeIdleSeconds))) * 50) + "\n"
+    configStr += "const DEMO_SCREEN_FRAMES as uinteger = " + str(max(1, min(1300, int(demoModeScreenSeconds))) * 50) + "\n"
 
 print(fadeTilesInScreenMax)
 print(fadeTilesFramesCount)
@@ -879,30 +1067,86 @@ if int(dropTile) > 0:
         configStr += "#DEFINE DROP_DRAW_SIMPLE\n"
 
 configStr += "const KEY_TILE as ubyte = " + keyTile + "\n"
+# key_end: todos los tiles de key a key_end cuentan como llave (en arcade se muestran todos al completar la pantalla)
+if keyEndTile and keyEndTile > int(keyTile):
+    configStr += "#define KEY_TILE_RANGE\n"
+    configStr += "const KEY_TILE_END as ubyte = " + str(keyEndTile) + "\n"
+else:
+    keyEndTile = int(keyTile)
 configStr += "const ITEM_TILE as ubyte = " + itemTile + "\n"
 configStr += "const DOOR_TILE as ubyte = " + doorTile + "\n"
+# door_end: todos los tiles de door a door_end son la misma puerta (no aplica en modo arcade)
+if doorEndTile and doorEndTile > int(doorTile) and arcadeMode != 1:
+    configStr += "#define DOOR_TILE_RANGE\n"
+    configStr += "const DOOR_TILE_END as ubyte = " + str(doorEndTile) + "\n"
+else:
+    doorEndTile = int(doorTile)
+# rutina comun para quitar rangos de tiles (llaves y puertas)
+if keyEndTile > int(keyTile) or doorEndTile > int(doorTile):
+    configStr += "#define TILE_RANGES\n"
 configStr += "const LIFE_TILE as ubyte = " + lifeTile + "\n"
 configStr += "const COIN_TILE as ubyte = " + coinTile + "\n"
-configStr += "const ANIMATE_PERIOD_MAIN as ubyte = " + str(animatePeriodMain) + "\n"
-configStr += "const ANIMATE_PERIOD_ENEMY as ubyte = " + str(animatePeriodEnemy) + "\n"
+
+configStr += "const KEYBOARD_TILE as ubyte = " + keyboardTile + "\n"
+
 configStr += "const ANIMATE_PERIOD_TILE as ubyte = " + str(animatePeriodTile) + "\n\n"
+
+# modos normal y levels: solo se guarda si se ha cogido el item de cada pantalla, no la posicion de cada uno,
+# asi que no puede haber mas de un item por pantalla (en arcade se cuentan todos los de la pantalla)
+if arcadeMode != 1:
+    screensWithManyItems = []
+    for layer in data['layers']:
+        if layer['type'] == 'tilelayer':
+            for idx, chunk in enumerate(layer['chunks']):
+                count = sum(1 for tile in chunk['data'] if tile - 1 == int(itemTile))
+                if count > 1:
+                    screensWithManyItems.append(str(idx) + " (" + str(count) + ")")
+    if screensWithManyItems:
+        exitWithErrorMessage('Only one item per screen (except in arcade mode). Screens with more: ' + ', '.join(screensWithManyItems))
+
+# items del mapa: pantallas con item (fuera de arcade solo se admite un item por pantalla)
+itemsInMap = 0
+for layer in data['layers']:
+    if layer['type'] == 'tilelayer':
+        for chunk in layer['chunks']:
+            if any(tile - 1 == int(itemTile) for tile in chunk['data']):
+                itemsInMap += 1
+
+# goalItems (normal): manual (el numero del proyecto), automatic (todos los items del mapa) o disabled
+# (los items no terminan el juego: GOAL_ITEMS nunca se alcanza). Levels: siempre los del mapa (secundaria).
+goalDisabled = False
+if levelsMode == 1:
+    goalItems = itemsInMap
+    print("Levels mode: " + str(goalItems) + " items in the map (secondary mission)")
+elif arcadeMode != 1:
+    if goalItemsMode == 'automatic':
+        goalItems = itemsInMap
+        if goalItems == 0:
+            exitWithErrorMessage("goalItemsMode is automatic but the map has no items")
+    elif goalItemsMode == 'disabled':
+        goalDisabled = True
+        if itemsCountdown == 1:
+            exitWithErrorMessage("itemsCountdown needs an items goal: set goalItemsMode to automatic or manual")
+    elif goalItems > itemsInMap:
+        print("WARNING: goalItems (" + str(goalItems) + ") is more than the items in the map (" + str(itemsInMap) + "): the game can't be finished with items")
 
 if itemsCountdown > 0:
     configStr += "#define ITEMS_COUNTDOWN_ENABLED\n"
 # configStr += "const ITEMS_COUNTDOWN as ubyte = " + str(itemsCountdown) + "\n"
 configStr += "dim itemsToFind as ubyte = " + str(goalItems) + "\n"
 if itemsCountdown == 1 and not arcadeMode:
-    if goalItems == 0:
+    if goalItems == 0 and not levelsMode:
         exitWithErrorMessage("Items goal must be greater than 0 when items countdown is enabled")
     # configStr += "const ITEMS_INCREMENT as ubyte = -1\n"
     configStr += "const GOAL_ITEMS as ubyte = 0 \n"
     configStr += "dim currentItems as ubyte = " + str(goalItems) + "\n"
 else:
-    if goalItems == 0 and not arcadeMode:
+    if goalItems == 0 and not arcadeMode and not levelsMode and not goalDisabled:
         exitWithErrorMessage("Items goal must be greater than 0 when items countdown and arcadeMode are disabled")
 
     # configStr += "const ITEMS_INCREMENT as ubyte = 1\n"
-    configStr += "const GOAL_ITEMS as ubyte = " + str(goalItems) + "\n"
+    # sin objetivo (disabled): 255 no se alcanza con los items de un juego
+    configStr += "const GOAL_ITEMS as ubyte = " + str(255 if goalDisabled else goalItems) + "\n"
     configStr += "dim currentItems as ubyte = 0\n\n"
 
 # save damage tiles in file .bin instead variable
@@ -923,8 +1167,13 @@ if shooting == 1:
 if newBeeperPlayer == 1:
     configStr += "#DEFINE NEW_BEEPER_PLAYER\n"
 
-if keysEnabled == 1:
-    configStr += "#DEFINE KEYS_ENABLED\n"
+if doorsEnabled == True:
+    configStr += "#DEFINE NORMAL_DOORS_ENABLED\n"
+
+    if keysEnabled == 1:
+        configStr += "#DEFINE KEYS_ENABLED\n"
+
+    
 
 # MULTICOLOR
 
@@ -941,11 +1190,48 @@ if multicolorEnabled:
 
 configStr += "const BACKGROUND_ATTRIBUTE as ubyte = " + str(backgroundAttribute) + "\n"
 
+# Posiciones del HUD (editor del HUD del launcher, seccion "hud" de gameAttributes.json)
+configStr += configConstants(loadLayout())
+# Posiciones de la pantalla de inicio (editor de la pantalla de inicio, seccion "title" de gameAttributes.json)
+configStr += configConstants(loadLayout(TITLE_LAYOUT_FILE, TITLE_ELEMENTS), TITLE_ELEMENTS)
+configStr += modeCharDefines(loadModeChars())
+# Posiciones de la pantalla de redefinir teclas (editor del launcher, seccion "redefine" de gameAttributes.json)
+configStr += configConstants(loadLayout(REDEFINE_LAYOUT_FILE, REDEFINE_ELEMENTS), REDEFINE_ELEMENTS)
+
 if arcadeMode == 1:
     configStr += "#DEFINE ARCADE_MODE\n"
 
 if levelsMode == 1:
     configStr += "#DEFINE LEVELS_MODE\n"
+
+# mensaje de nivel completado (levels: al pasar de nivel; arcade: al coger la llave, durante levelCompleteFrames)
+if levelCompleteBig and (arcadeMode == 1 or levelsMode == 1):
+    configStr += "#DEFINE LEVEL_COMPLETE_BIG\n"
+if levelRestartOnDeath and (arcadeMode == 1 or levelsMode == 1):
+    configStr += "#DEFINE LEVEL_RESTART_ON_DEATH\n"
+if levelCompleteMulticolor and (arcadeMode == 1 or levelsMode == 1):
+    configStr += "#DEFINE LEVEL_COMPLETE_MULTICOLOR\n"
+if levelCompleteMusic and (arcadeMode == 1 or levelsMode == 1):
+    if not musicEnabled:
+        print("WARNING: levelCompleteMusic needs musicEnabled")
+    elif not Path(getProjectFolder(), "assets", "music", "music3.tap").exists():
+        print("WARNING: levelCompleteMusic needs assets/music/music3.tap")
+    else:
+        configStr += "#DEFINE LEVEL_COMPLETE_MUSIC\n"
+if levelCompleteClear and (arcadeMode == 1 or levelsMode == 1):
+    configStr += "#DEFINE LEVEL_COMPLETE_CLEAR\n"
+if levelCompleteColor > 0 and (arcadeMode == 1 or levelsMode == 1):
+    configStr += "const LEVEL_COMPLETE_COLOR as ubyte = " + str(levelCompleteColor) + "\n"
+    configStr += "#DEFINE LEVEL_COMPLETE_COLOR_ENABLED\n"
+# espera al terminar (igual en los dos modos): tiempo (levelCompleteFrames; 0 = sin mensaje), ENTER o disparo
+if (arcadeMode == 1 or levelsMode == 1) and (levelCompleteWait != "time" or levelCompleteFrames > 0):
+    configStr += "#DEFINE LEVEL_COMPLETE_MESSAGE\n"
+    if levelCompleteWait == "enter":
+        configStr += "#DEFINE LEVEL_COMPLETE_WAIT_ENTER\n"
+    elif levelCompleteWait == "fire":
+        configStr += "#DEFINE LEVEL_COMPLETE_WAIT_FIRE\n"
+    else:
+        configStr += "const LEVEL_COMPLETE_FRAMES as uinteger = " + str(levelCompleteFrames) + "\n"
 
 if messagesEnabled:
     if hudShowCoinsMessage:
@@ -956,6 +1242,9 @@ if messagesEnabled:
         
     if hudShowItemsMessage:
         configStr += "#DEFINE HUD_SHOW_ITEMS_MESSAGE\n"
+
+    if hudShowAllItemsMessage:
+        configStr += "#DEFINE HUD_SHOW_ALL_ITEMS_MESSAGE\n"
 
     if hudShowAmmoMessage:
         configStr += "#DEFINE HUD_SHOW_AMMO_MESSAGE\n"
@@ -975,6 +1264,20 @@ if messagesEnabled:
     if hudShowBossMessage:
         configStr += "#DEFINE HUD_SHOW_BOSS_MESSAGE\n"
 
+    # cambio de personaje (changer) y escudo: el texto esta en el fichero de idioma del proyecto;
+    # si un proyecto antiguo no lo tiene, se pone uno por defecto para que compile
+    langTexts = langFile.read_text(encoding="utf-8", errors="replace")
+    for enabled, define, consts in ((hudShowChangerMessage, "HUD_SHOW_CHANGER_MESSAGE", [("TEXT_CHANGER", "CHANGE!")]),
+                                    (hudShowShieldMessage, "HUD_SHOW_SHIELD_MESSAGE", [("TEXT_SHIELD", "SHIELD!")]),
+                                    (hudShowWeaponMessage, "HUD_SHOW_WEAPON_MESSAGE", [("TEXT_WEAPON", "WEAPON!")]),
+                                    (hudShowShieldLostMessage, "HUD_SHOW_SHIELD_LOST_MESSAGE", [("TEXT_SHIELD_LOST", "NO SHIELD")])):
+        if enabled:
+            configStr += "#DEFINE " + define + "\n"
+            for const, default in consts:
+                if not re.search(r"^\s*Const\s+" + const + r"\b", langTexts, re.IGNORECASE | re.MULTILINE):
+                    print("WARNING: " + const + " is not in " + str(langFile) + ": using \"" + default + "\"")
+                    configStr += "Const " + const + " as String = \"" + default + "\"\n"
+
 
 if hudShowProtaEnergyBar:
     configStr += "#DEFINE HUD_PROTA_ENERGY_BAR\n"
@@ -988,16 +1291,20 @@ if messagesEnabled:
     configStr += "Dim messageLoopCounter As Ubyte = 0\n"
     configStr += "Const MESSAGE_LOOPS_VISIBLE as ubyte = 30\n"
 
-# if enabled128K == 1:
-configStr += "#DEFINE ENABLED_128k\n"
 
 if hiScore:
     configStr += "#DEFINE HISCORE_ENABLED\n\n"
     configStr += "dim score as uinteger = 0\n"
     configStr += "dim hiScore as uinteger = 0\n"
 
-if spritesMergeModeXor == 1:
+# modo de dibujo de los sprites (normal / mask / xor); las mascaras las activa ConfigWriter
+if spritesDrawModeFrom(data['properties']) == "xor":
     configStr += "#DEFINE MERGE_WITH_XOR\n"
+elif spritesDrawModeFrom(data['properties']) == "clean_tiles":
+    # GuSprites sin MERGE_TILES: las celdas con tile que pisa un sprite se borran enteras
+    configStr += "#DEFINE CLEAN_TILES\n"
+    if frontTile:
+        print("WARNING: spritesDrawMode is 'clean_tiles': the front tiles (" + str(frontTile) + "-" + str(frontEndTile) + ") are not drawn in front of the sprites in this mode")
 
 if spritesWithColors == 1:
     configStr += "#DEFINE SPRITES_WITH_COLORS\n"
@@ -1062,9 +1369,6 @@ if redefineKeysEnabled == 1 and consoleMode == 'No':
 if jetPackFuel > 0:
     configStr += "#DEFINE JETPACK_FUEL "  + str(jetPackFuel) + "\n"
 
-# if laddersEnabled == True:
-configStr += "#DEFINE LADDERS_ANIMATION_ENABLED\n"
-
 if idleTime > 0:
     configStr += "#DEFINE IDLE_ENABLED\n"
     configStr += "const IDLE_TIME as ubyte = " + str(idleTime) + "\n"
@@ -1077,6 +1381,9 @@ if buttonPauseEnabled or consoleMode != 'No':
 
 hasCoinTiles = False
 hasSwitcherTiles = False
+hasChangerTiles = False
+hasShieldTiles = False
+firedItemsEnabled = False
 screenDarkEnabled = False
 
 for layer in data['layers']:
@@ -1103,6 +1410,9 @@ for layer in data['layers']:
             screenObjects[idx]['door'] = 0
             screenObjects[idx]['life'] = 0
             screenObjects[idx]['coin'] = 0
+            screenObjects[idx]['shield'] = 0
+            screenObjects[idx]['breakable'] = 0
+            screenObjects[idx]['weapon'] = 0
 
             screenAnimatedTiles[idx] = []
 
@@ -1118,11 +1428,11 @@ for layer in data['layers']:
                     screenAnimatedTiles[idx].append([tile, mapX, mapY])
                     animatedTilesPerScreen.append([idx, tile, mapX, mapY])
 
-                if tile == keyTile:
+                if int(keyTile) <= int(tile) <= keyEndTile:
                     screenObjects[idx]['key'] = 1
                 elif tile == itemTile:
                     screenObjects[idx]['item'] = 1
-                elif tile == doorTile:
+                elif int(doorTile) <= int(tile) <= doorEndTile:
                     screenObjects[idx]['door'] = 1
                 elif tile == lifeTile:
                     screenObjects[idx]['life'] = 1
@@ -1133,6 +1443,31 @@ for layer in data['layers']:
                     screenObjects[idx]['coin'] = 1
                 elif tile == switcherTile:
                     hasSwitcherTiles = True
+                elif tile == changerTile:
+                    hasChangerTiles = True
+                elif tile == shieldTile:
+                    hasShieldTiles = True
+                    screenObjects[idx]['shield'] = 1
+                elif breakableTile and tile == str(breakableTile):
+                    screenObjects[idx]['breakable'] = 1
+                elif weaponTile and tile == str(weaponTile):
+                    screenObjects[idx]['weapon'] = 1
+
+# modo levels: cada nivel (una fila de pantallas del mapa) tiene como mucho una llave, la de su puerta
+if levelsMode == 1:
+    levelsWithKeys = defaultdict(list)
+    for idx in screenObjects:
+        if screenObjects[idx]['key']:
+            levelsWithKeys[idx // mapCols].append(str(idx))
+    tooMany = [str(level) + " (screens " + ", ".join(screens) + ")" for level, screens in sorted(levelsWithKeys.items()) if len(screens) > 1]
+    if tooMany:
+        exitWithErrorMessage('Levels mode: only one key per level. Levels with more than one: ' + '; '.join(tooMany))
+
+# modo arcade: cada pantalla se pasa cogiendo su llave, asi que todas deben tener al menos una
+if arcadeMode == 1:
+    screensWithoutKey = [str(idx) for idx in screenObjects if not screenObjects[idx]['key']]
+    if screensWithoutKey:
+        exitWithErrorMessage('Arcade mode: every screen needs a key tile. Screens without key: ' + ', '.join(screensWithoutKey))
 
 configStr += "const MAP_SCREENS_WIDTH_COUNT as ubyte = " + str(mapCols) + "\n"
 configStr += "const SCREEN_OBJECT_ITEM_INDEX as ubyte = 0 \n"
@@ -1143,7 +1478,12 @@ configStr += "const SCREEN_OBJECT_AMMO_INDEX as ubyte = 4 \n"
 
 totalScreenObjects = 4
 
-if coinsEnabled and hasCoinTiles and int(coinsIncrement) > 0 and (int(coinsForLives) > 0 or int(coinsForAmmo) > 0 or int(coinsForKey) > 0):
+# coinsForWeapon: solo tiene efecto con un arma que se coge (weaponNeedsItem)
+if coinsForWeapon and not (shooting == 1 and weaponNeedsItem):
+    print("WARNING: coinsForWeapon has no effect without shootingMode and weaponNeedsItem")
+    coinsForWeapon = 0
+
+if coinsEnabled and hasCoinTiles and int(coinsIncrement) > 0 and (int(coinsForLives) > 0 or int(coinsForAmmo) > 0 or int(coinsForKey) > 0 or int(coinsForShield) > 0 or int(coinsForWeapon) > 0):
     print("===================COIN=============================")
     print("coinsEnabled: ", coinsEnabled)
     print("hasCoinTiles: ", hasCoinTiles)
@@ -1151,6 +1491,8 @@ if coinsEnabled and hasCoinTiles and int(coinsIncrement) > 0 and (int(coinsForLi
     print("coinsForLives: ", coinsForLives)
     print("coinsForAmmo: ", coinsForAmmo)
     print("coinsForKey: ", coinsForKey)
+    print("coinsForShield: ", coinsForShield)
+    print("coinsForWeapon: ", coinsForWeapon)
     totalScreenObjects += 1
     configStr += "#DEFINE COINS_ENABLED\n"
     configStr += "const SCREEN_OBJECT_COIN_INDEX as ubyte = " + str(totalScreenObjects) + "\n"
@@ -1167,12 +1509,18 @@ if coinsEnabled and hasCoinTiles and int(coinsIncrement) > 0 and (int(coinsForLi
     if coinsForKey > 0:
         configStr += "#DEFINE COINS_FOR_KEY_ENABLED\n"
         configStr += "const COINS_FOR_KEY_AMOUNT as ubyte = " + str(coinsForKey) + "\n"
+    if coinsForShield > 0:
+        configStr += "#DEFINE COINS_FOR_SHIELD_ENABLED\n"
+        configStr += "const COINS_FOR_SHIELD_AMOUNT as ubyte = " + str(coinsForShield) + "\n"
+    if coinsForWeapon > 0:
+        configStr += "#DEFINE COINS_FOR_WEAPON_ENABLED\n"
+        configStr += "const COINS_FOR_WEAPON_AMOUNT as ubyte = " + str(coinsForWeapon) + "\n"
 
-configStr += "const MAX_ITEMS_COUNT_INDEX as ubyte = " + str(totalScreenObjects) + "\n"    
 
 configStr += "const SCREENS_COUNT as ubyte = " + str(screensCount - 1) + "\n\n"
 
 # Lectura de los datos del player
+arcadeStartPositions = {}
 for layer in data['layers']:
     if layer['type'] == 'objectgroup':
         for object in layer['objects']:
@@ -1190,8 +1538,8 @@ for layer in data['layers']:
                 # if int(initialMainCharacterX) < 2 or int(initialMainCharacterX) > ((screenWidth*2)-8) or int(initialMainCharacterY) < 0 or int(initialMainCharacterY) > ((screenHeight*2)-8):
                 #     exitWithErrorMessage('Main character initial position is out of bounds. X: ' + initialMainCharacterX + ', Y: ' + initialMainCharacterY)
                 
-                if arcadeMode == 1: # Voy guardando en un array cuyo indice sea la pantalla y el valor sea la posición de inicio
-                    keys[str(screenId)] = [int(initialMainCharacterX)+(widthSkip*2), int(initialMainCharacterY)+(heightSkip*2)]
+                if arcadeMode == 1: # posicion de inicio de cada pantalla (indice = pantalla)
+                    arcadeStartPositions[initialScreen] = [int(initialMainCharacterX)+(widthSkip*2), int(initialMainCharacterY)+(heightSkip*2)]
 
                 if 'properties' in object and len(object['properties']) > 0:
                     for property in object['properties']:
@@ -1242,6 +1590,25 @@ if gameMapRooms:
     if gameMapOnlyVisited:
         configStr += "#define GAMEMAP_ONLY_VISITED\n"
 
+
+# caracter de la habitacion actual: uno imprimible que se pueda poner entre comillas en Basic
+if len(gameMapCurrentChar) != 1 or not 32 <= ord(gameMapCurrentChar) <= 126 or gameMapCurrentChar in '"\\':
+    print("WARNING: gameMapCurrentChar must be one printable character: using X")
+    gameMapCurrentChar = "X"
+# sin caracter: la habitacion actual se pinta como un espacio (con su color y, si hay, parpadeo)
+configStr += '#define GAMEMAP_CURRENT_CHAR "' + (gameMapCurrentChar if gameMapCurrentShowChar else " ") + '"\n'
+# colores de las pantallas visitadas, no visitadas y completadas (atributo: papel y brillo; sin tinta)
+gameMapDefaults = {"gameMapColorVisited": 15, "gameMapColorNotVisited": 23, "gameMapColorCompleted": 39}
+for colorName, stateName in (("gameMapColorVisited", "VISITED"), ("gameMapColorNotVisited", "NOTVISITED"),
+                             ("gameMapColorCompleted", "COMPLETED")):
+    colorValue = gameMapColors[colorName]
+    if not 0 <= colorValue <= 127:
+        print("WARNING: " + colorName + " must be an attribute 0-127: using the default")
+        colorValue = gameMapDefaults[colorName]
+    configStr += "#define GAMEMAP_INK_" + stateName + " " + str(colorValue & 7) + "\n"
+    configStr += "#define GAMEMAP_PAPER_" + stateName + " " + str((colorValue >> 3) & 7) + "\n"
+    configStr += "#define GAMEMAP_BRIGHT_" + stateName + " " + str((colorValue >> 6) & 1) + "\n"
+    configStr += "#define GAMEMAP_FLASH_" + stateName + " " + str((colorValue >> 7) & 1) + "\n"
 configStr += "const MAP_X_ADJUSTMENT as ubyte = " + str(gameMapXAdjustment) + "\n"
 configStr += "const MAP_Y_ADJUSTMENT as ubyte = " + str(gameMapYAdjustment) + "\n"    
 
@@ -1256,11 +1623,11 @@ if gameView != 'overhead':
     if jumpWalls:
         configStr += "#define WALL_JUMP\n"
 
-    if jumpFallingSprite:
-        configStr += "#define JUMP_FALLING_SPRITE\n"
-
-    if jumpContinous:
+    if jumpContinuous:
         configStr += "#define JUMP_CONTINUOUS\n"
+
+    if jumpGlide:
+        configStr += "#define JUMP_GLIDE\n"
 
     if duobleJump == True:
         configStr += "#define DOUBLE_JUMP\n"
@@ -1277,6 +1644,25 @@ if gameView != 'overhead':
     configStr += "  #endif\n"
     configStr += "#endif\n"
 
+
+# espada: golpe en los 16x16 junto al personaje
+if swordEnabled:
+    configStr += "#DEFINE SWORD_ENABLED\n"
+    configStr += "const SWORD_FRAMES as ubyte = " + str(max(1, swordFrames)) + "\n"
+    if shootingMode == 'sword':
+        configStr += "#DEFINE SWORD_ONLY\n"
+    else:
+        # proyectil + espada (la espada solo se usa sin municion: con municion infinita no hay espada)
+        configStr += "#DEFINE SWORD_COMBINED\n"
+
+# item weapon: sin cogerlo no se puede disparar ni atacar (cualquier arma), y se pierde al morir
+if shooting == 1 and weaponNeedsItem:
+    if not weaponTile:
+        exitWithErrorMessage("weaponNeedsItem is enabled but the tileset has no tile of type 'weapon'")
+    if int(weaponTile) <= int(flagTile):
+        exitWithErrorMessage("The weapon tile (" + str(weaponTile) + ") must be in the items zone of the tileset, after the flag tile (" + str(flagTile) + ")")
+    configStr += "#DEFINE WEAPON_ENABLED\n"
+    configStr += "const WEAPON_TILE as ubyte = " + str(weaponTile) + "\n"
 
 if bulletType == 'boomerang':
     configStr += "#define BULLET_BOOMERANG\n"
@@ -1344,10 +1730,13 @@ if enemiesShoot > 0:
 
     with open("output/enemyBullets.bin", "wb") as f:
         for i in range(maxEnemiesPerScreen):
-            f.write(bytearray([0]*4))
+            f.write(bytearray([0]*(7 if enemiesShootDirection == "aimed" else 4)))
 
     # configStr += "const BULLET_ENEMIES_RANGE as ubyte = " + str((enemiesShoot*2)) + "\n"
     configStr += "const BULLET_ENEMIES_SPEED as ubyte = " + str(enemiesShootSpeed) + "\n"
+
+    if enemiesShootCooldown > 0:
+        configStr += "#define BULLET_ENEMIES_COOLDOWN " + str(enemiesShootCooldown) + "\n"
     
     if enemiesShootingLookAtPlayer == True:
         configStr += "#define BULLET_ENEMIES_LOOK_AT\n"
@@ -1371,20 +1760,60 @@ if enemiesShoot > 0:
         configStr += "#define BULLET_ENEMIES_DIRECTION_VERTICAL\n"
     elif enemiesShootDirection == "diagonal":
         configStr += "#define BULLET_ENEMIES_DIRECTION_DIAGONAL\n"
+    elif enemiesShootDirection == "aimed":
+        configStr += "#define BULLET_ENEMIES_DIRECTION_AIMED\n"
 
+# escudo (secondCharacter = shield): item que se coge una vez, pone el skin del segundo personaje y la
+# energia al maximo; mientras protaCharacter = 1 la energia es la del escudo (doble barra de energia)
+shieldEnabled = False
+if hasShieldTiles:
+    if secondCharacter != "shield":
+        print("WARNING: there are shield tiles in the map but secondCharacter is not 'shield': they are ignored")
+    elif not ((livesMode == 1 or livesMode == 2) and int(livesEnergy) > 0):
+        exitWithErrorMessage("The shield needs energy: set livesMode and livesEnergy (> 0) or remove the shield tiles")
+    elif int(shieldTile) <= int(flagTile):
+        exitWithErrorMessage("The shield tile (" + str(shieldTile) + ") must be in the items zone of the tileset, after the flag tile (" + str(flagTile) + ")")
+    else:
+        shieldEnabled = True
+        totalScreenObjects += 1
+        configStr += "#DEFINE SHIELD_ENABLED\n"
+        configStr += "#DEFINE SECOND_CHARACTER_ENABLED\n"
+        configStr += "const SCREEN_OBJECT_SHIELD_INDEX as ubyte = " + str(totalScreenObjects) + "\n"
+
+# bloques rompibles: una vez rotos no vuelven a aparecer en esa pantalla (1 = siguen enteros)
+breakableObjectEnabled = useBreakableTile == 1
+if breakableObjectEnabled:
+    totalScreenObjects += 1
+    configStr += "const SCREEN_OBJECT_BREAKABLE_INDEX as ubyte = " + str(totalScreenObjects) + "\n"
+
+# item weapon (weaponOnce): una vez cogido no vuelve a aparecer en su pantalla
+weaponObjectEnabled = shooting == 1 and weaponNeedsItem and weaponOnce
+if weaponObjectEnabled:
+    totalScreenObjects += 1
+    configStr += "#DEFINE WEAPON_ONCE\n"
+    configStr += "const SCREEN_OBJECT_WEAPON_INDEX as ubyte = " + str(totalScreenObjects) + "\n"
+
+configStr += "const MAX_ITEMS_COUNT_INDEX as ubyte = " + str(totalScreenObjects) + "\n"
+
+coinsObjectEnabled = hasCoinTiles and coinsEnabled and int(coinsIncrement) > 0 and (int(coinsForLives) > 0 or int(coinsForAmmo) > 0 or int(coinsForKey) > 0 or int(coinsForShield) > 0 or int(coinsForWeapon) > 0)
+screenObjectsData = bytearray()
+for screen in screenObjects:
+    objectTypes = [screenObjects[screen]['item'], screenObjects[screen]['key'], screenObjects[screen]['door'], screenObjects[screen]['life'], screenObjects[screen]['ammo']]
+    if coinsObjectEnabled:
+        objectTypes.append(screenObjects[screen]['coin'])
+    if shieldEnabled:
+        objectTypes.append(screenObjects[screen]['shield'])
+    if breakableObjectEnabled:
+        objectTypes.append(screenObjects[screen]['breakable'])
+    if weaponObjectEnabled:
+        objectTypes.append(screenObjects[screen]['weapon'])
+    screenObjectsData += bytearray(objectTypes)
+
+# estado en juego y estado inicial (para reiniciar partida o nivel)
 with open("output/screenObjects.bin", "wb") as f:
-    for screen in screenObjects:
-        objectTypes = [screenObjects[screen]['item'], screenObjects[screen]['key'], screenObjects[screen]['door'], screenObjects[screen]['life'], screenObjects[screen]['ammo']]
-        if hasCoinTiles and coinsEnabled and int(coinsIncrement) > 0 and (int(coinsForLives) > 0 or int(coinsForAmmo) > 0 or int(coinsForKey) > 0):
-            objectTypes.append(screenObjects[screen]['coin'])
-        f.write(bytearray(objectTypes))
-    
+    f.write(screenObjectsData)
 with open("output/objectsInScreen.bin", "wb") as f:
-    for screen in screenObjects:
-        objectTypes = [screenObjects[screen]['item'], screenObjects[screen]['key'], screenObjects[screen]['door'], screenObjects[screen]['life'], screenObjects[screen]['ammo']]
-        if hasCoinTiles and coinsEnabled and int(coinsIncrement) > 0 and (int(coinsForLives) > 0 or int(coinsForAmmo) > 0 or int(coinsForKey) > 0):
-            objectTypes.append(screenObjects[screen]['coin'])
-        f.write(bytearray(objectTypes))
+    f.write(screenObjectsData)
 
 # for screen in screenAnimatedTiles:
 #     for i in range(maxAnimatedTilesPerScreen - len(screenAnimatedTiles[screen])):
@@ -1466,8 +1895,6 @@ with open("output/screensStatus.bin", "wb") as f:
 
 if useBreakableTile == 1:
     configStr += "#DEFINE USE_BREAKABLE_TILE\n"
-    with open("output/brokenTiles.bin", "wb") as f:
-        f.write(bytearray([0] * screensCount))
 
 for idx, screen in enumerate(screens):
     label = 'screen' + str(idx).zfill(3)
@@ -1493,7 +1920,6 @@ enemiesClockwise = 0
 enemiesAnticlockwise = 0
 
 objects = {}
-keys = {}
 items = {}
 
 texts = []
@@ -1522,7 +1948,7 @@ for layer in data['layers']:
                     'linEnd': str(int((object['y'] % (tileHeight * screenHeight))) // 4),
                     'colIni': str(int((object['x'] % (tileWidth * screenWidth))) // 4),
                     'colEnd': str(int((object['x'] % (tileWidth * screenWidth))) // 4),
-                    'tile': str(object['gid'] - spriteTileOffset),
+                    'tile': str(object['gid'] - (spriteAltTileOffset if spriteAltTileOffset and object['gid'] >= spriteAltTileOffset else spriteTileOffset)),
                     'life': '1',
                     'speed': '3',
                     'mode': '0',
@@ -1536,9 +1962,6 @@ for layer in data['layers']:
 
                 print(objects[str(object['id'])])
                 # a las plataformas se le pone vida -100
-
-                if objects[str(object['id'])]['tile'] == "8" or objects[str(object['id'])]['platform']:
-                    objects[str(object['id'])]['life'] = "-100"
 
                 if object['type'] == 'platform':
                     objects[str(object['id'])]['platform'] = True
@@ -1565,9 +1988,6 @@ for layer in data['layers']:
                         elif property['name'] == 'sprites':
                             objects[str(object['id'])]['sprites'] = str(property['value'])
                             enemiesSprites = True
-                        # elif property['name'] == 'platform':
-                        #     objects[str(object['id'])]['platform'] = property['value']
-                        #     enemiesPlatform = True
                         elif property['name'] == 'shoot':
                             if property['value']:
                                 objects[str(object['id'])]['shoot'] = '1'
@@ -1687,7 +2107,12 @@ for layer in data['layers']:
                         "cenital": 1 if gameViewSideDefault == 'overhead' else 0,
                         "hud2": 0,
                         "bossEnergy": 0,
-                        "finalScreen": 0
+                        "finalScreen": 0,
+                        "pass1": 0,
+                        "pass2": 0,
+                        "pass3": 0,
+                        "pass4": 0,
+                        "sprites_alternative": 0,
                     }
             
                 if object['type'] == '' and 'properties' in object:
@@ -1814,6 +2239,7 @@ for layer in data['layers']:
                                 attributes[screenId]["bossEnergy"] = int(object['properties'][prop]['value'])
 
                                 if not 'bossEnergy' in attributesSort:
+                                    bossesEnabled = True
                                     attributesSort.append('bossEnergy')
                             elif object['properties'][prop]['name'] == 'finalScreen' and object['properties'][prop]['value'] == True:
                                 if lastScreen != -1:
@@ -1828,6 +2254,9 @@ for layer in data['layers']:
 
                                 if not 'finalScreen' in attributesSort:
                                     attributesSort.append('finalScreen')
+                            elif object['properties'][prop]['name'] in ('title', 'title_' + gameLanguage.lower()):
+                                # titulo de la pantalla (title_<idioma> tiene prioridad sobre title)
+                                screenTitles.setdefault(screenId, {})[object['properties'][prop]['name']] = str(object['properties'][prop]['value'])
                             elif object['properties'][prop]['name'] == 'dark':
                                 if object['properties'][prop]['value'] == True:
                                     attributes[screenId]["dark"] = 1
@@ -1843,6 +2272,31 @@ for layer in data['layers']:
                                     
                                     if not 'teleportTo' in attributesSort:
                                         attributesSort.append('teleportTo')
+                            elif object['properties'][prop]['name'] == 'sprites_alternative':
+                                # segundo juego de sprites (sprites_alt.zxp) en esta pantalla
+                                if object['properties'][prop]['value'] == True:
+                                    attributes[screenId]["sprites_alternative"] = 1
+
+                                    if not 'sprites_alternative' in attributesSort:
+                                        attributesSort.append('sprites_alternative')
+                                else:
+                                    attributes[screenId]["sprites_alternative"] = 0
+                            elif object['properties'][prop]['name'] == 'password':
+                                print("-----------------------------------------------")
+                                print(object['properties'][prop]['value'])
+                                if int(keyboardTile) > 0 and len(object['properties'][prop]['value']) == 4:
+                                    keyboardEnabled = True
+                                    attributes[screenId]["pass1"] = ord(object['properties'][prop]['value'][0])
+                                    attributes[screenId]["pass2"] = ord(object['properties'][prop]['value'][1])
+                                    attributes[screenId]["pass3"] = ord(object['properties'][prop]['value'][2])
+                                    attributes[screenId]["pass4"] = ord(object['properties'][prop]['value'][3])
+
+                                    if not 'pass1' in attributesSort:
+                                        attributesSort.append('pass1')
+                                        attributesSort.append('pass2')
+                                        attributesSort.append('pass3')
+                                        attributesSort.append('pass4')
+
                 else:
                     print(object)
                     errorMessage = 'Unknown object type. Only "enemy", "text", "screen_attributes" or "player" are allowed. Found: ' + object['type']
@@ -1875,6 +2329,11 @@ if musicEnabled == 1:
     #             f.write(bytearray([0]))
 
 # Atributos por pantalla seleccionados
+# con spritesAlternativeMode = darkness el atributo sprites_alternative de las pantallas no se usa
+if spritesAlternativeMode == "darkness" and 'sprites_alternative' in attributesSort:
+    print("WARNING: spritesAlternativeMode is 'darkness': the sprites_alternative screen attribute is ignored")
+    attributesSort.remove('sprites_alternative')
+
 if not 'hud2' in attributesSort and os.path.isfile(SCREENS_FOLDER + "hud2.scr"):
     exitWithErrorMessage('hud2.scr file exists but is not in the screens attributes. Please add it to use this feature or remove the file from the screens folder.')
 
@@ -1883,12 +2342,16 @@ if screenAttributesEnabled and len(attributesSort) > 0:
 
     configStr += "Const SCREEN_ATTRIBUTES_TOTAL as ubyte = " + str(len(attributesSort) - 1) + "\n"
 
-    if lastScreen != -1:
+    # en levels el juego solo se gana llegando al final del ultimo nivel: no hay pantalla final (boss final)
+    if lastScreen != -1 and levelsMode == 1:
+        print("WARNING: the finalScreen attribute (final boss) has no effect in levels mode")
+    elif lastScreen != -1:
         configStr += "#DEFINE FINAL_SCREEN_ENABLED\n"
         configStr += "Const FINAL_SCREEN as ubyte = " + str(lastScreen) + "\n"
 
     if hasSwitcherTiles or teleportEnabled:
         configStr += "#DEFINE FIRED_ITEMS_ENABLED\n"
+        firedItemsEnabled = True
 
     if hasSwitcherTiles:
         if not screenDarkEnabled:
@@ -1912,6 +2375,16 @@ if screenAttributesEnabled and len(attributesSort) > 0:
         if teleportSound:
             configStr += "#DEFINE TELEPORT_SOUND\n"
 
+    if keyboardEnabled:
+        configStr += "#DEFINE SCREEN_PASSWORD_ENABLED\n"
+        # que quita el codigo correcto: las puertas (doors), los bloques enemigos (enemy blocks) o ambos
+        if codeAction in ("doors", "doors and enemy blocks"):
+            configStr += "#DEFINE CODE_REMOVES_DOORS\n"
+        if codeAction in ("enemy blocks", "doors and enemy blocks"):
+            configStr += "#DEFINE CODE_REMOVES_ENEMY_BLOCKS\n"
+            if not "#DEFINE SHOULD_KILL_ENEMIES_ENABLED" in configStr:
+                print("WARNING: codeAction is '" + codeAction + "' but enemy blocks are not enabled (they are only drawn when enemies have to be killed)")
+
     for attridx, attributeTmp in enumerate(attributesSort):
         configStr += "#DEFINE SCREEN_" + attributeTmp.upper() + "_ENABLED\n"
         configStr += "Const SCREEN_" + attributeTmp.upper() + " as ubyte = " + str(attridx) + "\n"
@@ -1934,7 +2407,12 @@ if screenAttributesEnabled and len(attributesSort) > 0:
                     "cenital": 1 if gameViewSideDefault == 'overhead' else 0,
                     "hud2": 0,
                     "bossEnergy": 0,
-                    "finalScreen": 0
+                    "finalScreen": 0,
+                    "pass1": 0,
+                    "pass2": 0,
+                    "pass3": 0,
+                    "pass4": 0,
+                    "sprites_alternative": 0,
                 }
 
             print(attributes[screenId])
@@ -1947,8 +2425,17 @@ if screenAttributesEnabled and len(attributesSort) > 0:
 if adventureTextsAcceptWithFire == True:
     configStr += "#DEFINE ADVENTURE_TEXTS_CONFIRM_FIRE\n"
 
+if explorationModeEnabled == True:
+    configStr += "#DEFINE EXPLORATION_MODE_ENABLED\n"
+    if explorationModeStart == "exploration":
+        configStr += "#DEFINE EXPLORATION_MODE_START_EXPLORATION\n"
+
 if ulaPlusValidation == True:
     configStr += "#DEFINE ULA_PLUS_VALIDATION\n"
+
+if bossesEnabled == True and bossInvinciblePeriod > 0:
+    configStr += "#DEFINE BOSS_INVINCIBLE_LOOPS_ENABLED\n"
+    configStr += "const BOSS_INVINCIBLE_LOOPS as ubyte = " + str(bossInvinciblePeriod) + "\n"
 
 if adventureTexts and len(texts) > 0:
     configStr += "#DEFINE IN_GAME_TEXT_ENABLED\n"
@@ -2034,13 +2521,19 @@ else:
 
 
 
-# OPTIMIZAR
-if arcadeMode == 1: # Defino el array de posiciones iniciales del personaje principal
-    configStr += "dim mainCharactersArray(" + str(screensCount - 1) + ", 1) as ubyte = { _\n"
-    for key in keys:
-        configStr += '\t{' + str(keys[key][0]) + ', ' + str(keys[key][1]) + '}, _\n'
-    configStr = configStr[:-4]
-    configStr += " _\n}\n\n"
+# Modo arcade: posicion de inicio del personaje en cada pantalla (x, y), al banco 0 (mainCharactersArray)
+if arcadeMode == 1:
+    for screen in arcadeStartPositions:
+        if screen >= screensCount:
+            exitWithErrorMessage('Player start position is outside the map (screen ' + str(screen) + ')')
+    missing = [str(screen) for screen in range(screensCount) if screen not in arcadeStartPositions]
+    if missing:
+        print("WARNING: arcade mode: screens without player start position (0, 0 is used): " + ", ".join(missing))
+    with open(outputDir + "arcadeStartPositions.bin", "wb") as f:
+        for screen in range(screensCount):
+            f.write(bytearray(arcadeStartPositions.get(screen, [0, 0])))
+elif os.path.isfile(outputDir + "arcadeStartPositions.bin"):
+    os.remove(outputDir + "arcadeStartPositions.bin")
 
 screenEnemies = defaultdict(dict)
 
@@ -2076,6 +2569,7 @@ if enemiesSprites:
     configStr += "const ENEMY_SPRITE as ubyte = " + str(enemiesAttributesTotal) + "\n"
     configStr += "#DEFINE ENEMIES_SPRITES_ENABLED\n"
 
+# plataformas: solo los objetos de tipo "platform" (si no hay ninguno, no existe el atributo)
 if enemiesPlatform:
     enemiesAttributesTotal += 1
     configStr += "const ENEMY_PLATFORM as ubyte = " + str(enemiesAttributesTotal) + "\n"
@@ -2176,10 +2670,7 @@ for layer in data['layers']:
                             arrayBuffer.append(int(enemy['sprites']))
 
                         if enemiesPlatform:
-                            if enemy['platform']:
-                                arrayBuffer.append(1)
-                            else:
-                                arrayBuffer.append(0)
+                            arrayBuffer.append(1 if enemy['platform'] else 0)
                     else:
                         arrayBuffer.append(0)
                         arrayBuffer.append(0)
@@ -2256,6 +2747,120 @@ with open("output/enemiesPerScreen.bin", "wb") as f:
 with open("output/decompressedEnemiesScreen.bin", "wb") as f:
     for i in range(maxEnemiesPerScreen):
         f.write(bytearray([0] * (enemiesAttributesTotal + 1)))
+
+# changer: alterna entre los dos protagonistas con la tecla de accion. Solo si el tile esta colocado
+# en alguna pantalla; sin changer no se compila nada del segundo personaje (protaCharacter, filas 2-3
+# de la hoja). secondCharacter elige el comportamiento (de momento solo alternative skin).
+if hasChangerTiles and secondCharacter == "shield":
+    print("WARNING: there are changer tiles in the map but secondCharacter is 'shield': they are ignored")
+elif hasChangerTiles:
+    configStr += "#DEFINE CHANGER_ENABLED\n"
+    configStr += "#DEFINE SECOND_CHARACTER_ENABLED\n"
+    if secondCharacter == "alternative skin":
+        configStr += "#DEFINE SECOND_CHARACTER_SKIN\n"
+    if not firedItemsEnabled:
+        configStr += "#DEFINE FIRED_ITEMS_ENABLED\n"
+
+# segundo juego de sprites (sprites_alt.zxp): por pantalla (atributo sprites_alternative), por oscuridad
+# (pantallas dark o switcher) o por las dos. Sin nada que lo active no se mete en el banco ni su codigo.
+spritesAltByScreens = 'sprites_alternative' in attributesSort
+spritesAltByDark = spritesAlternativeMode in ("darkness", "screens&darkness") and "#DEFINE SCREEN_DARK_ENABLED" in configStr
+if spritesAlternativeMode in ("darkness", "screens&darkness") and not spritesAltByDark:
+    print("WARNING: spritesAlternativeMode uses darkness but there are no dark screens or switchers")
+if spritesAltByDark:
+    configStr += "#DEFINE SPRITES_ALT_DARK\n"
+if spritesAltByScreens or spritesAltByDark:
+    configStr += "#DEFINE SPRITES_ALT_ENABLED\n"
+
+# secondCharacter = menu: en el menu, antes de cada partida, la tecla C elige personaje (1 o 2)
+if secondCharacter == "menu":
+    configStr += "#DEFINE SECOND_CHARACTER_MENU\n"
+    if not "#DEFINE SECOND_CHARACTER_ENABLED" in configStr:
+        configStr += "#DEFINE SECOND_CHARACTER_ENABLED\n"
+
+# titulos de pantalla (hudShowScreenTitle): no van en los datos de cada pantalla sino en el banco de
+# textos, SCREEN_TITLE_LENGTH bytes por pantalla (centrados con espacios) para leerlos por indice
+screenTitlesFile = outputDir + "screenTitles.bin"
+if os.path.isfile(screenTitlesFile):
+    os.remove(screenTitlesFile)
+if hudShowScreenTitle:
+    titles = {}
+    for screenId, values in screenTitles.items():
+        title = values.get('title_' + gameLanguage.lower(), values.get('title', ''))
+        if len(title) > SCREEN_TITLE_LENGTH:
+            exitWithErrorMessage('The title of screen ' + str(screenId) + ' "' + title + '" is longer than ' + str(SCREEN_TITLE_LENGTH) + ' characters')
+        if any(not 32 <= ord(ch) <= 126 for ch in title):
+            exitWithErrorMessage('The title of screen ' + str(screenId) + ' "' + title + '" has characters that are not plain ASCII (no accents or ñ)')
+        if title:
+            titles[int(screenId)] = title
+    if titles:
+        with open(screenTitlesFile, "wb") as f:
+            for screenId in range(screensCount):
+                f.write(titles.get(screenId, '').center(SCREEN_TITLE_LENGTH).encode('ascii'))
+        configStr += "#DEFINE SCREEN_TITLES_ENABLED\n"
+        configStr += "const SCREEN_TITLE_LENGTH as ubyte = " + str(SCREEN_TITLE_LENGTH) + "\n"
+    else:
+        print("WARNING: hudShowScreenTitle is enabled but no screen has a title property")
+
+from builder.HudMessages import MESSAGE_LENGTH, HUD_MESSAGES
+messagesFile = outputDir + "messages.bin"
+if os.path.isfile(messagesFile):
+    os.remove(messagesFile)
+if messagesEnabled:
+    langConsts = {}
+    for textsFile in (Path("boriel", "langs", "texts_default.bas"), langFile):
+        for name, value in re.findall(r'^\s*Const\s+(\w+)\s+as\s+String\s*=\s*"([^"]*)"',
+                                      textsFile.read_text(encoding="utf-8", errors="replace"), re.IGNORECASE | re.MULTILINE):
+            langConsts[name.upper()] = value
+    messages = [(index, langConsts.get(const, default)) for index, const, default in HUD_MESSAGES]
+    # precios de las compras con monedas: el numero de monedas que hacen falta
+    for index, amount in (("COINS_FOR_LIVES", coinsForLives), ("COINS_FOR_AMMO", coinsForAmmo),
+                          ("COINS_FOR_KEY", coinsForKey), ("COINS_FOR_SHIELD", coinsForShield), ("COINS_FOR_WEAPON", coinsForWeapon)):
+        messages.append((index, str(amount)))
+    with open(messagesFile, "wb") as f:
+        for msgId, (index, text) in enumerate(messages):
+            if len(text) > MESSAGE_LENGTH:
+                print("WARNING: HUD message " + index + " \"" + text + "\" is longer than " + str(MESSAGE_LENGTH) + " characters: it is cut")
+            if any(not 32 <= ord(ch) <= 126 for ch in text):
+                print("WARNING: HUD message " + index + " \"" + text + "\" has characters that are not plain ASCII")
+            # centrado en su hueco de MESSAGE_LENGTH letras (el relleno se reparte a ambos lados)
+            f.write(text[:MESSAGE_LENGTH].center(MESSAGE_LENGTH).encode('ascii', errors='replace'))
+            configStr += "const MSG_" + index + " as ubyte = " + str(msgId) + "\n"
+    configStr += "const MESSAGES_COUNT as ubyte = " + str(len(messages)) + "\n"
+    configStr += "const MESSAGE_LENGTH as ubyte = " + str(MESSAGE_LENGTH) + "\n"
+
+# texto de la puerta con codigo (tile keyboard): si un proyecto antiguo no lo tiene, uno por defecto
+if "#DEFINE SCREEN_PASSWORD_ENABLED" in configStr and hudShowDoorCodeMessage:
+    configStr += "#DEFINE HUD_SHOW_DOOR_CODE_MESSAGE\n"
+    if not re.search(r"^\s*Const\s+TEXT_CODE\b", langFile.read_text(encoding="utf-8", errors="replace"),
+                     re.IGNORECASE | re.MULTILINE):
+        print("WARNING: TEXT_CODE is not in " + str(langFile) + ": using \"CODE:\"")
+        configStr += "Const TEXT_CODE as String = \"CODE:\"\n"
+
+# sonidos del beeper de pasos (playStepSound) y salto segun la altura: solo sin musica
+# (o con la musica quitada en el menu), salvo con soundWithMusic, que suenan siempre
+musicAlwaysOn = musicEnabled == 1 and not musicToggleEnabled and not "#DEFINE NO_MUSIC_SELECTED" in configStr
+soundFx = False
+for enabled, name, define in ((soundSteps, "soundSteps", "SOUND_STEPS_ENABLED"),
+                              (soundJump and gameView != 'overhead', "soundJump", "SOUND_JUMP_ENABLED")):
+    if not enabled:
+        continue
+    if musicAlwaysOn and not soundWithMusic:
+        print("WARNING: " + name + " is ignored: the music is always on (enable soundWithMusic or musicToggleEnabled, or give some screens no music)")
+        continue
+    configStr += "#DEFINE " + define + "\n"
+    soundFx = True
+# tono de cada sonido: media octava (6 semitonos) entre cada uno; medium es el original
+SOUND_TONE_SHIFT = {"very low": -12, "low": -6, "medium": 0, "high": 6, "very high": 12}
+if "#DEFINE SOUND_STEPS_ENABLED" in configStr:
+    configStr += "Const SOUND_STEPS_TONE as Byte = " + str(19 + SOUND_TONE_SHIFT.get(soundStepsTone, 0)) + "\n"
+if "#DEFINE SOUND_JUMP_ENABLED" in configStr:
+    configStr += "Const SOUND_JUMP_TONE as Byte = " + str(30 + SOUND_TONE_SHIFT.get(soundJumpTone, 0)) + "\n"
+if soundFx and musicEnabled == 1 and not soundWithMusic:
+    configStr += "#DEFINE SOUND_FX_MUSIC_CHECK\n"
+
+# defines de esta compilacion: los editores de pantallas muestran solo los elementos que se usan
+writeConfigDefines(configStr)
 
 with open(outputDir + "config.bas", "w") as text_file:
     print(configStr, file=text_file)

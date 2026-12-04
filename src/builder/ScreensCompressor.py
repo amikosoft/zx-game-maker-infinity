@@ -2,49 +2,32 @@ from pathlib import Path
 import shutil
 from builder.helper import *
 
+# la de carga no tiene variante ULAplus: se ve mientras carga la cinta, antes de poner la paleta
+NO_ULAPLUS_SCREENS = {"loading"}
+
+
+def resolveScreen(screenName, gameLanguage, consoleMode, ulaplus=False):
+    """Variante de una pantalla que se usa al compilar, o None si no hay ninguna.
+    En modo consola: <nombre>_<idioma>_console, <nombre>_console; despues <nombre>_<idioma> y <nombre>.
+    Con ulaPlusValidation, primero las mismas con _ulaplus al final (la paleta es la de los tiles)."""
+    candidates = [screenName + "_" + gameLanguage, screenName]
+    if consoleMode:
+        candidates = [screenName + "_" + gameLanguage + "_console", screenName + "_console"] + candidates
+    if ulaplus and screenName not in NO_ULAPLUS_SCREENS:
+        candidates = [name + "_ulaplus" for name in candidates] + candidates
+    return next((name for name in candidates if screenExists(name)), None)
+
+
 class ScreensCompressor:
-    def execute(self, screenList, gameLanguage, consoleMode):
-
+    def execute(self, screenList, gameLanguage, consoleMode, ulaplus=False):
         for screenName in screenList:
-            if consoleMode:
-                if screenExists(screenName + "_" + gameLanguage + "_console"):
-                    self.__compressScreen(screenName + "_" + gameLanguage + "_console", screenName)
-                else:
-                    if screenExists(screenName + "_console"):
-                        self.__compressScreen(screenName + "_console", screenName)
-                    else:
-                        if screenExists(screenName + "_" + gameLanguage):
-                            self.__compressScreen(screenName + "_" + gameLanguage, screenName)
-                        elif screenExists(screenName):
-                            self.__compressScreen(screenName, screenName)
-            else:
-                if screenExists(screenName + "_" + gameLanguage):
-                    self.__compressScreen(screenName + "_" + gameLanguage, screenName)
-                elif screenExists(screenName):
-                    self.__compressScreen(screenName, screenName)
+            source = resolveScreen(screenName, gameLanguage, consoleMode, ulaplus)
+            if source:
+                self.__compressScreen(source, screenName)
 
-        # self.__compressScreen("title")
-        # self.__compressScreen("ending")
-        # self.__compressScreen("hud")
-
-        # if introScreenExists:
-        #     self.__compressScreen("intro")
-        # if gameoverScreenExists:
-        #     self.__compressScreen("gameover")
-        # if gamemapScreenExists:
-        #     self.__compressScreen("gamemap")
-        # if creditsScreenExists:
-        #     self.__compressScreen("credits")
-        # if redefineScreenExists:
-        #     self.__compressScreen("redefine")
-        # if instructionsScreenExists:
-        #     self.__compressScreen("instructions")
-        # if hud2ScreenExists:
-        #     self.__compressScreen("hud2")
-        # if adventuretextsScreenExists:
-        #     self.__compressScreen("adventuretexts")
-
-        shutil.copy(SCREENS_FOLDER + "loading.scr", OUTPUT_FOLDER + "loading.bin")
+        # la pantalla de carga no se comprime, pero tambien admite variantes de idioma y consola
+        loading = resolveScreen("loading", gameLanguage, consoleMode) or "loading"
+        shutil.copy(SCREENS_FOLDER + loading + ".scr", OUTPUT_FOLDER + "loading.bin")
 
     def __compressScreen(self, screen_name, screen_output_name):
         runCommand(BIN_FOLDER + getZx0() + " " + SCREENS_FOLDER + screen_name + ".scr " + OUTPUT_FOLDER + screen_output_name + ".scr.zx0")

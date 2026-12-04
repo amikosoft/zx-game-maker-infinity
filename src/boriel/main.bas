@@ -12,7 +12,6 @@
 '     #include "texts.bas"
 ' #endif
 
-#ifdef ENABLED_128k
     #include "128/im2.bas"
     #include "128/vortexTracker.bas"
     ' #include "128/functions.bas"
@@ -21,7 +20,6 @@
         ' VortexTracker_Init()
         IM2Start(@VortexTracker_NextNote)
     #endif
-#endif
 
 #include "functionsBas/dataLoader.bas"
 'loadDataFromTape()
@@ -57,6 +55,10 @@
 #include "protaMovement.bas"
 #include "screensFlow.bas"
 
+' codigo de GuSprites: lo ultimo para que quede fuera de la memoria contendida
+#include "lib/GuSpritesCore.zxbas"
+GuSpritesCore() ' no hace nada (salta al final); evita que el compilador la elimine
+
 'graphicsInitializer.bas
 InitGFXLib()
 
@@ -89,10 +91,29 @@ SetTileset(@tileSet(0,0))
 
 
 #ifdef PASSWORD_ENABLED
-    passwordScreen()
-#else
-    'Ink INK_VALUE: Paper PAPER_VALUE: Border BORDER_VALUE; BRIGHT 0: FLASH 0: Cls
-    'clearScreen()
-    'Ink 7: Paper 0: Border 0: BRIGHT 0: FLASH 0: Cls
-    showMenu()
+    'passwordScreen()
+    dim curpass as ubyte
+    dim validPassword as ubyte = 1
+    
+    Ink INK_VALUE: Paper PAPER_VALUE: Border BORDER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
+        
+    Do 
+        Cls
+        validPassword = 1
+        Print AT 10, 10; TEXT_PASSWORD
+        
+        For i=0 To passwordLen - 1
+            ' While GetKeyScanCode(): Wend
+            waitForReleaseKey()
+            curpass = GetKey
+            Print AT 12, 10 + i; chr(curpass)
+            ' Print AT 12, 10 + i; "*"
+            If curpass <> password(i) Then
+                validPassword = 0
+            End If
+        Next i
+    loop while validPassword = 0
 #endif
+
+showMenu()
+

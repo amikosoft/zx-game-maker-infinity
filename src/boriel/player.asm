@@ -195,4 +195,5 @@ FX:
 FXAddress:
 
 ; Archivo asm generado por BeepFX sin reproductor
-#include once "../../assets/fx/fx.asm"
+; PlayerFxBuilder copia aquí el fx.asm del proyecto activo antes de ensamblar
+#include once "../output/fx.asm"

@@ -1,10 +1,9 @@
-Sub clearScreen()
-    'Ink 7: Paper 0: Border 0: BRIGHT 0: FLASH 0: Cls
+' Sub clearScreen()
+'     'Ink 7: Paper 0: Border 0: BRIGHT 0: FLASH 0: Cls
 
-    Ink INK_VALUE: Paper PAPER_VALUE: Border BORDER_VALUE: BRIGHT 0: FLASH 0: Cls
-end sub
+'     Ink INK_VALUE: Paper PAPER_VALUE: Border BORDER_VALUE: BRIGHT 0: FLASH 0: Cls
+' end sub
 
-#ifdef ENABLED_128k
     #ifdef MUSIC_ENABLED
         #ifdef MUSIC_TOGGLE_ENABLED
         Sub toggleMusic()
@@ -13,35 +12,101 @@ end sub
         end sub
         #endif
     #endif
-#endif
 
 Sub showMenu()
     Ink INK_VALUE: Paper PAPER_VALUE: Border BORDER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
-    loadScreen(TITLE_SCREEN_ADDRESS)
         
-    #ifdef ENABLED_128k
         #ifdef MUSIC_ENABLED
             #ifdef MUSIC_TITLE_ENABLED
                 VortexTracker_Play(MUSIC_TITLE_ADDRESS)
             #endif
         #endif
-    #endif
-    
-    #ifdef HISCORE_ENABLED
-        Print AT 0, 22; TEXT_HI_SCORE
-        Print AT 0, 26; hiScore
-    #endif
-    
+
     #ifndef CONSOLE_MODE
         kempston = 0
     #endif
 
+    #ifdef EXPLORATION_MODE_ENABLED
+        #ifdef EXPLORATION_MODE_START_EXPLORATION
+            arcadeMode = 0
+        #else
+            arcadeMode = 1
+        #endif
+    #endif
+
+    ' showMenuTitle()
+    loadScreen(TITLE_SCREEN_ADDRESS)
+
+    #ifdef HISCORE_ENABLED
+        Print AT TITLE_HISCORE_Y, TITLE_HISCORE_X; hiScore
+    #endif
+
+    #ifdef EXPLORATION_MODE_ENABLED
+        if arcadeMode then
+            Print AT TITLE_MODE_Y, TITLE_MODE_X; TITLE_MODE_ARCADE_CHAR 'TEXT_EXPLORATION_MODE_OFF
+        else
+            Print AT TITLE_MODE_Y, TITLE_MODE_X; TITLE_MODE_EXPLORATION_CHAR 'TEXT_EXPLORATION_MODE_ON
+        end if
+    #endif
+
+    #ifdef SECOND_CHARACTER_MENU
+        if protaCharacter then
+            Print AT TITLE_CHARACTER_Y, TITLE_CHARACTER_X; TITLE_CHARACTER_2_CHAR
+        else
+            Print AT TITLE_CHARACTER_Y, TITLE_CHARACTER_X; TITLE_CHARACTER_1_CHAR
+        end if
+    #endif
+
+    #ifdef DEMO_MODE_ENABLED
+        dim demoIdleFrames as uinteger = 0
+        demoActive = 0
+    #endif
+
     Do
+        #ifdef DEMO_MODE_ENABLED
+            ' cuenta el tiempo sin pulsar teclas (un fotograma por vuelta)
+            asm
+                halt
+            end asm
+            demoNextScreen = demoNextScreen + 1
+            if demoNextScreen > SCREENS_COUNT then demoNextScreen = 0
+
+            if GetKeyScanCode() then
+                demoIdleFrames = 0
+            else
+                demoIdleFrames = demoIdleFrames + 1
+                if demoIdleFrames >= DEMO_IDLE_FRAMES then
+                    ' runDemo()
+                    demoActive = 1
+                    
+                    playGame()
+                    
+                    ' demoActive = 0
+
+                    ' waitForReleaseKey()
+
+                    ' Ink INK_VALUE: Paper PAPER_VALUE: Border BORDER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
+                    ' showMenuTitle()
+
+                    ' demoIdleFrames = 0
+                end if
+            end if
+        #endif
+
         #ifdef CONSOLE_MODE
             If MultiKeys(KEYSPACE) Then
                 waitForReleaseKey()
                 playGame()
-            #ifdef ENABLED_128k
+            #ifdef SECOND_CHARACTER_MENU
+                elseif MultiKeys(KEYC) Then
+                    protaCharacter = 1 - protaCharacter
+                    if protaCharacter then
+                        Print AT TITLE_CHARACTER_Y, TITLE_CHARACTER_X; TITLE_CHARACTER_2_CHAR
+                    else
+                        Print AT TITLE_CHARACTER_Y, TITLE_CHARACTER_X; TITLE_CHARACTER_1_CHAR
+                    end if
+                    waitForReleaseKey()
+            #endif
                 #ifdef MUSIC_ENABLED
                     #ifdef MUSIC_TOGGLE_ENABLED
                         elseif MultiKeys(KEYQ) Then
@@ -49,7 +114,18 @@ Sub showMenu()
                             waitForReleaseKey()
                     #endif
                 #endif
-            #endif
+            #ifdef EXPLORATION_MODE_ENABLED
+                elseif MultiKeys(KEYX) Then
+                    arcadeMode = not arcadeMode
+
+                    if arcadeMode then
+                        Print AT TITLE_MODE_Y, TITLE_MODE_X; TITLE_MODE_ARCADE_CHAR 'TEXT_EXPLORATION_MODE_ON
+                    else
+                        Print AT TITLE_MODE_Y, TITLE_MODE_X; TITLE_MODE_EXPLORATION_CHAR 'TEXT_EXPLORATION_MODE_OFF
+                    end if
+
+                    waitForReleaseKey()
+                #endif
             End if
         #else
             If MultiKeys(KEY1) Then
@@ -77,8 +153,17 @@ Sub showMenu()
                 elseif MultiKeys(KEY4) Then
                     redefineKeys()
                 #endif
+                #ifdef SECOND_CHARACTER_MENU
+                elseif MultiKeys(KEYC) Then
+                    protaCharacter = 1 - protaCharacter
+                    if protaCharacter then
+                        Print AT TITLE_CHARACTER_Y, TITLE_CHARACTER_X; TITLE_CHARACTER_2_CHAR
+                    else
+                        Print AT TITLE_CHARACTER_Y, TITLE_CHARACTER_X; TITLE_CHARACTER_1_CHAR
+                    end if
+                    waitForReleaseKey()
+                #endif
 
-                #ifdef ENABLED_128k
                     #ifdef MUSIC_ENABLED
                         #ifdef MUSIC_TOGGLE_ENABLED
                             elseif MultiKeys(KEYM) Then
@@ -86,6 +171,17 @@ Sub showMenu()
                                 waitForReleaseKey()
                         #endif
                     #endif
+                #ifdef EXPLORATION_MODE_ENABLED
+                elseif MultiKeys(KEYX) Then
+                    arcadeMode = not arcadeMode
+
+                    if arcadeMode then
+                        Print AT TITLE_MODE_Y, TITLE_MODE_X; TITLE_MODE_ARCADE_CHAR 'TEXT_EXPLORATION_MODE_OFF
+                    else
+                        Print AT TITLE_MODE_Y, TITLE_MODE_X; TITLE_MODE_EXPLORATION_CHAR 'TEXT_EXPLORATION_MODE_ON
+                    end if
+
+                    waitForReleaseKey()
                 #endif
             End If
         #endif
@@ -105,31 +201,33 @@ End Sub
             loadScreen(REDEFINE_SCREEN_ADDRESS)
 
             keyArray(LEFT) = LeerTecla()
-            Print AT 6,20;REDEFINE_X
+            Print AT REDEFINE_POS_LEFT_Y, REDEFINE_POS_LEFT_X; REDEFINE_X
 
             keyArray(RIGHT) = LeerTecla()
-            Print AT 8,20;REDEFINE_X
+            Print AT REDEFINE_POS_RIGHT_Y, REDEFINE_POS_RIGHT_X; REDEFINE_X
 
             #ifndef JUMP_CONTINUOUS
                 keyArray(UP) = LeerTecla()
-                Print AT 10,20;REDEFINE_X
+                Print AT REDEFINE_POS_UP_Y, REDEFINE_POS_UP_X; REDEFINE_X
 
                 keyArray(DOWN) = LeerTecla()
-                Print AT 12,20;REDEFINE_X
+                Print AT REDEFINE_POS_DOWN_Y, REDEFINE_POS_DOWN_X; REDEFINE_X
             #endif
 
             keyArray(FIRE) = LeerTecla()
-            Print AT 14,20;REDEFINE_X
+            Print AT REDEFINE_POS_FIRE_Y, REDEFINE_POS_FIRE_X; REDEFINE_X
 
             #ifdef BUTTON_PAUSE_ENABLED
                 keyArray(PAUSE_BUTTON) = LeerTecla()
-                Print AT 16,20;REDEFINE_X
+                Print AT REDEFINE_POS_PAUSE_Y, REDEFINE_POS_PAUSE_X; REDEFINE_X
 
                 #ifdef BUTTON_QUIT_ENABLED
                     keyArray(QUIT_BUTTON) = LeerTecla()
-                    Print AT 18,20;REDEFINE_X
+                    Print AT REDEFINE_POS_QUIT_Y, REDEFINE_POS_QUIT_X; REDEFINE_X
                 #endif        
             #endif
+
+            Print AT REDEFINE_POS_CONTINUE_Y, REDEFINE_POS_CONTINUE_X; GENERIC_ENTER_CONTINUE
         #else
             'clearScreen()
             Ink INK_VALUE: Paper PAPER_VALUE: Border BORDER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0: Cls
@@ -162,10 +260,9 @@ End Sub
                     keyArray(QUIT_BUTTON) = LeerTecla()
                 #endif        
             #endif
-        
+
+            Print AT 21,10;GENERIC_ENTER_CONTINUE
         #endif
-        
-        Print AT 21,10;GENERIC_ENTER_CONTINUE
 
         pauseUntilPressEnter()
         
@@ -173,37 +270,20 @@ End Sub
     End Sub
 #endif
 
-#ifdef PASSWORD_ENABLED
-    Sub passwordScreen()
-        clearScreen()
-        Print AT 10, 10; TEXT_PASSWORD
-        
-        dim pass(passwordLen) as ubyte
-        For i=0 To passwordLen - 1
-            ' While GetKeyScanCode(): Wend
-            waitForReleaseKey()
-            pass(i) = GetKey
-            Print AT 12, 10 + i; chr(pass(i))
-        Next i
-        
-        For i=0 To passwordLen - 1
-            If pass(i) <> password(i) Then
-                passwordScreen()
-            End If
-        Next i
-
-        showMenu()
-    End Sub
-#endif
-
 Sub playGame()
-    #ifdef ENABLED_128k
         #ifdef MUSIC_ENABLED
             #ifdef MUSIC_TITLE_ENABLED
-                VortexTracker_Stop()
+                #ifdef DEMO_MODE_ENABLED
+                    if not demoActive then VortexTracker_Stop()
+                #else
+                    VortexTracker_Stop()
+                #endif
             #endif
         #endif
         
+        #ifdef DEMO_MODE_ENABLED
+        if not demoActive then
+        #endif
         #ifdef INSTRUCTIONS_SCREEN_ENABLED
             loadScreen(INSTRUCTIONS_SCREEN_ADDRESS)
             pauseUntilPressKey()
@@ -216,12 +296,21 @@ Sub playGame()
             loadScreen(INTRO_SCREEN_ADDRESS)
             pauseUntilPressKey()
         #endif
-    #endif
+        #ifdef DEMO_MODE_ENABLED
+        end if
+        #endif
     
     #ifdef ARCADE_MODE
         currentScreen = 0
     #Else
         currentScreen = INITIAL_SCREEN
+    #endif
+
+    #ifdef DEMO_MODE_ENABLED
+        if demoActive then
+            currentScreen = demoNextScreen
+            demoFrames = PEEK(Uinteger, 23672)
+        end if
     #endif
     
     #ifndef PLAYER_READY_CONFIRMATION
@@ -236,11 +325,13 @@ Sub playGame()
         #endif
     #endif
     
-    #ifdef ENABLED_128k
-        #ifdef MUSIC_ENABLED
-            VortexTracker_Play(MUSIC_ADDRESS)
-        #endif
-    #endif
+        ' #ifdef MUSIC_ENABLED
+        '     #ifdef DEMO_MODE_ENABLED
+        '         if not demoActive then VortexTracker_Play(MUSIC_ADDRESS)
+        '     #else
+        '         VortexTracker_Play(MUSIC_ADDRESS)
+        '     #endif
+        ' #endif
 
 
     #ifndef ARCADE_MODE
@@ -260,6 +351,24 @@ Sub playGame()
     swapScreen(1)
 
     Do
+        #ifdef DEMO_MODE_ENABLED
+            if demoActive then
+                ' cualquier tecla termina la demo; cada cierto tiempo (FRAMES, 50 por segundo) se cambia de pantalla
+                ' if GetKeyScanCode() then exit do
+                if GetKeyScanCode() then showMenu()
+
+                ' pantalla que toca al cambiar: recorre en bucle de la primera a la ultima
+                demoNextScreen = demoNextScreen + 1
+                if demoNextScreen > SCREENS_COUNT then demoNextScreen = 0
+
+                if PEEK(Uinteger, 23672) - demoFrames >= DEMO_SCREEN_FRAMES then
+                    currentScreen = demoNextScreen
+                    swapScreen(0)
+                    demoFrames = PEEK(Uinteger, 23672)
+                end if
+            end if
+        #endif
+
         #ifdef MULTICOLOR_ENABLED
             multicolorCurrent = multicolorCurrent + 1
             if multicolorCurrent > 7 then multicolorCurrent = 1
@@ -293,7 +402,7 @@ Sub playGame()
             while isPaused > 0
                 #ifndef GAMEMAP_SCREEN_ENABLED
                     #ifdef MESSAGES_ENABLED
-                    if not messageLoopCounter then printMessage(TEXT_PAUSE, 2, 0)
+                    if not messageLoopCounter then printMessage(MSG_PAUSE, 2, 0)
                     #endif
                 #endif
             
@@ -359,9 +468,15 @@ Sub playGame()
         end if
         #endif
 
-        If not enemiesScreen Then 
-            waitretrace
-        end if
+        #ifdef EXPLORATION_MODE_ENABLED
+            If not enemiesScreen and arcadeMode = 0 Then 
+                waitretrace
+            end if
+        #else
+            If not enemiesScreen Then 
+                waitretrace
+            end if
+        #endif
 
         #ifdef PLATFORM_MOVEABLE
             If not isOnPlatform and enemiesFrame band 1 Then
@@ -454,14 +569,25 @@ Sub playGame()
             End If
         #endif
 
-        protaMovement()
+        #ifdef DEMO_MODE_ENABLED
+            if not demoActive then protaMovement()
+        #else
+            protaMovement()
+        #endif
         
+        #ifdef IDLE_ENABLED
+            If protaLoopCounter >= IDLE_TIME Then
+                protaTile = PROTA_TILE_IDLE
+                If enemiesFrame > 4 Then protaTile = protaTile + 1
+            End If
+        #endif
+
         #ifdef MESSAGES_ENABLED
             ' checkMessageForDelete()
             if messageLoopCounter Then
                 messageLoopCounter = messageLoopCounter - 1
                 If not messageLoopCounter Then
-                    PRINT AT 21, 11; TEXT_EMPTY_STRING
+                    PRINT AT HUD_MESSAGE_Y, HUD_MESSAGE_X; TEXT_EMPTY_STRING
                 End If
             End if
         #endif
@@ -476,8 +602,16 @@ Sub playGame()
             ' #endif
             moveEnemies()
 
-            #ifdef SHOOTING_ENABLED
-                moveBullet()
+            #ifdef SWORD_ONLY
+                ' solo espada: el golpe no se mueve, solo dura (sin compilar el movimiento de la bala)
+                if swordTimer then
+                    swordTimer = swordTimer - 1
+                    if not swordTimer then resetBullet()
+                end if
+            #else
+                #ifdef SHOOTING_ENABLED
+                    moveBullet()
+                #endif
             #endif
         End If
         
@@ -485,6 +619,10 @@ Sub playGame()
             #include "functionsBas/gameOver.bas"
         end if
         
+        #ifdef CHANGER_ENABLED
+            if changerHeld then changerHeld = changerHeld - 1
+        #endif
+
         If invincible Then
             invincible = invincible - 1
             
@@ -493,12 +631,12 @@ Sub playGame()
             #endif
 
             if not currentLife Then 
-                protaTile = 15
+                protaTile = PROTA_TILE_DEATH
             #ifdef LIVES_MODE_GRAVEYARD
             Else
                 #ifdef ENERGY_ENABLED
                 if not currentEnergy then
-                    protaTile = 15
+                    protaTile = PROTA_TILE_DEATH
                 #endif
                     if Not invincible Then
                         jumpCurrentKey = jumpStopValue
@@ -514,9 +652,13 @@ Sub playGame()
                             #endif
                         #endif
 
+                        #ifdef LEVEL_RESTART_ON_DEATH
+                            #include "functionsBas/levelRestart.bas"
+                        #endif
+
                         swapScreen(1)
                     else
-                        protaTile = 15 
+                        protaTile = PROTA_TILE_DEATH 
                     End if
                 #ifdef ENERGY_ENABLED
                     End if
@@ -525,6 +667,25 @@ Sub playGame()
             End if
         End If
         
+        #ifdef SOUND_JUMP_ENABLED
+            #ifdef DEMO_MODE_ENABLED
+            if not demoActive then
+            #endif
+                ' solo sin musica, como los pasos (salvo soundWithMusic)
+                #ifdef SOUND_FX_MUSIC_CHECK
+                if not landed and not screenIsTerrain and not musicIsPlaying() then
+                #else
+                if not landed and not screenIsTerrain then
+                #endif
+                    ' protaY va de 0 (arriba) a ~44 (abajo): nota de SOUND_JUMP_TONE a SOUND_JUMP_TONE - 22
+                    ' (con signo: en el tono grave la nota puede ser negativa)
+                    BEEP 0.003, SOUND_JUMP_TONE - Cast(Byte, protaY >> 1)
+                end if
+            #ifdef DEMO_MODE_ENABLED
+            end if
+            #endif
+        #endif
+
         'drawSprites()
         #include "functionsBas/drawSprites.bas"
 
@@ -537,7 +698,6 @@ End Sub
 Sub ending()
     loadScreen(ENDING_SCREEN_ADDRESS)
 
-    #ifdef ENABLED_128k
         #ifdef MUSIC_ENABLED
             #ifdef MUSIC_ENDING_ENABLED
                 VortexTracker_Play(MUSIC_ENDING_ADDRESS)
@@ -545,7 +705,6 @@ Sub ending()
                 VortexTracker_Stop()
             #endif
         #endif
-    #endif
 
     pauseUntilPressEnter()
     showMenu()
@@ -558,8 +717,15 @@ Sub swapScreen(waitReady as ubyte)
     '     #endif
     ' #endif
     dim offsetTmp as uinteger = screensOffsets(currentScreen)
+    screenObjectsRow = SCREEN_OBJECTS_DATA_ADDRESS + cast(uinteger, currentScreen) * (MAX_ITEMS_COUNT_INDEX + 1)
+    #ifdef SCREEN_ATTRIBUTES
+        screenAttributesRow = SCREEN_ATTRS_DATA_ADDRESS + cast(uinteger, currentScreen) * (SCREEN_ATTRIBUTES_TOTAL + 1)
+    #endif
+    #ifdef ARCADE_MODE
+        mainCharactersRow = ARCADE_START_POSITIONS_DATA_ADDRESS + cast(uinteger, currentScreen) * 2
+    #endif
     
-    SetBank(fxBank)
+    SetBank(mapsBank)
     dzx0Standard(MAPS_DATA_ADDRESS + offsetTmp, arrayBasePtr(decompressedMap))
     SetBank(gameBank)
 
@@ -573,6 +739,9 @@ Sub swapScreen(waitReady as ubyte)
 
     #ifdef SHOOTING_ENABLED
         bulletPositionX = 0
+        #ifdef SWORD_ENABLED
+            swordTimer = 0
+        #endif
 
         #ifdef PREVENT_JUMP_ON_FIRE
             shootPressed = 0
@@ -580,12 +749,18 @@ Sub swapScreen(waitReady as ubyte)
     #endif
     
     #ifdef ARCADE_MODE
-        countItemsOnTheScreen()
-        updateProtaData( mainCharactersArray(currentScreen, 1), mainCharactersArray(currentScreen, 0), 1, 1)
+        ' items de la pantalla: se cuentan en el mapa recien descomprimido (antes se contaban en lo
+        ' dibujado, que aun era la pantalla anterior)
+        itemsToFind = 0
+        currentItems = 0
+        for offsetTmp = 0 to SCREEN_LENGTH
+            if decompressedMap(offsetTmp) = ITEM_TILE then itemsToFind = itemsToFind + 1
+        next offsetTmp
+        updateProtaData( getMainCharacter(1), getMainCharacter(0), 1, 1)
         
         #ifdef LIVES_MODE_ENABLED
-            protaXRespawn = mainCharactersArray(currentScreen, 0)
-            protaYRespawn = mainCharactersArray(currentScreen, 1)
+            protaXRespawn = getMainCharacter(0)
+            protaYRespawn = getMainCharacter(1)
         #endif
     #endif
 
@@ -601,40 +776,63 @@ Sub swapScreen(waitReady as ubyte)
 
     #ifdef SCREEN_ATTRIBUTES
         #ifdef SCREEN_BACKGROUND_ENABLED
-            currentScreenBackground = screenAttributes(currentScreen, SCREEN_BACKGROUND)
+            currentScreenBackground = getScreenAttribute(SCREEN_BACKGROUND)
         ' #else
         '     currentScreenBackground = BACKGROUND_ATTRIBUTE
         #endif
 
         #ifdef SCREEN_TILE_ENABLED
-            currentTileBackground = screenAttributes(currentScreen, SCREEN_TILE)
+            currentTileBackground = getScreenAttribute(SCREEN_TILE)
         ' #else
         '     currentTileBackground = 0
         #endif
         
         #ifdef SCREEN_TELEPORTTO_ENABLED
-            currentTeleportTo = screenAttributes(currentScreen, SCREEN_TELEPORTTO)
+            currentTeleportTo = getScreenAttribute(SCREEN_TELEPORTTO)
         #endif
 
         #ifdef SCREEN_DARK_ENABLED
-            screenIsDark = screenAttributes(currentScreen, SCREEN_DARK)
+            screenIsDark = getScreenAttribute(SCREEN_DARK)
         #endif
 
         #ifdef SCREEN_CENITAL_ENABLED
-            screenIsTerrain = screenAttributes(currentScreen, SCREEN_CENITAL)
+            screenIsTerrain = getScreenAttribute(SCREEN_CENITAL)
+        #endif
+
+        ' juego de sprites de la pantalla segun spritesAlternativeMode (leer spritesAlt en Basic evita
+        ' que el compilador la quite: GuSprites la usa desde asm)
+        #ifdef SCREEN_SPRITES_ALTERNATIVE_ENABLED
+            dim screenSpritesAlt as ubyte = getScreenAttribute(SCREEN_SPRITES_ALTERNATIVE)
+            #ifdef SPRITES_ALT_DARK
+                if screenIsDark then screenSpritesAlt = 1
+            #endif
+            if spritesAlt <> screenSpritesAlt then spritesAlt = screenSpritesAlt
+        #else
+            #ifdef SPRITES_ALT_DARK
+                if spritesAlt <> screenIsDark then spritesAlt = screenIsDark
+            #endif
         #endif
 
         #ifdef HUD2_SCREEN_ENABLED
             #ifdef SCREEN_HUD2_ENABLED
-                screenHud = screenAttributes(currentScreen, SCREEN_HUD2)
+                screenHud = getScreenAttribute(SCREEN_HUD2)
             #endif
         #endif
 
-        #ifdef ENABLED_128k
+        #ifdef SCREEN_PASSWORD_ENABLED
+            currentScreenPass(0) = getScreenAttribute(SCREEN_PASS1)
+            currentScreenPass(1) = getScreenAttribute(SCREEN_PASS2)
+            currentScreenPass(2) = getScreenAttribute(SCREEN_PASS3)
+            currentScreenPass(3) = getScreenAttribute(SCREEN_PASS4)
+        #endif
+
             #ifdef MUSIC_ENABLED
                 #ifdef SCREEN_MUSIC_ENABLED
-                    dim newScreenMusic as ubyte = screenAttributes(currentScreen, SCREEN_MUSIC)
+                    dim newScreenMusic as ubyte = getScreenAttribute(SCREEN_MUSIC)
 
+                    #ifdef DEMO_MODE_ENABLED
+                    if demoActive then newScreenMusic = 0
+                    #endif
                     if newScreenMusic <> 0 and newScreenMusic <> musicPlayed Then
                         musicPlayed = newScreenMusic
                         
@@ -673,7 +871,6 @@ Sub swapScreen(waitReady as ubyte)
                     End if
                 #endif
             #endif
-        #endif
     #endif
 
     #ifdef PLAYER_READY_CONFIRMATION
@@ -709,34 +906,38 @@ Sub swapScreen(waitReady as ubyte)
 
     if mustPrintHud then 
         #ifdef HISCORE_ENABLED
-            Print AT 22, 13; TEXT_HI_SCORE_ZERO
-            Print AT 23, 13; TEXT_HI_SCORE_ZERO
+            Print AT HUD_HISCORE_Y, HUD_HISCORE_X; TEXT_HI_SCORE_ZERO
+            Print AT HUD_SCORE_Y, HUD_SCORE_X; TEXT_HI_SCORE_ZERO
         #endif
         
         printHud()
     end if
 
     #ifdef SCREEN_BOSSENERGY_ENABLED
-        bossTotalEnergy = screenAttributes(currentScreen, SCREEN_BOSSENERGY)
+        bossTotalEnergy = getScreenAttribute(SCREEN_BOSSENERGY)
         bossCurEnergy = bossTotalEnergy
 
         #ifdef HUD_SHOW_BOSS_MESSAGE
             if bossTotalEnergy > 0 then
                 if screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED then
-                    enemiesScreen = 0
+                    killBossScreenEnemies()
                 Else
-                    printMessage(TEXT_BOSS, 2, 0)
+                    printMessage(MSG_BOSS, 2, 0)
                 end if
             end if
         #else
             if bossTotalEnergy > 0 and screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED then
-                enemiesScreen = 0
+                killBossScreenEnemies()
             end if
         #endif
     #endif
     
     #ifdef PLAYER_READY_CONFIRMATION
+        #ifdef DEMO_MODE_ENABLED
+        if waitReady and not demoActive then
+        #else
         if waitReady then 
+        #endif
             #ifdef PERMANENT_MOVEMENT_ENABLED
                 verticalAxisKeyPressed = 0
                 horizontalAxisKeyPressed = 1
@@ -764,4 +965,8 @@ Sub swapScreen(waitReady as ubyte)
     end asm
 
     mapDraw(0)    
+
+    #ifdef SCREEN_TITLES_ENABLED
+        printScreenTitle()
+    #endif
 End Sub

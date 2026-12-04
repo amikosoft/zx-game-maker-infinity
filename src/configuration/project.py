@@ -1,0 +1,223 @@
+# -*- coding: utf-8 -*-
+"""
+Gestión de proyectos: cada juego vive en projects/<nombre>/ con sus assets, sus textos
+(langs/), sus opciones de consola (keys.cfg) y su dist/ con los compilados.
+
+El proyecto activo se guarda en src/config.json ("project") y se puede forzar con la
+variable de entorno ZXSGM_PROJECT. Las rutas se devuelven relativas a src/, que es el
+directorio de trabajo que asumen todas las herramientas.
+"""
+import json
+import os
+import re
+import shutil
+from pathlib import Path
+
+ROOT_FOLDER = Path(__file__).resolve().parents[2]
+PROJECTS_FOLDER = ROOT_FOLDER / "projects"
+BACKUPS_FOLDER = ROOT_FOLDER / "backups"  # versiones cerradas (nombre_vM_m_p), fuera de la lista de proyectos
+SETTINGS_FILE = ROOT_FOLDER / "src" / "config.json"
+DEFAULT_PROJECT = "default"
+PROJECT_ENV = "ZXSGM_PROJECT"
+
+_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
+
+
+class ProjectError(Exception):
+    """Error de gestión de proyectos; 'key' es la clave de traducción del mensaje."""
+
+    def __init__(self, key, name=""):
+        super().__init__(f"{key}: {name}")
+        self.key = key
+        self.name = name
+
+
+def listProjects():
+    """Nombres de los proyectos existentes, con 'default' el primero."""
+    if not PROJECTS_FOLDER.is_dir():
+        return [DEFAULT_PROJECT]
+    names = sorted(
+        (p.name for p in PROJECTS_FOLDER.iterdir() if (p / "assets").is_dir()),
+        key=str.lower,
+    )
+    if DEFAULT_PROJECT in names:
+        names.remove(DEFAULT_PROJECT)
+    return [DEFAULT_PROJECT] + names
+
+
+def projectExists(name):
+    return isValidProjectName(name) and (PROJECTS_FOLDER / name / "assets").is_dir()
+
+
+def listBackups(name=None):
+    """Versiones cerradas (nombre_vM_m_p) de un proyecto guardadas en backups/, ordenadas.
+    Por defecto, las del proyecto actual."""
+    name = name or getCurrentProjectName()
+    if not BACKUPS_FOLDER.is_dir():
+        return []
+    pattern = re.compile(rf"^{re.escape(name)}_v(\d+)_(\d+)_(\d+)$")
+    found = [(tuple(int(g) for g in m.groups()), p.name) for p in BACKUPS_FOLDER.iterdir()
+             if (m := pattern.match(p.name)) and (p / "assets").is_dir()]
+    return [nombre for _, nombre in sorted(found)]
+
+
+def getCurrentProjectName():
+    name = os.environ.get(PROJECT_ENV)
+    if not name and SETTINGS_FILE.exists():
+        try:
+            with open(SETTINGS_FILE, "r") as f:
+                name = json.load(f).get("project")
+        except Exception:
+            name = None
+    return name if projectExists(name) else DEFAULT_PROJECT
+
+
+def getProjectFolder(name=None):
+    """Carpeta del proyecto relativa a src/ (p. ej. ../projects/default)."""
+    return Path("..", "projects", name or getCurrentProjectName())
+
+
+def isValidProjectName(name):
+    return bool(_NAME_RE.match(name or ""))
+
+
+VERSION_FILE = "project.json"
+DEFAULT_VERSION = (1, 0, 0)
+_SEMVER_RE = re.compile(r"^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$")
+
+
+def parseSemver(text):
+    """(MAJOR, MINOR, PATCH) de un texto 'M.m.p', o None si no es semver."""
+    match = _SEMVER_RE.match(str(text or "").strip())
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def formatSemver(version):
+    return ".".join(str(part) for part in version)
+
+
+def snapshotName(name, version):
+    """Carpeta de una version cerrada: nombre_v_M_m_p (p. ej. arcade_v1_2_0)."""
+    return f"{name}_v" + "_".join(str(part) for part in version)
+
+
+def _versionFile(name):
+    return PROJECTS_FOLDER / (name or getCurrentProjectName()) / VERSION_FILE
+
+
+def _readVersionData(name):
+    try:
+        with open(_versionFile(name), "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def getProjectVersion(name=None):
+    """Version semver del proyecto (MAJOR, MINOR, PATCH); 1.0.0 si no la tiene."""
+    data = _readVersionData(name)
+    value = data.get("version")
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
+        return (value, 0, 0)  # formato antiguo: version entera N -> N.0.0
+    return parseSemver(value) or DEFAULT_VERSION
+
+
+def getProjectBuild(name=None):
+    """Numero de compilacion (sube solo en cada compilacion correcta)."""
+    try:
+        return max(0, int(_readVersionData(name).get("build", 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _writeVersionData(name, data):
+    with open(_versionFile(name), "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=4)
+
+
+def setProjectVersion(name, version):
+    """Fija la version semver a mano (no sube sola); la compilacion no cambia."""
+    if isinstance(version, str):
+        parsed = parseSemver(version)
+        if parsed is None:
+            raise ProjectError("project_version_invalid", version)
+        version = parsed
+    data = _readVersionData(name)
+    data["version"] = formatSemver(version)
+    data["build"] = getProjectBuild(name)
+    _writeVersionData(name, data)
+
+
+def incrementBuildNumber(name=None):
+    """Sube el numero de compilacion (lo llama build.py tras una compilacion correcta)."""
+    name = name or getCurrentProjectName()
+    data = _readVersionData(name)
+    data["version"] = formatSemver(getProjectVersion(name))
+    data["build"] = getProjectBuild(name) + 1
+    _writeVersionData(name, data)
+    return data["build"]
+
+
+def closeProjectVersion(name):
+    """Cierra la version actual: copia el proyecto en backups/nombre_vM_m_p. La version del proyecto
+    no cambia (se indica a mano). Devuelve el nombre de la copia."""
+    if not projectExists(name):
+        raise ProjectError("project_not_found", name)
+    snapshot = snapshotName(name, getProjectVersion(name))
+    if (BACKUPS_FOLDER / snapshot).exists():
+        raise ProjectError("project_version_exists", snapshot)
+    _copyProject(PROJECTS_FOLDER / name, BACKUPS_FOLDER / snapshot, keepVersion=True)
+    return snapshot
+
+
+def restoreBackup(snapshot, name):
+    """Clona una version cerrada de backups/ a projects/<name>. Conserva su version y compilacion."""
+    if not isValidProjectName(name):
+        raise ProjectError("project_invalid_name", name)
+    if not (BACKUPS_FOLDER / snapshot / "assets").is_dir():
+        raise ProjectError("project_not_found", snapshot)
+    if (PROJECTS_FOLDER / name).exists():
+        raise ProjectError("project_exists", name)
+    return _copyProject(BACKUPS_FOLDER / snapshot, PROJECTS_FOLDER / name, keepVersion=True)
+
+
+def _copyProject(source, target, keepVersion):
+    """Copia una carpeta de proyecto sin sus compilados. Sin keepVersion, la copia empieza en 1.0.0 / build 0."""
+    def ignore(folder, entries):
+        # dist/ se crea vacío y las sesiones de Tiled son locales a cada proyecto
+        ignored = {e for e in entries if e.endswith(".tiled-session")}
+        if Path(folder) == source and "dist" in entries:
+            ignored.add("dist")
+        return ignored
+
+    shutil.copytree(source, target, ignore=ignore)
+    (target / "dist").mkdir(exist_ok=True)
+    if not keepVersion:
+        setProjectVersion(target.name, DEFAULT_VERSION)
+    return target
+
+
+def createProject(name, source=DEFAULT_PROJECT, keepVersion=False):
+    """Crea projects/<name> copiando projects/<source> (sin sus compilados). Un proyecto nuevo o clonado
+    empieza en la version 1.0.0 y compilacion 0 (keepVersion: conserva ambas)."""
+    if not isValidProjectName(name):
+        raise ProjectError("project_invalid_name", name)
+    if (PROJECTS_FOLDER / name).exists():
+        raise ProjectError("project_exists", name)
+    if not projectExists(source):
+        raise ProjectError("project_not_found", source)
+    return _copyProject(PROJECTS_FOLDER / source, PROJECTS_FOLDER / name, keepVersion)
+
+
+def cloneProject(source, name):
+    """Copia completa de un proyecto (assets, textos, atributos...) sin sus compilados."""
+    return createProject(name, source)
+
+
+def deleteProject(name):
+    if name == DEFAULT_PROJECT:
+        raise ProjectError("project_cannot_delete_default", name)
+    if not projectExists(name):
+        raise ProjectError("project_not_found", name)
+    shutil.rmtree(PROJECTS_FOLDER / name)

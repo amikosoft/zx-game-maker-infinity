@@ -6,7 +6,10 @@ import time
 sys.path.append(str(Path(__file__).resolve().parent / 'src'))
 
 from builder.Builder import Builder 
+from builder.PlayerFxBuilder import PlayerFxBuilder
 from builder.helper import *
+from builder.BorielTools import borielToolForShell, borielVersion, borielVersionNumber, findBorielTool
+from configuration.project import getCurrentProjectName, incrementBuildNumber
 
 if os.getenv('VIRTUAL_ENV') is None:
     print("Please activate the virtual environment before running this script.")
@@ -20,16 +23,25 @@ python_executable = str(Path(sys.executable)) + " "
 
 TILED_SCRIPT = str(Path("bin/tiled-build.py"))
 
-DEFAULT_FX = str(Path("default/fx.tap"))
-
 def tiledBuild():
     runPythonScript(TILED_SCRIPT)
+
+def fxBuild():
+    result = PlayerFxBuilder.build()
+    if result.returncode != 0:
+        print("\n\n========================================================")
+        print("ERROR: the FX (assets/fx/fx.asm) could not be assembled")
+        print((result.stdout + result.stderr).strip())
+        print("========================================================\n")
+        sys.exit(1)
 
 def buildingFilesAndConfig():
     return Builder().execute()
 
 def compilingGame():
-    runCommand("zxbc -W160 -W170 -W130 -W190 -W150 -W100 -H 128 --heap-address 23755 -S 24576 -O 4 " + str(Path("boriel/main.bas")) + " --mmap " + str(Path(OUTPUT_FOLDER + "map.txt")) + " -D HIDE_LOAD_MSG -o " + str(Path(OUTPUT_FOLDER + "main.bin")))
+    if verbose:
+        print("\nUsing " + borielVersion() + " (" + findBorielTool("zxbc") + ")")
+    runCommand(borielToolForShell("zxbc") + " -W160 -W170 -W130 -W190 -W150 -W100 -W140 -H 128 --heap-address 23755 -S 24576 -O 4 " + str(Path("boriel/main.bas")) + " --mmap " + str(Path(OUTPUT_FOLDER + "map.txt")) + " -D HIDE_LOAD_MSG -o " + str(Path(OUTPUT_FOLDER + "main.bin")))
 
 def checkMemory():
     runPythonScript("bin/check-memory.py")
@@ -42,106 +54,117 @@ def tapsBuild():
     runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "loading.bin")) + " " + str(Path(OUTPUT_FOLDER + "loading.tap")) + " 16384")
     runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "main.bin")) + " " + str(Path(OUTPUT_FOLDER + "main.tap")) + " 24576")
 
-    if getEnabled128K():
-        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "title.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "title.tap")) + " 49152")
-        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "ending.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "ending.tap")) + " 16384")
-        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "hud.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "hud.tap")) + " 24576")
+    runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "title.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "title.tap")) + " 49152")
+    runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "ending.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "ending.tap")) + " 16384")
+    runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "hud.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "hud.tap")) + " 24576")
 
-        input_files = [
-            str(Path(OUTPUT_FOLDER + "loader.tap")),
-            str(Path(OUTPUT_FOLDER + "loading.tap")),
-            str(Path(OUTPUT_FOLDER + "main.tap")),
-            # str(Path(ASSETS_FOLDER + "fx/fx.tap")),
-            str(Path(OUTPUT_FOLDER + "files.tap")),
-            str(Path(BIN_FOLDER + "vtplayer.tap")),
-            str(Path(OUTPUT_FOLDER + "music.tap")),
-            str(Path(OUTPUT_FOLDER + "music-title.tap")),
-            str(Path(OUTPUT_FOLDER + "music2.tap")),
-            str(Path(OUTPUT_FOLDER + "music3.tap")),
-            str(Path(OUTPUT_FOLDER + "music-ending.tap")),
-            str(Path(OUTPUT_FOLDER + "music-gameover.tap")),
-            str(Path(OUTPUT_FOLDER + "title.tap")),
-            str(Path(OUTPUT_FOLDER + "ending.tap")),
-            str(Path(OUTPUT_FOLDER + "hud.tap")),
-        ]
+    input_files = [
+        str(Path(OUTPUT_FOLDER + "loader.tap")),
+        str(Path(OUTPUT_FOLDER + "loading.tap")),
+        str(Path(OUTPUT_FOLDER + "main.tap")),
+        # str(Path(ASSETS_FOLDER + "fx/fx.tap")),
+        str(Path(OUTPUT_FOLDER + "files.tap")),
+        str(Path(BIN_FOLDER + "vtplayer.tap")),
+        str(Path(OUTPUT_FOLDER + "music.tap")),
+        str(Path(OUTPUT_FOLDER + "music-title.tap")),
+        str(Path(OUTPUT_FOLDER + "music2.tap")),
+        str(Path(OUTPUT_FOLDER + "music3.tap")),
+        str(Path(OUTPUT_FOLDER + "music-ending.tap")),
+        str(Path(OUTPUT_FOLDER + "music-gameover.tap")),
+        str(Path(OUTPUT_FOLDER + "title.tap")),
+        str(Path(OUTPUT_FOLDER + "ending.tap")),
+        str(Path(OUTPUT_FOLDER + "hud.tap")),
+    ]
 
-        # banco de músicas
-        if not getMusicEnabled():
-            input_files.remove(str(Path(BIN_FOLDER + "vtplayer.tap")))
-            input_files.remove(str(Path(OUTPUT_FOLDER + "music.tap")))
-            input_files.remove(str(Path(OUTPUT_FOLDER + "music-title.tap")))
-            input_files.remove(str(Path(OUTPUT_FOLDER + "music2.tap")))
-            input_files.remove(str(Path(OUTPUT_FOLDER + "music3.tap")))
-            input_files.remove(str(Path(OUTPUT_FOLDER + "music-ending.tap")))
-            input_files.remove(str(Path(OUTPUT_FOLDER + "music-gameover.tap")))
-        else:
-            if not musicExists("title"):
-                input_files.remove(str(Path(OUTPUT_FOLDER + "music-title.tap")))
-            
-            if not musicExists("music2"):
-                input_files.remove(str(Path(OUTPUT_FOLDER + "music2.tap")))
-
-            if not musicExists("music3"):
-                input_files.remove(str(Path(OUTPUT_FOLDER + "music3.tap")))
-            
-            if not musicExists("ending"):
-                input_files.remove(str(Path(OUTPUT_FOLDER + "music-ending.tap")))
-            
-            if not musicExists("gameover"):
-                input_files.remove(str(Path(OUTPUT_FOLDER + "music-gameover.tap")))
-
-        # banco de scr
-        if os.path.isfile(OUTPUT_FOLDER + "intro.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "intro.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "intro.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "intro.tap")
-        
-        if os.path.isfile(OUTPUT_FOLDER + "gameover.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "gameover.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "gameover.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "gameover.tap")
-        
-        if os.path.isfile(OUTPUT_FOLDER + "gamemap.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "gamemap.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "gamemap.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "gamemap.tap")
-
-        if os.path.isfile(OUTPUT_FOLDER + "credits.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "credits.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "credits.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "credits.tap")
-        
-        if os.path.isfile(OUTPUT_FOLDER + "redefine.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "redefine.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "redefine.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "redefine.tap")
-
-        if os.path.isfile(OUTPUT_FOLDER + "instructions.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "instructions.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "instructions.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "instructions.tap")
-
-        if os.path.isfile(OUTPUT_FOLDER + "hud2.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "hud2.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "hud2.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "hud2.tap")
-
-        if os.path.isfile(OUTPUT_FOLDER + "adventuretexts.scr.zx0"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "adventuretexts.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "adventuretexts.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "adventuretexts.tap")
-
-        # Pal banco de sonidos/mapas        
-        input_files.append(str(Path(ASSETS_FOLDER + "fx/fx.tap")))
-        
-        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "map.bin.zx0")) + " " + str(Path(OUTPUT_FOLDER + "mapsNew.tap")) + " 49152")
-        input_files.append(OUTPUT_FOLDER + "mapsNew.tap")
-
-        # para el banco de textos 
-        if os.path.isfile(OUTPUT_FOLDER + "texts.bin"):
-            runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "texts.bin")) + " " + str(Path(OUTPUT_FOLDER + "textsalt.tap")) + " 49152")
-            input_files.append(OUTPUT_FOLDER + "textsalt.tap")
-
+    # banco de músicas
+    if not getMusicEnabled():
+        input_files.remove(str(Path(BIN_FOLDER + "vtplayer.tap")))
+        input_files.remove(str(Path(OUTPUT_FOLDER + "music.tap")))
+        input_files.remove(str(Path(OUTPUT_FOLDER + "music-title.tap")))
+        input_files.remove(str(Path(OUTPUT_FOLDER + "music2.tap")))
+        input_files.remove(str(Path(OUTPUT_FOLDER + "music3.tap")))
+        input_files.remove(str(Path(OUTPUT_FOLDER + "music-ending.tap")))
+        input_files.remove(str(Path(OUTPUT_FOLDER + "music-gameover.tap")))
     else:
-        input_files = [
-            str(Path(OUTPUT_FOLDER + "loader.tap")),
-            str(Path(OUTPUT_FOLDER + "loading.tap")),
-            str(Path(OUTPUT_FOLDER + "main.tap")),
-            str(Path(ASSETS_FOLDER + "fx/fx.tap")),
-            str(Path(OUTPUT_FOLDER + "files.tap")),
-        ]
+        if not musicExists("title"):
+            input_files.remove(str(Path(OUTPUT_FOLDER + "music-title.tap")))
+            
+        if not musicExists("music2"):
+            input_files.remove(str(Path(OUTPUT_FOLDER + "music2.tap")))
+
+        if not musicExists("music3"):
+            input_files.remove(str(Path(OUTPUT_FOLDER + "music3.tap")))
+            
+        if not musicExists("ending"):
+            input_files.remove(str(Path(OUTPUT_FOLDER + "music-ending.tap")))
+            
+        if not musicExists("gameover"):
+            input_files.remove(str(Path(OUTPUT_FOLDER + "music-gameover.tap")))
+
+    # banco de scr
+    if os.path.isfile(OUTPUT_FOLDER + "intro.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "intro.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "intro.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "intro.tap")
+        
+    if os.path.isfile(OUTPUT_FOLDER + "gameover.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "gameover.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "gameover.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "gameover.tap")
+        
+    if os.path.isfile(OUTPUT_FOLDER + "gamemap.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "gamemap.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "gamemap.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "gamemap.tap")
+
+    if os.path.isfile(OUTPUT_FOLDER + "credits.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "credits.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "credits.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "credits.tap")
+        
+    if os.path.isfile(OUTPUT_FOLDER + "redefine.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "redefine.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "redefine.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "redefine.tap")
+
+    if os.path.isfile(OUTPUT_FOLDER + "instructions.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "instructions.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "instructions.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "instructions.tap")
+
+    if os.path.isfile(OUTPUT_FOLDER + "levelcomplete.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "levelcomplete.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "levelcomplete.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "levelcomplete.tap")
+
+    if os.path.isfile(OUTPUT_FOLDER + "hud2.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "hud2.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "hud2.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "hud2.tap")
+
+    if os.path.isfile(OUTPUT_FOLDER + "adventuretexts.scr.zx0"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "adventuretexts.scr.zx0")) + " " + str(Path(OUTPUT_FOLDER + "adventuretexts.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "adventuretexts.tap")
+
+        
+    # sprites (GuSprites) al principio del banco de sprites
+    if os.path.isfile(OUTPUT_FOLDER + "sprites.bin"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "sprites.bin")) + " " + str(Path(OUTPUT_FOLDER + "sprites.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "sprites.tap")
+
+    # banco de mapas
+    runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "map.bin.zx0")) + " " + str(Path(OUTPUT_FOLDER + "mapsNew.tap")) + " 49152")
+    input_files.append(OUTPUT_FOLDER + "mapsNew.tap")
+
+    # para el banco de textos 
+    if os.path.isfile(OUTPUT_FOLDER + "texts.bin"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "texts.bin")) + " " + str(Path(OUTPUT_FOLDER + "textsalt.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "textsalt.tap")
+
+    # titulos de pantalla, detras de los textos en el mismo banco
+    if os.path.isfile(OUTPUT_FOLDER + "screenTitles.bin"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "screenTitles.bin")) + " " + str(Path(OUTPUT_FOLDER + "screenTitles.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "screenTitles.tap")
+
+    # mensajes del HUD, detras de los titulos en el mismo banco
+    if os.path.isfile(OUTPUT_FOLDER + "messages.bin"):
+        runCommand(bin2tap_cmd + " " + str(Path(OUTPUT_FOLDER + "messages.bin")) + " " + str(Path(OUTPUT_FOLDER + "messages.tap")) + " 49152")
+        input_files.append(OUTPUT_FOLDER + "messages.tap")
+
+    # fx (al principio del banco del juego): el ultimo bloque, como en dataLoader.bas
+    input_files.append(str(Path(OUTPUT_FOLDER + "fx.tap")))
 
     concatenateFiles(OUTPUT_FILE, input_files)
 
@@ -235,7 +258,7 @@ def linuxBuild():
         runCommand("chmod +x " + str(Path(DIST_FOLDER + getProjectFileName() + "_infinity.linux")))
 
 def consoleConfig():
-    shutil.copy(BIN_FOLDER + "keys.cfg", DIST_FOLDER + getProjectFileName() + ".cfg")
+    shutil.copy(KEYS_FILE, DIST_FOLDER + getProjectFileName() + ".cfg")
 
 def distBuild():
     tapsBuild()
@@ -262,12 +285,15 @@ def build():
     executeFunction(removeTempFiles, "Removing temporary files")
     executeFunction(tiledExport, "Exporting game from Tiled")
     executeFunction(tiledBuild, "Building Tiled maps")
+    executeFunction(fxBuild, "Building FX")
     sizes = executeFunction(buildingFilesAndConfig, "Building files and config")
     executeFunction(consoleConfig, "Configuring console")
-    executeFunction(compilingGame, "Compiling game")
-    if getEnabled128K():
-        executeFunction(checkMemory, "Checking memory")
+    borielLabel = "Boriel " + borielVersionNumber()
+    executeFunction(compilingGame, "Compiling game (" + borielLabel + ")")
+    executeFunction(checkMemory, "Checking memory")
     executeFunction(distBuild, "Building TAP, Z80 and EXE files")
+    # compilacion correcta: sube el numero de compilacion del proyecto (la version semver no cambia sola)
+    incrementBuildNumber(getCurrentProjectName())
     if not verbose:
         executeFunction(removeTempFiles, "Removing temporary files")
 
@@ -277,16 +303,11 @@ def build():
 
     print("MEMORY USAGE:\n")
 
-    if getEnabled128K():
-        sizes.printAllSizesByMemoryBankFor128(getMusicEnabled())
-        mode = "128K"
-    else:
-        sizes.printAllSizesByMemoryBankFor48()
-        mode = "48K"
-    
+    sizes.printAllSizesByMemoryBankFor128(getMusicEnabled())
+
     print("\nFor more detailed information about memory check bank charts (png) in dist folder.\n")
 
-    print("Game compiled for " + mode + " successfully at dist/" + getProjectFileName() + ".tap!.\n")
+    print("Game compiled for 128K with " + borielLabel + " successfully at projects/" + PROJECT_NAME + "/dist/" + getProjectFileName() + ".tap!.\n")
 
 def executeFunction(function, message):
     global totalExecutionTime

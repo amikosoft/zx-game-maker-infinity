@@ -1,4 +1,4 @@
-const BURST_SPRITE_ID as ubyte = 16
+const BURST_SPRITE_ID as ubyte = 32 ' frame 31 de la hoja: explosion de enemigos
 const BULLET_SPEED as ubyte = 2
 
 Function checkBulletTileCollision(posx as ubyte, posy as ubyte) as ubyte
@@ -18,6 +18,15 @@ End Function
 #ifdef SHOOTING_ENABLED
     sub moveBullet()
         if not bulletPositionX then return
+
+        #ifdef SWORD_ENABLED
+            ' golpe de espada: velocidad 0, dura swordTimer frames (sin chocar con paredes)
+            if swordTimer then
+                swordTimer = swordTimer - 1
+                if not swordTimer then resetBullet()
+                return
+            end if
+        #endif
         
     #ifdef BULLET_BOOMERANG
         if bulletDirection = BULLET_DIRECTION_BOOMERANG Then
@@ -133,28 +142,67 @@ End Function
 
 #ifdef BULLET_ENEMIES
     Function moveEnemyBullet(bulletId as ubyte) as ubyte
-        Dim localBulletX as byte = enemyBullets(bulletId, 0)
+        ' bulletId = enemyId de moveEnemies; los datos se leen en enemyBulletPtr
+        Dim localBulletX as byte = PEEK(Byte, enemyBulletPtr + 0)
         if Not localBulletX Then Return 0
                 
-        Dim localBulletY as byte = enemyBullets(bulletId, 1)
-        Dim localBulletDirection as byte = enemyBullets(bulletId, 2) * BULLET_ENEMIES_SPEED
-        Dim localBulletDirectionY as byte = enemyBullets(bulletId, 3) * BULLET_ENEMIES_SPEED
-        
-        if localBulletDirection then
-            localBulletX = localBulletX + localBulletDirection
-            if localBulletX >= PLAYER_BOUNDS_RIGHT or localBulletX <= PLAYER_BOUNDS_LEFT then
-                enemyBullets(bulletId, 0) = 0
-                return 0
-            end if
-        end if
+        Dim localBulletY as byte = PEEK(Byte, enemyBulletPtr + 1)
 
-        if localBulletDirectionY then
-            localBulletY = localBulletY + localBulletDirectionY
-            if localBulletY >= PLAYER_BOUNDS_BOTTOM or localBulletY <= PLAYER_BOUNDS_TOP then
-                enemyBullets(bulletId, 0) = 0
-                return 0
+        #ifdef BULLET_ENEMIES_DIRECTION_AIMED
+            ' Bresenham: cada paso avanza 1 en el eje con mas distancia y en el otro cuando toca
+            Dim bulletDx as byte = PEEK(Byte, enemyBulletPtr + 4)
+            Dim bulletDy as byte = PEEK(Byte, enemyBulletPtr + 5)
+            Dim bulletErr as byte = PEEK(Byte, enemyBulletPtr + 6)
+            Dim bulletStep as ubyte
+
+            for bulletStep = 1 to BULLET_ENEMIES_SPEED
+                Dim bulletErrOld as byte = bulletErr
+                ' equivale a 2*err >= dy y 2*err <= dx sin desbordar el byte
+                if bulletErrOld >= bulletDy - bulletErrOld then
+                    bulletErr = bulletErr + bulletDy
+                    localBulletX = localBulletX + PEEK(Byte, enemyBulletPtr + 2)
+                end if
+                if bulletErrOld <= bulletDx - bulletErrOld then
+                    bulletErr = bulletErr + bulletDx
+                    localBulletY = localBulletY + PEEK(Byte, enemyBulletPtr + 3)
+                end if
+            next bulletStep
+
+            POKE Byte enemyBulletPtr + 6, bulletErr
+
+            if PEEK(Byte, enemyBulletPtr + 2) then
+                if localBulletX >= PLAYER_BOUNDS_RIGHT or localBulletX <= PLAYER_BOUNDS_LEFT then
+                    POKE Byte enemyBulletPtr + 0, 0
+                    return 0
+                end if
             end if
-        end if
+
+            if PEEK(Byte, enemyBulletPtr + 3) then
+                if localBulletY >= PLAYER_BOUNDS_BOTTOM or localBulletY <= PLAYER_BOUNDS_TOP then
+                    POKE Byte enemyBulletPtr + 0, 0
+                    return 0
+                end if
+            end if
+        #else
+            Dim localBulletDirection as byte = PEEK(Byte, enemyBulletPtr + 2) * BULLET_ENEMIES_SPEED
+            Dim localBulletDirectionY as byte = PEEK(Byte, enemyBulletPtr + 3) * BULLET_ENEMIES_SPEED
+            
+            if localBulletDirection then
+                localBulletX = localBulletX + localBulletDirection
+                if localBulletX >= PLAYER_BOUNDS_RIGHT or localBulletX <= PLAYER_BOUNDS_LEFT then
+                    POKE Byte enemyBulletPtr + 0, 0
+                    return 0
+                end if
+            end if
+
+            if localBulletDirectionY then
+                localBulletY = localBulletY + localBulletDirectionY
+                if localBulletY >= PLAYER_BOUNDS_BOTTOM or localBulletY <= PLAYER_BOUNDS_TOP then
+                    POKE Byte enemyBulletPtr + 0, 0
+                    return 0
+                end if
+            end if
+        #endif
 
         ' desplazamiento de bala
         ' #ifdef BULLET_ENEMIES_DIRECTION_HORIZONTAL
@@ -190,13 +238,13 @@ End Function
         
         #ifdef BULLET_ENEMIES_COLLIDE
             if checkBulletTileCollision(localBulletX, localBulletY) Then 
-                enemyBullets(bulletId, 0) = 0
+                POKE Byte enemyBulletPtr + 0, 0
                 return 0
             end if
         #endIf
 
-        enemyBullets(bulletId, 0) = localBulletX
-        enemyBullets(bulletId, 1) = localBulletY
+        POKE Byte enemyBulletPtr + 0, localBulletX
+        POKE Byte enemyBulletPtr + 1, localBulletY
 
         #ifdef BULLET_COLLIDE_BULLET
             if bulletPositionX then
@@ -206,7 +254,7 @@ End Function
                 if (localBulletX + 2) < bulletPositionX or localBulletX > (bulletPositionX + 2) then bulletCollideBullet = 0
 
                 if bulletCollideBullet Then
-                    enemyBullets(bulletId, 0) = 0
+                    POKE Byte enemyBulletPtr + 0, 0
                     resetBullet()
                     return 0
                 end if
@@ -217,7 +265,7 @@ End Function
         if (localBulletX + 1) < protaX or localBulletX > (protaX + 4) then Return 1
         if (localBulletY + 1) < protaY or localBulletY > (protaY + 4) then Return 1
 
-        enemyBullets(bulletId, 0) = 0
+        POKE Byte enemyBulletPtr + 0, 0
         decrementLife()
 
         return 0
@@ -227,7 +275,7 @@ End Function
 #ifdef USE_BREAKABLE_TILE
     sub checkAndRemoveBreakableTile(tile as ubyte)
         if tile = BREAKABLE_TILE then
-            brokenTiles(currentScreen) = 1
+            clearScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX)
             BeepFX_Play(0)
             removeTilesFromScreen(BREAKABLE_TILE)
         end if
@@ -238,7 +286,23 @@ sub resetBullet()
     bulletPositionX = 0
     bulletPositionY = 0
     bulletDirection = 0
+    #ifdef SWORD_ENABLED
+        swordTimer = 0
+    #endif
 end sub
+
+#ifdef SCREEN_BOSSENERGY_ENABLED
+    ' Mata a todos los enemigos de la pantalla menos las plataformas (que siguen visibles y moviendose)
+    ' Mismo criterio de plataforma que allEnemiesKilled
+    sub killBossScreenEnemies()
+        For enemyBoss=0 To enemiesScreen - 1
+            #ifdef ENEMIES_PLATFORM_ENABLED
+                if decompressedEnemiesScreen(enemyBoss, ENEMY_PLATFORM) then continue for
+            #endif
+            decompressedEnemiesScreen(enemyBoss, ENEMY_ALIVE) = 0
+        next enemyBoss
+    end sub
+#endif
 
 sub damageEnemy(enemyToKill as Ubyte)
     #ifdef SCREEN_BOSSENERGY_ENABLED
@@ -246,18 +310,18 @@ sub damageEnemy(enemyToKill as Ubyte)
         bossCurEnergy = bossCurEnergy - 1
 
         #ifdef HUD_ENEMIES_ENERGY_BAR      
-            printEnergyBar(bossCurEnergy, bossTotalEnergy, 11, 21)
-            messageLoopCounter = MESSAGE_LOOPS_VISIBLE
+            printEnergyBar(bossCurEnergy, bossTotalEnergy, HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, 4)
         #endif
 
         if bossCurEnergy = 0 then
             #ifdef FINAL_SCREEN_ENABLED
-                if currentScreen = FINAL_SCREEN then ending()
+                #ifndef ARCADE_MODE
+                    ' en arcade el boss final tambien muestra la llave: el juego acaba al cogerla
+                    if currentScreen = FINAL_SCREEN then ending()
+                #endif
             #endif
 
-            For enemyBoss=0 To enemiesScreen - 1
-                decompressedEnemiesScreen(enemyBoss, ENEMY_ALIVE) = 0
-            next enemyBoss
+            killBossScreenEnemies()
 
             screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
 
@@ -265,8 +329,17 @@ sub damageEnemy(enemyToKill as Ubyte)
                 removeTilesFromScreen(ENEMY_DOOR_TILE)
             #endif
 
+            #ifdef ARCADE_MODE
+                ' arcade: matar al boss (o al boss final) muestra la llave de pasar de pantalla, como coger todos los items
+                showArcadeKey()
+            #endif
+
             BeepFX_Play(0)
-        else 
+        else
+            #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
+                bossInvincible = BOSS_INVINCIBLE_LOOPS
+            #endif
+            
             BeepFX_Play(1)
         end if
     else
@@ -293,9 +366,9 @@ sub damageEnemy(enemyToKill as Ubyte)
             #ifdef HUD_ENEMIES_ENERGY_BAR      
                 ' printEnergyBar(alive, 8, 22, 21)
                 #ifdef ENEMIES_RESPAWN_IN_SCREEN_ENABLED
-                    printEnergyBar(alive, enemiesInitialLife(enemyToKill), 11, 21)
+                    printEnergyBar(alive, enemiesInitialLife(enemyToKill), HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, 4)
                 #Else
-                    printEnergyBar(alive, ENEMIES_MAX_ENERGY, 11, 21)
+                    printEnergyBar(alive, ENEMIES_MAX_ENERGY, HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, 4)
                 #EndIf
                 messageLoopCounter = MESSAGE_LOOPS_VISIBLE
             #endif

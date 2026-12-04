@@ -16,13 +16,9 @@ Sub loadScreen(screen_address as Integer)
     ' clearScreen()
     'Ink 7: Paper 0: Border 0: BRIGHT 0: FLASH 0: Cls
 
-    #ifdef ENABLED_128k
         SetBank(screensBank)
         dzx0Standard(screen_address, $4000)
         SetBank(gameBank)
-    #else
-        dzx0Standard(screen_address, $4000)
-    #endif 
 end sub
 
 #ifdef HUD2_SCREEN_ENABLED
@@ -77,7 +73,8 @@ end function
 Function checkProtaTop() As Ubyte
     If protaY < PLAYER_BOUNDS_TOP Then
         #ifdef ARCADE_MODE
-            protaY = MAX_SCREEN_BOTTOM
+            ' 2 por encima del borde de abajo: si el salto termina aqui, la caida no lo devuelve arriba
+            protaY = MAX_SCREEN_BOTTOM - 2
         #Else
             #ifdef LEVELS_MODE
                 protaY = PLAYER_BOUNDS_TOP
@@ -93,6 +90,9 @@ end Function
 
 sub decrementLife()
     if not currentLife or invincible then return
+    #ifdef DEMO_MODE_ENABLED
+        if demoActive then return
+    #endif
     
     invincible = INVINCIBLE_FRAMES
 
@@ -105,7 +105,18 @@ sub decrementLife()
         #ifdef ENERGY_ENABLED
             currentEnergy = currentEnergy - 1
 
+            #ifdef SHIELD_ENABLED
+            if not currentEnergy and protaCharacter Then
+                ' se acaba el escudo: vuelve el personaje normal con su barra de energia llena
+                protaCharacter = 0
+                currentEnergy = INITIAL_ENERGY
+                #ifdef HUD_SHOW_SHIELD_LOST_MESSAGE
+                    printMessage(MSG_SHIELD_LOST, 2, 7)
+                #endif
+            elseif not currentEnergy Then
+            #else
             if not currentEnergy Then
+            #endif
 
             #ifndef LIVES_MODE_GRAVEYARD
                 currentEnergy = INITIAL_ENERGY
@@ -114,12 +125,27 @@ sub decrementLife()
         
         currentLife = currentLife - 1
 
+        #ifdef WEAPON_ENABLED
+            hasWeapon = 0 ' el arma (espada) se pierde al morir
+        #endif
+
         #ifdef LIVES_MODE_GRAVEYARD
             #ifdef MAP_COLOR_DEAD_ENABLED
                 mapColor(MAP_COLOR_DEAD_COLOR)
             #endif
         #endif
         
+        #ifdef LEVEL_RESTART_ON_DEATH
+            ' arcade / levels: al perder una vida se reinicia el nivel entero. Con respawn al momento; con
+            ' graveyard al terminar la animacion de muerte (screensFlow.bas, donde reaparece)
+            #ifdef LIVES_MODE_RESPAWN
+                if currentLife Then
+                    #include "levelRestart.bas"
+                    jumpCurrentKey = jumpStopValue
+                    moveScreen = 1
+                end if
+            #endif
+        #else
         #ifdef LIVES_MODE_RESPAWN
             #ifndef ARCADE_MODE
             #ifdef CHECKPOINTS_ENABLED
@@ -133,6 +159,7 @@ sub decrementLife()
             #endif
 
             if currentLife Then updateProtaData( protaYRespawn, protaXRespawn, 1, protaDirection)
+        #endif
         #endif
 
         #ifdef ENERGY_ENABLED
@@ -149,13 +176,14 @@ sub decrementLife()
     BeepFX_Play(1)
 end sub
 
-sub printEnergyBar(partial as ubyte, total as ubyte, x as ubyte, y as ubyte)
+' fullColor: color de la parte llena (4 verde; 1 azul para el escudo)
+sub printEnergyBar(partial as ubyte, total as ubyte, x as ubyte, y as ubyte, fullColor as ubyte)
     dim percent as uinteger = (partial*10)/total
 
     ' if percent < 4 then flash 1
     for posX=0 to 9
         if posX < percent then
-            PAPER 4
+            PAPER fullColor
         else
             PAPER 2
         end if
@@ -169,64 +197,107 @@ end sub
 sub printHud()
     Ink INK_VALUE: Paper PAPER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
     
-    PRINT AT 22, 4; TEXT_3_SPACES
-    PRINT AT 22, 4; currentLife
+    PRINT AT HUD_LIVES_Y, HUD_LIVES_X; TEXT_3_SPACES
+    PRINT AT HUD_LIVES_Y, HUD_LIVES_X; currentLife
 
     #ifdef ENERGY_ENABLED
         if currentEnergy > INITIAL_ENERGY Then currentEnergy = 0
 
         #ifdef HUD_PROTA_ENERGY_BAR        
             'printEnergyBar(currentEnergy, INITIAL_ENERGY, 1, 21)
-            printEnergyBar(currentEnergy, INITIAL_ENERGY, 2, 23)
+            #ifdef SHIELD_ENABLED
+                ' con escudo (protaCharacter = 1) la energia es la del escudo: barra azul
+                if protaCharacter then
+                    printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, 1)
+                else
+                    printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, 4)
+                end if
+            #else
+                printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, 4)
+            #endif
         #else
-            PRINT AT 23, 4; TEXT_3_SPACES
-            PRINT AT 23, 4; currentEnergy
+            PRINT AT HUD_ENERGY_Y, HUD_ENERGY_X; TEXT_3_SPACES
+            PRINT AT HUD_ENERGY_Y, HUD_ENERGY_X; currentEnergy
         #endif
     #endif
     
     #ifdef JETPACK_FUEL
-        PRINT AT 21, 4; TEXT_3_SPACES
-        PRINT AT 21, 4; jumpEnergy
+        PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; TEXT_3_SPACES
+        PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; jumpEnergy
+    #endif
+    #ifndef SWORD_COMBINED
+        #ifdef WEAPON_ENABLED
+            ' un arma (bala, boomerang o espada) con item weapon: su tile en el HUD si se tiene, vacio si no
+            if hasWeapon then
+                SetTile(WEAPON_TILE, attrSet(WEAPON_TILE), HUD_WEAPON_X, HUD_WEAPON_Y)
+            else
+                PRINT AT HUD_WEAPON_Y, HUD_WEAPON_X; " "
+            end if
+        #endif
     #endif
     #ifdef AMMO_ENABLED
-        PRINT AT 22, 9; TEXT_3_SPACES
-        PRINT AT 22, 9; currentAmmo
+        PRINT AT HUD_AMMO_Y, HUD_AMMO_X; TEXT_3_SPACES
+        PRINT AT HUD_AMMO_Y, HUD_AMMO_X; currentAmmo
     #endif
     #ifndef ARCADE_MODE
         #ifdef KEYS_ENABLED
-            PRINT AT 22, 21; currentKeys
+            PRINT AT HUD_KEYS_Y, HUD_KEYS_X; currentKeys
         #endif
     #endif
 
     #ifdef COINS_ENABLED
-        PRINT AT 23, 21; TEXT_3_SPACES
-        PRINT AT 23, 21; protaCoins
+        PRINT AT HUD_COINS_Y, HUD_COINS_X; TEXT_3_SPACES
+        PRINT AT HUD_COINS_Y, HUD_COINS_X; protaCoins
     #endif
 
     #ifdef HISCORE_ENABLED
-        PRINT AT 22, 18 - LEN(STR$(hiScore)); hiScore
-        PRINT AT 23, 18 - LEN(STR$(score)); score
+        PRINT AT HUD_HISCORE_Y, (HUD_HISCORE_X + 5) - LEN(STR$(hiScore)); hiScore
+        PRINT AT HUD_SCORE_Y, (HUD_SCORE_X + 5) - LEN(STR$(score)); score
     #endif
 
     #ifndef ARCADE_MODE
         #ifdef ITEMS_ENABLED
-            PRINT AT 22, 27; TEXT_3_SPACES
-            PRINT AT 22, 27; currentItems
+            PRINT AT HUD_ITEMS_Y, HUD_ITEMS_X; TEXT_3_SPACES
+            PRINT AT HUD_ITEMS_Y, HUD_ITEMS_X; currentItems
         #endif
     #endif
     
     #ifdef LEVELS_MODE
-        PRINT AT 23, 9; TEXT_3_SPACES
-        PRINT AT 23, 9; currentLevel + 1
+        PRINT AT HUD_LEVEL_Y, HUD_LEVEL_X; TEXT_3_SPACES
+        PRINT AT HUD_LEVEL_Y, HUD_LEVEL_X; currentLevel + 1
     #endif
 end sub
 
+#ifdef SCREEN_TITLES_ENABLED
+    ' Titulo de la pantalla actual (hudShowScreenTitle): esta en el banco de textos, SCREEN_TITLE_LENGTH
+    ' bytes por pantalla rellenos con espacios. Se lee cada caracter con el banco de textos puesto y se
+    ' imprime con el del juego (ahi esta la fuente propia), sin cadenas para no gastar memoria.
+    sub printScreenTitle()
+        dim titleChar as ubyte
+        dim titleCode as ubyte
+        Ink INK_VALUE: Paper PAPER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
+        for titleChar = 0 to SCREEN_TITLE_LENGTH - 1
+            SetBank(textsBank)
+            titleCode = screenTitles(currentScreen, titleChar)
+            SetBank(gameBank)
+            PRINT AT HUD_SCREEN_TITLE_Y, HUD_SCREEN_TITLE_X + titleChar; CHR$(titleCode)
+        next titleChar
+    end sub
+#endif
+
 #ifdef MESSAGES_ENABLED
-    sub printMessage(line1 as string, p as ubyte, i as ubyte)
+    ' msgId: MSG_<nombre>. El texto esta en el banco de textos con el ancho del mensaje (relleno con
+    ' espacios), asi que tambien borra el anterior
+    sub printMessage(msgId as ubyte, p as ubyte, i as ubyte)
+        if messageLoopCounter > 0 then return
+        dim msgChar, msgCode as ubyte
         Paper p: Ink i: Flash 1
-        
-        PRINT AT 21, 11; TEXT_EMPTY_STRING
-        PRINT AT 21, 11; line1
+        for msgChar = 0 to MESSAGE_LENGTH - 1
+            SetBank(textsBank)
+            msgCode = hudMessages(msgId, msgChar)
+            SetBank(gameBank)
+            PRINT AT HUD_MESSAGE_Y, HUD_MESSAGE_X + msgChar; CHR$(msgCode)
+        next msgChar
         Paper PAPER_VALUE: Ink INK_VALUE: Flash 0: Bright BRIGHT_VALUE
         messageLoopCounter = MESSAGE_LOOPS_VISIBLE
     end sub
@@ -249,8 +320,6 @@ function allEnemiesKilled() as ubyte
             'ENEMY_PLATFORM
             #ifdef ENEMIES_PLATFORM_ENABLED
                 if decompressedEnemiesScreen(enemyId, ENEMY_PLATFORM) then continue for
-            #else
-                if decompressedEnemiesScreen(enemyId, ENEMY_TILE) < 16 then continue for
             #endif
             if decompressedEnemiesScreen(enemyId, ENEMY_ALIVE) > 0 then return 0
         next enemyId
@@ -269,17 +338,12 @@ Function attrWithBackground(attr As Ubyte) As Ubyte
         Dim backgroundAttr as ubyte = BACKGROUND_ATTRIBUTE
     #endif
 
-    ' Dim tinta As Ubyte = attr bAnd 7
-    ' Dim papelTile As Ubyte = (attr bAnd 56) / 8
-    Dim papelBack As Ubyte = (backgroundAttr bAnd 56) / 8
-    ' Dim brillo As Ubyte = (backgroundAttr bAnd 64) / 64
-    ' Dim parpadeo As Ubyte = (attr bAnd 128) / 128
+    ' Si el tile tiene papel propio, o el fondo no tiene papel, se respeta el atributo del tile
+    if (attr bAnd 56) or not (backgroundAttr bAnd 56) Then return attr
 
-    ' Montar el atributo: papel, tinta, brillo, parpadeo
-    'if ((attr bAnd 56) / 8) or tile <= ENEMY_DOOR_TILE or not papelBack Then return attr
-    if ((attr bAnd 56) / 8) or not papelBack Then return attr
-
-    Return (papelBack * 8) + (attr bAnd 7) + (((backgroundAttr bAnd 64) / 64) * 64) + (((attr bAnd 128) / 128) * 128)
+    ' Papel y brillo del fondo (bits 3-6) + tinta y parpadeo del tile (bits 0-2 y 7).
+    ' Equivale a (papel*8) + tinta + brillo*64 + parpadeo*128, sin divisiones ni multiplicaciones.
+    Return (backgroundAttr bAnd 120) bOr (attr bAnd 135)
 End Function
 
 Function tileAttrWithBackground(tile As Ubyte) As Ubyte
@@ -295,37 +359,45 @@ function isSolidTileByColLin(col as ubyte, lin as ubyte) as ubyte
     
     ' if tile < 1 then return 0
     
-    if tile < 1 or tile > ENEMY_DOOR_TILE then return 0
+    if tile < 1 or tile > ENEMY_DOOR_TILE or lin > MAX_SCREEN_BOTTOM then return 0
     
     if isPlayerBucle then
         #ifdef KEYS_ENABLED
-        If tile = DOOR_TILE Then
-            If currentKeys Then
-                currentKeys = currentKeys - 1
-                
-                #ifdef LEVELS_MODE
-                    moveScreen = 2
-                #Else
-                    screenObjects(currentScreen, SCREEN_OBJECT_DOOR_INDEX) = 0
-                    removeTilesFromScreen(DOOR_TILE)
-                #endif
-                
-                printHud()
-                BeepFX_Play(4)
-                #ifdef MESSAGES_ENABLED
-                    #ifdef HUD_SHOW_DOOR_MESSAGE
-                        Else
-                            printMessage(TEXT_NEED_KEYS, 2, 0)
+            #ifdef DOOR_TILE_RANGE
+            If tile >= DOOR_TILE and tile <= DOOR_TILE_END Then
+            #else
+            If tile = DOOR_TILE Then
+            #endif
+                If currentKeys Then
+                    currentKeys = currentKeys - 1
+                    
+                    #ifdef LEVELS_MODE
+                        moveScreen = 2
+                    #Else
+                        clearScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+                        #ifdef DOOR_TILE_RANGE
+                            removeTileRangeFromScreen(DOOR_TILE, DOOR_TILE_END)
+                        #else
+                            removeTilesFromScreen(DOOR_TILE)
+                        #endif
                     #endif
-                #endif
+                    
+                    printHud()
+                    BeepFX_Play(4)
+                    #ifdef MESSAGES_ENABLED
+                        #ifdef HUD_SHOW_DOOR_MESSAGE
+                            Else
+                                printMessage(MSG_NEED_KEYS, 2, 0)
+                        #endif
+                    #endif
+                End If
             End If
-        End If
         #endif
 
         #ifdef MESSAGES_ENABLED
             #ifdef HUD_SHOW_WALL_MESSAGE
                 If tile = ENEMY_DOOR_TILE Then
-                    printMessage(TEXT_KILL_ALL, 2, 0)
+                    printMessage(MSG_KILL_ALL, 2, 0)
                 End If
             #endif    
         #endif
@@ -344,28 +416,6 @@ function isInStep(x as ubyte) as ubyte
     return 1
 end function
 
-#ifdef ARCADE_MODE
-    sub countItemsOnTheScreen()
-        dim index, y, x as integer
-        
-        x = 0
-        y = 0
-        
-        itemsToFind = 0
-        currentItems = 0
-        for index=0 to SCREEN_LENGTH
-            if GetTile(x, y) = ITEM_TILE then
-                itemsToFind = itemsToFind + 1
-            end if
-            
-            x = x + 1
-            if x = screenWidth then
-                x = 0
-                y = y + 1
-            end if
-        next index
-    end sub
-#endif
 
 #ifdef SIDE_VIEW
     function CheckStaticPlatform(x as uByte, y as uByte) as uByte
@@ -402,10 +452,19 @@ function CheckCollision(x as uByte, y as uByte) as uByte
     return 0
 end function
 
+#ifdef TILE_RANGES
+' Borra de la pantalla todos los tiles entre firstTile y lastTile (ambos incluidos)
+sub removeTileRangeFromScreen(firstTile as ubyte, lastTile as ubyte)
+    for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
+        for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
+            dim rangeTile as ubyte = GetTile(tmpX, tmpY)
+            if rangeTile >= firstTile and rangeTile <= lastTile then
+#else
 sub removeTilesFromScreen(tile as ubyte)
     for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
         for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
             if GetTile(tmpX, tmpY) = tile then
+#endif
                 #ifdef SCREEN_ATTRIBUTES
                     #ifdef SCREEN_TILE_ENABLED
                         #ifdef SCREEN_BACKGROUND_ENABLED
@@ -427,6 +486,7 @@ sub removeTilesFromScreen(tile as ubyte)
         next tmpY
     next tmpX
 end sub
+
 
 sub updateProtaData(lin as ubyte, col as ubyte, tile as ubyte, directionRight as ubyte)
     ' if sprite = PROTA_SPRITE then
@@ -451,6 +511,11 @@ end sub
             otherJump = 0
             landed = 0
             jumpCurrentKey = 0
+        #endif
+        #ifdef JUMP_GLIDE
+        ' planeo: con salto pulsado mientras cae, sube 1 (la gravedad baja 2) y cae a mitad de velocidad
+        elseif not landed and jumpCurrentKey = jumpStopValue then
+            protaY = protaY - 1
         #endif
         #ifdef WALL_JUMP
         Elseif jumpCurrentKey > 2 Then

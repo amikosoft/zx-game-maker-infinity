@@ -2,30 +2,47 @@
 
 #define arrayBasePtr(x) (PEEK(Uinteger, @x + 2))
 
-' #ifdef ENABLED_128k
-'     Dim isAmstrad As Ubyte = 0
-'     If Peek(23312) = 1
-'         isAmstrad = 1
-'     End If
-' #endif
 Const SCREEN_ADJUSTMENT As Ubyte = 1
 Const PROTA_SPRITE As Ubyte = 5
-Const BULLET_SPRITE_RIGHT_ID As Ubyte = 49
-Const BULLET_SPRITE_LEFT_ID As Ubyte = 50
+' las balas van detras de los sprites de 16x16 (SPRITES_2x2_COUNT lo calcula tiled-build.py de sprites.zxp)
+Const BULLET_SPRITE_RIGHT_ID As Ubyte = SPRITES_2x2_COUNT + 1
+Const BULLET_SPRITE_LEFT_ID As Ubyte = SPRITES_2x2_COUNT + 2
 
 #ifdef BULLET_ANIMATION
-    ' Const BULLET_SPRITE_RIGHT_2_ID As Ubyte = 51
-    ' Const BULLET_SPRITE_LEFT_2_ID As Ubyte = 52   
+    ' Const BULLET_SPRITE_RIGHT_2_ID As Ubyte = SPRITES_2x2_COUNT + 3
+    ' Const BULLET_SPRITE_LEFT_2_ID As Ubyte = SPRITES_2x2_COUNT + 4
     #ifdef BULLET_ENEMIES
-        Const BULLET_SPRITE_ENEMY_ID As Ubyte = 51
+        ' bala enemiga: 2 frames seguidos (enemyBullet.zxp)
+        Const BULLET_SPRITE_ENEMY_ID As Ubyte = SPRITES_2x2_COUNT + 3
     #endif
 #else
-    Const BULLET_SPRITE_UP_ID As Ubyte = 51
-    Const BULLET_SPRITE_DOWN_ID As Ubyte = 52
+    Const BULLET_SPRITE_UP_ID As Ubyte = SPRITES_2x2_COUNT + 3
+    Const BULLET_SPRITE_DOWN_ID As Ubyte = SPRITES_2x2_COUNT + 4
 
     #ifdef BULLET_ENEMIES
-        Const BULLET_SPRITE_ENEMY_ID As Ubyte = 53
+        ' bala enemiga: 2 frames seguidos (enemyBullet.zxp)
+        Const BULLET_SPRITE_ENEMY_ID As Ubyte = SPRITES_2x2_COUNT + 5
     #endif
+#endif
+
+#ifdef SWORD_ENABLED
+    ' espada (sword.zxp): 4 sprites detras de las balas del protagonista y de las enemigas
+    #ifdef BULLET_ANIMATION
+        #ifdef BULLET_ENEMIES
+            Const SWORD_SPRITE_RIGHT_ID As Ubyte = SPRITES_2x2_COUNT + 5
+        #else
+            Const SWORD_SPRITE_RIGHT_ID As Ubyte = SPRITES_2x2_COUNT + 3
+        #endif
+    #else
+        #ifdef BULLET_ENEMIES
+            Const SWORD_SPRITE_RIGHT_ID As Ubyte = SPRITES_2x2_COUNT + 7
+        #else
+            Const SWORD_SPRITE_RIGHT_ID As Ubyte = SPRITES_2x2_COUNT + 5
+        #endif
+    #endif
+    Const SWORD_SPRITE_LEFT_ID As Ubyte = SWORD_SPRITE_RIGHT_ID + 1
+    Const SWORD_SPRITE_UP_ID As Ubyte = SWORD_SPRITE_RIGHT_ID + 2
+    Const SWORD_SPRITE_DOWN_ID As Ubyte = SWORD_SPRITE_RIGHT_ID + 3
 #endif
 
 ' Const STEPS_TILE_INIT As Ubyte = 64
@@ -48,7 +65,22 @@ const BULLET_DIRECTION_DOWN = 2
 #endif
 
 #ifdef BULLET_ENEMIES
-    Dim enemyBullets(MAX_ENEMIES_PER_SCREEN, 3) As Byte at ENEMIES_SHOOT_DATA_ADDRESS
+    #ifdef BULLET_ENEMIES_DIRECTION_AIMED
+        ' x, y, signo x, signo y, |dx|, -|dy|, error (Bresenham)
+        Dim enemyBullets(MAX_ENEMIES_PER_SCREEN, 6) As Byte at ENEMIES_SHOOT_DATA_ADDRESS
+        Const ENEMY_BULLET_ROW_SIZE As Ubyte = 7
+    #else
+        Dim enemyBullets(MAX_ENEMIES_PER_SCREEN, 3) As Byte at ENEMIES_SHOOT_DATA_ADDRESS
+        Const ENEMY_BULLET_ROW_SIZE As Ubyte = 4
+    #endif
+    ' bala del enemigo que se esta procesando (fila de enemyBullets): la mantiene moveEnemies
+    ' y la usan moveEnemyBullet y enemyShoot con PEEK/POKE, sin la rutina generica de arrays
+    Dim enemyBulletPtr As Uinteger
+
+    #ifdef BULLET_ENEMIES_COOLDOWN
+        ' Espera (en vueltas del bucle de enemigos) hasta el siguiente disparo de cada slot
+        Dim enemyShootCooldown(MAX_ENEMIES_PER_SCREEN) As Ubyte
+    #endif
 
     ' const ENEMY_BULLET_X as ubyte = 0
     ' const ENEMY_BULLET_Y as ubyte = 1
@@ -80,11 +112,23 @@ Dim currentKeys As Ubyte = 0
 Dim moveScreen As Ubyte
 Dim currentScreen As Ubyte = 0
 Dim currentBulletSpriteId As Ubyte
+
+#ifdef SWORD_ENABLED
+    ' espada: la bala con velocidad 0; swordTimer = frames que le quedan al golpe (0 = la bala es un disparo)
+    Dim swordTimer As Ubyte
+#endif
+#ifdef WEAPON_ENABLED
+    ' se ha cogido el item weapon (necesario para la espada)
+    Dim hasWeapon As Ubyte = 0
+#endif
 Dim enemiesScreen as Ubyte = 0
 
 Dim protaFrame As Ubyte = 0
 dim enemiesFrame as ubyte = 0
 
+#ifdef EXPLORATION_MODE_ENABLED
+    Dim arcadeMode as ubyte ' lo inicializa el menu (explorationModeStart)
+#endif
 
 Const LEFT As Ubyte = 0
 Const RIGHT As Ubyte = 1
@@ -132,25 +176,40 @@ Dim protaY As Ubyte
 Dim protaDirection As Ubyte
 Dim protaTile As Ubyte
 
+
+
 Dim protaLin As Ubyte
 Dim protaCol As Ubyte
 
-Const PROTA_FRAME_RIGHT as ubyte = 0
-Const PROTA_FRAME_LEFT as ubyte = 2
+' Plantilla de 32 frames del protagonista. FRAME = posicion en la hoja (desde 0);
+' TILE = numero de sprite (frame + 1, GuSprites empieza en 1)
+Const PROTA_FRAME_RIGHT as ubyte = 0 ' correr derecha: frames 0-3
+Const PROTA_FRAME_LEFT as ubyte = 4 ' correr izquierda: frames 4-7
+Const PROTA_FRAME_UP as ubyte = 8 ' arriba: frames 8-11
+Const PROTA_FRAME_DOWN as ubyte = 12 ' abajo: frames 12-15
 
 Const PROTA_TILE_RIGHT as ubyte = 1
-Const PROTA_TILE_LEFT as ubyte = 3
-Const PROTA_TILE_UP as ubyte = 5
-Const PROTA_TILE_DOWN as ubyte = 7
+Const PROTA_TILE_LEFT as ubyte = 5
+Const PROTA_TILE_UP as ubyte = 9
+Const PROTA_TILE_DOWN as ubyte = 13
 
-Const PROTA_FRAME_FALL_RIGHT as ubyte = 09
-Const PROTA_FRAME_FALL_LEFT as ubyte = 10
+' salto y caida: 2 frames cada uno (frames 16-23 de la hoja)
+Const PROTA_FRAME_JUMP_RIGHT as ubyte = 17
+Const PROTA_FRAME_JUMP_LEFT as ubyte = 19
+Const PROTA_FRAME_FALL_RIGHT as ubyte = 21
+Const PROTA_FRAME_FALL_LEFT as ubyte = 23
 
-Const PROTA_FRAME_JUMP_RIGHT as ubyte = 11
-Const PROTA_FRAME_JUMP_LEFT as ubyte = 12
+' disparo: 1 frame por direccion (frames 24-27 de la hoja)
+Const PROTA_TILE_SHOOT_RIGHT as ubyte = 25
+Const PROTA_TILE_SHOOT_LEFT as ubyte = 26
+Const PROTA_TILE_SHOOT_UP as ubyte = 27
+Const PROTA_TILE_SHOOT_DOWN as ubyte = 28
+
+Const PROTA_TILE_IDLE as ubyte = 29 ' 2 frames (frames 28-29 de la hoja)
+Const PROTA_TILE_DEATH as ubyte = 31 ' frame 30 de la hoja
 
 Const FIRST_RUNNING_PROTA_SPRITE_RIGHT As Ubyte = 1
-Const FIRST_RUNNING_PROTA_SPRITE_LEFT As Ubyte = 3
+Const FIRST_RUNNING_PROTA_SPRITE_LEFT As Ubyte = 5
 
 #ifdef LIVES_MODE_ENABLED
     dim protaXRespawn as ubyte
@@ -167,6 +226,19 @@ Dim animatedFrame As Ubyte = 1
     Dim protaLoopCounter As Ubyte = 0
 #endif
 
+' Segundo personaje (secondCharacter = alternative skin): protaCharacter = 1 dibuja al prota
+' con las filas 2-3 de la hoja de sprites (32 sprites mas adelante); 0 = personaje normal.
+' El tile changer lo alterna con la tecla de accion.
+#ifdef SECOND_CHARACTER_ENABLED
+    Dim protaCharacter As Ubyte = 0
+    #ifdef CHANGER_ENABLED
+        Dim changerHeld As Ubyte = 0
+    #endif
+    #define PROTA_DRAW_TILE (protaTile + (protaCharacter << 5))
+#else
+    #define PROTA_DRAW_TILE protaTile
+#endif
+
 #ifdef PREVENT_JUMP_ON_FIRE
     Dim shootPressed As Ubyte = 0
 #endif
@@ -180,18 +252,24 @@ Dim horizontalAxisKeyPressed as byte
 
 Const gameBank As Ubyte = 0
 
-#ifdef ENABLED_128k
     Dim textsBank As Ubyte = 3
     Dim screensBank As Ubyte = 7 '3
     Dim musicBank As Ubyte = 4
-    Dim fxBank As Ubyte = 6
+    Dim spritesBank As Ubyte = 6 ' sprites GuSprites
+    Dim mapsBank As Ubyte = 1
+    #ifdef SPRITES_ALT_ENABLED
+        ' juego de sprites: 0 = sprites.zxp, 1 = sprites_alt.zxp (GuSprites lo lee al copiar cada sprite del banco).
+        ' Lo pone swapScreen con el atributo sprites_alternative de cada pantalla.
+        Dim spritesAlt As Ubyte = 0
+        ' spritesAlt = spritesAlt bAnd 1 ' solo 0 o 1; ademas la usa Basic, si no el compilador la quita (GuSprites la lee desde asm)
+    #endif
     If Peek(23312) = 1 Then ' Amstrad
         textsBank = 4
         screensBank = 7
         musicBank = 3
-        fxBank = 1
+        spritesBank = 1
+        mapsBank = 6
     End If
-#endif
 
 Dim tileSet(255, 7) As Ubyte at TILESET_DATA_ADDRESS
 Dim attrSet(255) As Ubyte at ATTR_DATA_ADDRESS
@@ -205,6 +283,11 @@ Dim enemiesInScreenOffsets(SCREENS_COUNT) As Uinteger at ENEMIES_IN_SCREEN_OFFSE
 Dim damageTiles(DAMAGE_TILES_COUNT) As Ubyte at DAMAGE_TILES_DATA_ADDRESS
 Dim enemiesPerScreen(SCREENS_COUNT) As byte at ENEMIES_PER_SCREEN_INITIAL_DATA_ADDRESS
 Dim screenObjects(SCREENS_COUNT, MAX_ITEMS_COUNT_INDEX) As Ubyte at SCREEN_OBJECTS_DATA_ADDRESS
+' fila de screenObjects de la pantalla actual (se calcula en swapScreen): leer y escribir con
+' peek/poke sobre ella evita el calculo del array 2D (multiplicacion) en cada acceso
+Dim screenObjectsRow As Uinteger
+#define getScreenObject(index) peek(screenObjectsRow + index)
+#define clearScreenObject(index) poke screenObjectsRow + index, 0
 Dim screensStatus(SCREENS_COUNT) As Ubyte at SCREENS_WON_DATA_ADDRESS
 Dim decompressedEnemiesScreen(MAX_ENEMIES_PER_SCREEN, ENEMIES_ATTRIBUTES_TOTAL) As Byte at DECOMPRESSED_ENEMIES_SCREEN_DATA_ADDRESS
 Dim screensOffsets(SCREENS_COUNT) As Uinteger at SCREEN_OFFSETS_DATA_ADDRESS
@@ -252,11 +335,21 @@ Const SCREEN_STATUS_COMPLETED as ubyte = 3
     Dim isOnGlue as ubyte = 0
 #endif
 
+#ifdef MESSAGES_ENABLED
+    ' mensajes del HUD en el banco de textos (MSG_<nombre> es el indice), MESSAGE_LENGTH letras cada uno
+    dim hudMessages(MESSAGES_COUNT - 1, MESSAGE_LENGTH - 1) as ubyte at MESSAGES_DATA_ADDRESS
+#endif
+
+#ifdef SCREEN_TITLES_ENABLED
+    ' titulos de pantalla en el banco de textos: una fila de SCREEN_TITLE_LENGTH caracteres por pantalla
+    dim screenTitles(SCREENS_COUNT, SCREEN_TITLE_LENGTH - 1) as ubyte at SCREEN_TITLES_DATA_ADDRESS
+#endif
+
 #ifdef IN_GAME_TEXT_ENABLED
     dim textsCoord(AVAILABLE_ADVENTURES, 5) as ubyte at TEXTS_COORD_DATA_ADDRESS
     'dim textToDisplay(AVAILABLE_TEXTS, TEXTS_SIZE) as ubyte at TEXTS_DATA_ADDRESS
     ' const TEXTS_DATA_ADDRESS2 as uinteger = 49152
-    SetBank(fxBank)
+    SetBank(spritesBank)
     dim textToDisplay(AVAILABLE_TEXTS, TEXTS_SIZE) as ubyte at TEXTS_DATA_ADDRESS
     SetBank(gameBank)
 
@@ -268,14 +361,12 @@ Const SCREEN_STATUS_COMPLETED as ubyte = 3
 
 dim isActionPerformed as ubyte = 0
 
-#ifdef ENABLED_128k
 #ifdef MUSIC_ENABLED
     Dim musicPlayed as Ubyte = 0
             
     #ifdef MUSIC_TOGGLE_ENABLED
         Dim isMusicEnabled as Ubyte = 1
     #endif
-#endif
 #endif
 
 #ifdef MULTICOLOR_ENABLED
@@ -293,7 +384,14 @@ Dim isPlayerBucle as ubyte = 0
     Dim currentTeleportTo as ubyte = 0
     #endif
     Dim screenAttributes(SCREENS_COUNT, SCREEN_ATTRIBUTES_TOTAL) As Ubyte at SCREEN_ATTRS_DATA_ADDRESS
+    ' fila de atributos de la pantalla actual (se calcula en swapScreen), igual que screenObjectsRow
+    Dim screenAttributesRow As Uinteger
+    #define getScreenAttribute(index) peek(screenAttributesRow + index)
     
+    #ifdef SCREEN_PASSWORD_ENABLED
+        Dim currentScreenPass(3) as ubyte = {0, 0, 0, 0}
+    #endif
+
     #ifdef SCREEN_BACKGROUND_ENABLED
         Dim currentScreenBackground as ubyte = 0
     #EndIf
@@ -320,11 +418,11 @@ Dim isPlayerBucle as ubyte = 0
     #ifdef SCREEN_BOSSENERGY_ENABLED
         Dim bossTotalEnergy As Ubyte
         Dim bossCurEnergy As Ubyte
-    #endif
-#endif
 
-#ifdef USE_BREAKABLE_TILE
-    Dim brokenTiles(SCREENS_COUNT) As Ubyte at BROKEN_TILES_DATA_ADDRESS
+        #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
+            Dim bossInvincible As Ubyte
+        #endif
+    #endif
 #endif
 
 Const ENEMY_TILE As Ubyte = 0
@@ -352,13 +450,31 @@ Const ENEMY_MODE_TRAP_VERTICAL = 11
 Const ENEMY_MODE_TRAP_HORIZONAL = 12
 Const ENEMY_MODE_TRAP_DIAGONAL = 13
 
+#ifdef DEMO_MODE_ENABLED
+    ' 1 mientras el menu muestra la demostracion (bucle del juego sin jugador)
+    Dim demoActive As Ubyte = 0
+    Dim demoFrames As Uinteger = 0   ' valor de FRAMES al mostrar la pantalla actual
+    Dim demoNextScreen As Ubyte = 0  ' recorre en bucle las pantallas; al cambiar se va a la que marque
+#endif
+
+#ifdef TILE_RANGES
+    ' Un unico metodo para quitar tiles: quitar un tile es quitar el rango (tile, tile)
+    #define removeTilesFromScreen(tile) removeTileRangeFromScreen(tile, tile)
+#endif
+
 #ifdef ARCADE_MODE
-    Dim currentScreenKeyX As Ubyte
-    Dim currentScreenKeyY As Ubyte
+    ' posicion de inicio (x, y) del personaje en cada pantalla, en el banco 0
+    Dim mainCharactersArray(SCREENS_COUNT, 1) as ubyte at ARCADE_START_POSITIONS_DATA_ADDRESS
+    Dim mainCharactersRow As Uinteger
+    #define getMainCharacter(index) peek(mainCharactersRow + index)
 #endif
 
 #ifdef LEVELS_MODE
     Dim currentLevel As Ubyte = 0
+    #ifdef LEVEL_RESTART_ON_DEATH
+        ' llaves e items al empezar el nivel (se recuperan al reiniciarlo)
+        Dim levelStartKeys, levelStartItems As Ubyte
+    #endif
 #endif
 
 ' Const BREAKABLE_TILE As Ubyte = 62

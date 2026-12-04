@@ -13,6 +13,12 @@ currentLife = INITIAL_LIFE
     currentEnergy = INITIAL_ENERGY
 #endif
 
+#ifdef SECOND_CHARACTER_ENABLED
+    #ifndef SECOND_CHARACTER_MENU
+        protaCharacter = 0 ' con menu se queda el personaje elegido
+    #endif
+#endif
+
 #ifdef KEYS_ENABLED
     currentKeys = 0
 #EndIf
@@ -35,10 +41,6 @@ screenObjects = screenObjectsInitial
 
 For i = 0 To SCREENS_COUNT
     screensStatus(i) = SCREEN_STATUS_NOT_VISITED
-    
-    #ifdef USE_BREAKABLE_TILE
-        brokenTiles(i) = 0
-    #endif
 Next i
 #ifdef HISCORE_ENABLED
     score = 0
@@ -62,4 +64,15 @@ Next i
 
 #ifdef COINS_ENABLED
     protaCoins = PROTA_INITIAL_COINS
+#endif
+
+#ifdef LEVELS_MODE
+    #ifdef LEVEL_RESTART_ON_DEATH
+        levelStartKeys = currentKeys
+        levelStartItems = currentItems
+    #endif
+#endif
+
+#ifdef WEAPON_ENABLED
+    hasWeapon = 0
 #endif

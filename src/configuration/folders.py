@@ -1,6 +1,8 @@
 from pathlib import Path
 import tomllib
 
+from configuration.project import getProjectFolder
+
 _fichero = Path("..", "configuration.toml")
 if not _fichero.exists():
     raise FileNotFoundError(f"fichero de configuration ({_fichero.resolve()}) no encontrado")
@@ -21,8 +23,9 @@ UI_FOLDER = Path(configuration["ui"])
 BIN_FOLDER = Path(configuration["bin"])
 OUTPUT_FOLDER = Path(configuration["output"])
 CONFIG_FILE = Path(configuration["config_file"])
-DIST_FOLDER = Path(configuration["dist"])
-ASSETS_FOLDER = Path(configuration["assets"]["folder"])
+# assets/ y dist/ salen del proyecto activo; configuration.toml solo aporta las subcarpetas
+DIST_FOLDER = Path(getProjectFolder(), "dist")
+ASSETS_FOLDER = Path(getProjectFolder(), "assets")
 FX_FOLDER = Path(ASSETS_FOLDER, configuration["assets"]["fx"]["folder"])
 SCREENS_FOLDER = Path(ASSETS_FOLDER, configuration["assets"]["screens"]["folder"])
 MAP_FOLDER = Path(ASSETS_FOLDER, configuration["assets"]["map"]["folder"])

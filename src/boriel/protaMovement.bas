@@ -6,6 +6,13 @@
 '     Return Not CheckCollision(protaX + 1, protaY)
 ' End Function
 
+' Siguiente frame de una animacion de 4 que empieza en firstTile (si no estaba en ella, el primero)
+Function nextVerticalProtaTile(firstTile as ubyte) as ubyte
+    Dim f As Ubyte = protaTile - firstTile ' ubyte: si protaTile < firstTile da la vuelta (> 2)
+    If f > 2 Then Return firstTile
+    Return protaTile + 1
+End Function
+
 Function canMoveUp() As Ubyte
     #ifdef ARCADE_MODE
         If protaY <= PLAYER_BOUNDS_TOP Then
@@ -24,48 +31,32 @@ End Function
 #ifdef SIDE_VIEW
     Function checkIsLadder(y as Ubyte, anim as Ubyte) as ubyte
         for i=0 to 2
-            #ifdef LADDERS_ANIMATION_ENABLED
-                dim tile as ubyte = CheckStaticPlatform(protaX+i, y)
-                #ifdef SCREEN_CENITAL_ENABLED
-                    if screenIsTerrain then tile = 255
-                #endif
-                if tile Then
-                    if tile > STEPS_TILE_END Then
-                        ' if anim then protaDirection = 2
-                        #ifdef SCREEN_CENITAL_ENABLED
-                            if anim = 2 and screenIsTerrain Then
-                                if not horizontalAxisKeyPressed then
-                                    protaDirection = 2
-                                    If protaTile = PROTA_TILE_DOWN Then
-                                        protaTile = 8
-                                    Else
-                                        protaTile = PROTA_TILE_DOWN
-                                    End If
-                                end if
-                                return 1
-                            end if
-                        #endif
-                        
-                        if anim then
+            dim tile as ubyte = CheckStaticPlatform(protaX+i, y)
+            #ifdef SCREEN_CENITAL_ENABLED
+                if screenIsTerrain then tile = 255
+            #endif
+            if tile Then
+                if tile > STEPS_TILE_END Then
+                    ' if anim then protaDirection = 2
+                    #ifdef SCREEN_CENITAL_ENABLED
+                        if anim = 2 and screenIsTerrain Then
                             if not horizontalAxisKeyPressed then
                                 protaDirection = 2
-                                If protaTile = PROTA_TILE_UP Then
-                                    protaTile = 6
-                                Else
-                                    protaTile = PROTA_TILE_UP
-                                End If
+                                protaTile = nextVerticalProtaTile(PROTA_TILE_DOWN)
                             end if
-                        End If
-                    end if
-                    return 2
-                End if
-            #else
-                #ifdef SCREEN_CENITAL_ENABLED
-                    if screenIsTerrain or CheckStaticPlatform(protaX+i, y) Then return 2
-                #Else
-                    if CheckStaticPlatform(protaX+i, y) Then return 2
-                #endif
-            #endif
+                            return 1
+                        end if
+                    #endif
+                    
+                    if anim then
+                        if not horizontalAxisKeyPressed then
+                            protaDirection = 2
+                            protaTile = nextVerticalProtaTile(PROTA_TILE_UP)
+                        end if
+                    End If
+                end if
+                return 2
+            End if
         next i
         
         return 0
@@ -89,7 +80,9 @@ Function canMoveDown() As Ubyte
             If not CheckCollision(protaX, protaY) Then Return 0
         end if
         
-        If checkPlatformByXY() Then Return 0
+        #ifdef ENEMIES_PLATFORM_ENABLED
+            If checkPlatformByXY() Then Return 0
+        #endif
     #else
         If CheckCollision(protaX, protaY + 1) Then Return 0
     #endif
@@ -97,56 +90,55 @@ Function canMoveDown() As Ubyte
 End Function
 
 Function getNextFrameRunning() As Ubyte
+    ' derecha: frames 0-3, izquierda: frames 4-7 (protaTile = protaFrame + 1)
     #ifdef SIDE_VIEW
         If protaDirection = 1 Then
-            If protaFrame = 0 Then
-                Return 1
-            Else
-                Return 0
-            End If
+            Return (protaFrame + 1) bAnd 3
         Elseif protaDirection = 0 Then
-            If protaFrame = 2 Then
-                Return 3
-            Else
-                Return 2
-            End If
+            Return PROTA_FRAME_LEFT + ((protaFrame + 1) bAnd 3)
         End If
     #Else
         If protaDirection = 1 Then
-            If protaFrame = 0 Then
-                Return 1
-            Else
-                Return 0
-            End If
+            Return (protaFrame + 1) bAnd 3
         Elseif protaDirection = 0 Then
-            If protaFrame = 2 Then
-                Return 3
-            Else
-                Return 2
-            End If
+            Return PROTA_FRAME_LEFT + ((protaFrame + 1) bAnd 3)
         Elseif protaDirection = 8 Then
-            If protaFrame = 4 Then
-                Return 5
-            Else
-                Return 4
-            End If
+            Return PROTA_FRAME_UP + ((protaFrame + 1) bAnd 3)
         Else ' down
-            If protaFrame = 6 Then
-                Return 7
-            Else
-                Return 6
-            End If
+            Return PROTA_FRAME_DOWN + ((protaFrame + 1) bAnd 3)
         End If
     #endif
 End Function
 
 Sub shoot()
+    #ifdef WEAPON_ENABLED
+        ' sin el item weapon no se puede disparar ni atacar (se pierde al morir)
+        if not hasWeapon then return
+    #endif
+
+    ' la bala (o el golpe de espada) sigue en pantalla
     If bulletPositionX Then Return
-    
-    #ifdef AMMO_ENABLED
-        If not currentAmmo Then Return
-        currentAmmo = currentAmmo - 1
-        printHud()
+
+    #ifdef SWORD_COMBINED
+        ' proyectil + espada: con municion se dispara (y gasta); sin ella, espada (no gasta)
+        dim isSword as ubyte = 0
+        If currentAmmo Then
+            currentAmmo = currentAmmo - 1
+            printHud()
+        Else
+            isSword = 1
+        End If
+    #else
+        ' un arma (bala, boomerang o espada): cada disparo o golpe gasta municion (ammo = -1: infinita)
+        #ifdef AMMO_ENABLED
+            If not currentAmmo Then Return
+            currentAmmo = currentAmmo - 1
+            printHud()
+        #endif
+    #endif
+
+    #ifdef IDLE_ENABLED
+        protaLoopCounter = 0 ' que se vea el frame de disparo antes de volver al idle
     #endif
     
     bulletDirection = -1
@@ -159,7 +151,7 @@ Sub shoot()
         if protaDirection = 8 or verticalAxisKeyPressed = 1 Then
             #ifdef OVERHEAD_VIEW
             #ifdef IDLE_ENABLED
-                protaTile = PROTA_TILE_UP
+                protaTile = PROTA_TILE_SHOOT_UP
             #endif
             #endif
             bulletDirectionVertical = BULLET_DIRECTION_UP
@@ -181,7 +173,7 @@ Sub shoot()
         elseif protaDirection = 2 or verticalAxisKeyPressed = -1 then
             #ifdef OVERHEAD_VIEW
             #ifdef IDLE_ENABLED
-                protaTile = PROTA_TILE_DOWN
+                protaTile = PROTA_TILE_SHOOT_DOWN
             #endif
             #endif
 
@@ -208,7 +200,7 @@ Sub shoot()
     if not verticalAxisKeyPressed or horizontalAxisKeyPressed then
         If protaDirection = 1 or horizontalAxisKeyPressed = 1 Then
             #ifdef IDLE_ENABLED
-                protaTile = PROTA_TILE_RIGHT
+                protaTile = PROTA_TILE_SHOOT_RIGHT
 
                 #ifndef OVERHEAD_VIEW
                     protaDirection = 1
@@ -232,7 +224,7 @@ Sub shoot()
             #EndIf
         Elseif protaDirection = 0 or horizontalAxisKeyPressed = -1 then
             #ifdef IDLE_ENABLED
-                protaTile = PROTA_TILE_LEFT
+                protaTile = PROTA_TILE_SHOOT_LEFT
                 #ifndef OVERHEAD_VIEW
                     protaDirection = 0
                 #endif
@@ -256,8 +248,49 @@ Sub shoot()
         End If
     end if
 
+    #ifdef SWORD_ENABLED
+        ' espada (sola, o sin municion en los combinados): la bala preparada se convierte en el golpe
+        #ifdef SWORD_COMBINED
+            if isSword then
+                #include "functionsBas/swordAttack.bas"
+            end if
+        #else
+            #include "functionsBas/swordAttack.bas"
+        #endif
+    #endif
+
     BeepFX_Play(2)
 End Sub
+
+#ifdef SOUND_FX_MUSIC_CHECK
+' los sonidos del beeper (pasos y salto) no suenan con la musica, salvo con soundWithMusic:
+' suenan si se ha quitado en el menu o la pantalla no tiene musica
+Function musicIsPlaying() as ubyte
+    #ifdef MUSIC_TOGGLE_ENABLED
+        if not isMusicEnabled then return 0
+    #endif
+    #ifdef NO_MUSIC_SELECTED
+        if musicPlayed >= 10 then return 0
+    #endif
+    return 1
+End Function
+#endif
+
+#ifdef SOUND_STEPS_ENABLED
+' sonido de pasos (soundSteps): dos sonidos alternos al andar o subir escaleras
+Sub playStepSound()
+    #ifdef SOUND_FX_MUSIC_CHECK
+        if musicIsPlaying() then return
+    #endif
+    if landed or screenIsTerrain then
+        If enemiesFrame band 2 Then
+            BEEP 0.003, SOUND_STEPS_TONE + 5
+        Else
+            BEEP 0.003, SOUND_STEPS_TONE
+        End If
+    end if
+end sub
+#endif
 
 Sub leftKey(animate as ubyte)
     #ifndef PERMANENT_MOVEMENT_ENABLED
@@ -287,11 +320,18 @@ Sub leftKey(animate as ubyte)
 
         #ifdef SIDE_VIEW
             #ifdef STEPS_TILE_ENABLED
-                if isInStep(protaX) then protaY = protaY - 1
+                if isInStep(protaX) then 
+                    protaY = protaY - 1
+                elseIf not screenIsTerrain and landed and (protaY bAND 1) Then 'corregir vista cenital
+                    protaY = protaY + 1
+                End If
             #endif
         #endif
         
-        if Not CheckCollision(protaX - 1, protaY) then 
+        if Not CheckCollision(protaX - 1, protaY) then
+            #ifdef SOUND_STEPS_ENABLED
+                playStepSound()
+            #endif
             protaX = protaX - 1
         #ifdef PERMANENT_MOVEMENT_BOUNCE
         Else
@@ -338,11 +378,18 @@ Sub rightKey(animate as ubyte)
             
         #ifdef SIDE_VIEW
             #ifdef STEPS_TILE_ENABLED
-                if isInStep(protaX+3) then protaY = protaY - 1
+                if isInStep(protaX+3) then 
+                    protaY = protaY - 1
+                elseIf not screenIsTerrain and landed and (protaY bAND 1) Then 
+                    protaY = protaY + 1
+                End If
             #endif
         #endif
         
         if Not CheckCollision(protaX + 1, protaY) then 
+            #ifdef SOUND_STEPS_ENABLED
+                playStepSound()
+            #endif
             protaX = protaX + 1
         #ifdef PERMANENT_MOVEMENT_BOUNCE
         Else
@@ -361,30 +408,20 @@ End Sub
 function goUp(isPureUp as ubyte) as ubyte
     verticalAxisKeyPressed = isPureUp
 
-    #ifdef LADDERS_ANIMATION_ENABLED
-        If checkIsLadder(protaY + 3, 1) Then
-            if not horizontalAxisKeyPressed then protaDirection = 8
-            checkProtaTop()
+    If checkIsLadder(protaY + 3, 1) Then
 
-            if Not CheckCollision(protaX, protaY - 1) Then
-                protaY = protaY - 1
+        if not horizontalAxisKeyPressed then protaDirection = 8
+        checkProtaTop()
 
-                #ifdef SOUND_LADDERS_ENABLED
-                    #ifdef SCREEN_CENITAL_ENABLED
-                        if not screenIsTerrain and (enemiesFrame band 1) then
-                            BEEP 0.01, 1
-                        end if
-                    #else
-                        if (enemiesFrame band 1) then
-                            BEEP 0.01, 1
-                        end if
-                    #endif
-                #endif         
-            
-                return 1
-            End If
+        if Not CheckCollision(protaX, protaY - 1) Then
+            protaY = protaY - 1
+            #ifdef SOUND_STEPS_ENABLED
+                playStepSound()
+            #endif
+        
+            return 1
         End If
-    #endif
+    End If
 
     return 0
 end function
@@ -398,14 +435,13 @@ Sub upKey()
 
         If canMoveUp() Then
             protaY = protaY - 1
+            #ifdef SOUND_STEPS_ENABLED
+                playStepSound()
+            #endif
 
             if not horizontalAxisKeyPressed then
                 protaDirection = 8
-                If protaTile = PROTA_TILE_UP Then
-                    protaTile = 6
-                Else
-                    protaTile = PROTA_TILE_UP
-                End If
+                protaTile = nextVerticalProtaTile(PROTA_TILE_UP)
             end if
             
             checkProtaTop()
@@ -419,57 +455,27 @@ Sub upKey()
             verticalAxisKeyPressed = 1
         #endif
 
-        #ifdef LADDERS_ANIMATION_ENABLED
-            #ifdef CONSOLE_MODE
-                if not goUp(0) then jump()
-            #else
-                If checkIsLadder(protaY + 3, 1) Then
-                    if not horizontalAxisKeyPressed then protaDirection = 8
-                    checkProtaTop()
-                    
-                    if Not CheckCollision(protaX, protaY - 1) Then
-                        protaY = protaY - 1
+        #ifdef CONSOLE_MODE
+            if not goUp(0) then jump()
+        #else
+            If checkIsLadder(protaY + 3, 1) Then
+                if not horizontalAxisKeyPressed then protaDirection = 8
+                checkProtaTop()
 
-                        #ifdef SOUND_LADDERS_ENABLED
-                            #ifdef SCREEN_CENITAL_ENABLED
-                                if not screenIsTerrain and (enemiesFrame band 1) then
-                                    BEEP 0.01, 1
-                                end if
-                            #else
-                                if (enemiesFrame band 1) then
-                                    BEEP 0.01, 1
-                                end if
-                            #endif
-                        #endif
-                    End If
-                Else
-                    #ifdef PREVENT_JUMP_ON_FIRE
-                        if shootPressed then return
+                if Not CheckCollision(protaX, protaY - 1) Then
+                    protaY = protaY - 1
+                    #ifdef SOUND_STEPS_ENABLED
+                        playStepSound()
                     #endif
 
-                    jump()
                 End If
-            #endif
-        #Else
-            #ifdef SCREEN_CENITAL_ENABLED
-                If screenIsTerrain then
-                    checkProtaTop()
-                    
-                    if Not CheckCollision(protaX, protaY - 1) Then
-                        protaY = protaY - 1
-                    End If
-                else
-                    #ifdef PREVENT_JUMP_ON_FIRE
-                        if shootPressed then return
-                    #endif
-                    jump()
-                end if
-            #else
+            Else
                 #ifdef PREVENT_JUMP_ON_FIRE
                     if shootPressed then return
                 #endif
+
                 jump()
-            #endif
+            End If
         #endif
     #endif
 End Sub
@@ -483,14 +489,13 @@ Sub downKey()
         If canMoveDown() Then
             If protaY < MAX_SCREEN_BOTTOM Then
                 protaY = protaY + 1
+                #ifdef SOUND_STEPS_ENABLED
+                    playStepSound()
+                #endif
 
                 if not horizontalAxisKeyPressed then
                     protaDirection = 2
-                    If protaTile = PROTA_TILE_DOWN Then
-                        protaTile = 8
-                    Else
-                        protaTile = PROTA_TILE_DOWN
-                    End If
+                    protaTile = nextVerticalProtaTile(PROTA_TILE_DOWN)
                 end if
             #ifndef LEVELS_MODE
                 #ifndef ARCADE_MODE
@@ -514,22 +519,9 @@ Sub downKey()
         if not screenIsTerrain and protaY bAnd 1 then protaY = protaY + 1
 
         If not CheckCollision(protaX, protaY + 1) Then
-            #ifdef SOUND_LADDERS_ENABLED
-                #ifdef SCREEN_CENITAL_ENABLED
-                    if not screenIsTerrain and (enemiesFrame band 1) then
-                        BEEP 0.01, 1
-                    end if
-                #else
-                    if (enemiesFrame band 1) then
-                        BEEP 0.01, 1
-                    end if
-                #endif
-            #endif
-
-            #ifdef LADDERS_ANIMATION_ENABLED
-                protaY = protaY + checkIsLadder(protaY + 4, 2)
-            #Else
-                protaY = protaY + checkIsLadder(protaY + 4, 0)
+            protaY = protaY + checkIsLadder(protaY + 4, 2)
+            #ifdef SOUND_STEPS_ENABLED
+                playStepSound()
             #endif
         end if
     #endif
@@ -713,11 +705,14 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
     if withoutFire then
         If tile = ITEM_TILE Then
             #ifdef SHOULD_PICKUP_ITEMS
-                screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
-                removeTilesFromScreen(ENEMY_DOOR_TILE)
+                #ifndef ARCADE_MODE
+                    ' un item por pantalla: al cogerlo se completa (en arcade, al coger todos: mas abajo)
+                    screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
+                    removeTilesFromScreen(ENEMY_DOOR_TILE)
+                #endif
             #endif
 
-            screenObjects(currentScreen, SCREEN_OBJECT_ITEM_INDEX) = 0
+            clearScreenObject(SCREEN_OBJECT_ITEM_INDEX)
             
             #ifdef ITEMS_MULTICOLOR_ENABLED
                 multicolorItem(0) = 0
@@ -788,42 +783,35 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
 
             #ifdef ARCADE_MODE
                 If currentItems = itemsToFind Then
-                    'SetTile(KEY_TILE, tileAttrWithBackground(KEY_TILE), currentScreenKeyX, currentScreenKeyY)
-                    SetTileWithBackground(KEY_TILE, currentScreenKeyX, currentScreenKeyY)
+                    showArcadeKey()
+                    #ifdef SHOULD_PICKUP_ITEMS
+                        ' todos los items de la pantalla: se completa y se abren las puertas de enemigo
+                        screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
+                        removeTilesFromScreen(ENEMY_DOOR_TILE)
+                    #endif
                 End If
             #endif
             
             #ifdef MESSAGES_ENABLED
-                #ifdef HUD_SHOW_ITEMS_MESSAGE
-                    printMessage(TEXT_NEW_ITEM, 4, 0)
+                #ifdef HUD_SHOW_ALL_ITEMS_MESSAGE
+                    ' todos los items cogidos (arcade: los de la pantalla; si no: el objetivo goalItems)
+                    #ifdef ARCADE_MODE
+                    if currentItems = itemsToFind then
+                    #else
+                    if currentItems = GOAL_ITEMS then
+                    #endif
+                        printMessage(MSG_ALL_ITEMS, 4, 0)
+                    #ifdef HUD_SHOW_ITEMS_MESSAGE
+                    else
+                        printMessage(MSG_NEW_ITEM, 4, 0)
+                    #endif
+                    end if
+                #else
+                    #ifdef HUD_SHOW_ITEMS_MESSAGE
+                        printMessage(MSG_NEW_ITEM, 4, 0)
+                    #endif
                 #endif
             #endif
-            ' #ifdef ARCADE_MODE
-            '     If currentItems = itemsToFind Then
-            '         'SetTile(KEY_TILE, tileAttrWithBackground(KEY_TILE), currentScreenKeyX, currentScreenKeyY)
-            '         SetTileWithBackground(KEY_TILE, currentScreenKeyX, currentScreenKeyY)
-            '     End If
-            ' #Else
-            '     #ifndef LEVELS_MODE
-            '         #ifdef FINAL_ITEM_ENABLED
-            '             #ifndef FINAL_ITEM_ALWAYS_SHOWN
-            '                 If currentItems = GOAL_ITEMS Then
-            '                     #ifdef FINAL_ITEM_SHOW_UNTIL_FINISH
-            '                         removeTilesFromScreen(FINAL_ITEM_TILE)
-            '                     #else
-            '                         mapDraw(1)
-            '                     #endif
-            '                 end if
-            '             #endif
-            '         #else
-            '             #ifndef FINAL_SCREEN_ENABLED
-            '                 If currentItems = GOAL_ITEMS Then
-            '                     ending()
-            '                 End If
-            '             #endif
-            '         #endif
-            '     #endif
-            ' #endif
 
             BeepFX_Play(5)
             Return tile
@@ -832,12 +820,12 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 ElseIf tile = FLAG_TILE Then
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_CHECKS_MESSAGE
-                            if protaScreenRespawn <> currentScreen Then printMessage(TEXT_CHECK_POINT, 4, 0)
+                            if protaScreenRespawn <> currentScreen Then printMessage(MSG_CHECK_POINT, 4, 0)
                         #endif
                     #endif
                     
                     protaXRespawn = protaX
-                    protaYRespawn = protaY - 1
+                    protaYRespawn = protaY - 2
                     protaScreenRespawn = currentScreen
                 #endif
             #endif
@@ -849,20 +837,35 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 printHud()
                 #ifdef MESSAGES_ENABLED
                     #ifdef HUD_SHOW_COINS_MESSAGE
-                        printMessage(TEXT_COINS, 4, 0)
+                        printMessage(MSG_COINS, 4, 0)
                     #endif
                 #endif
-                screenObjects(currentScreen, SCREEN_OBJECT_COIN_INDEX) = 0
+                clearScreenObject(SCREEN_OBJECT_COIN_INDEX)
                 BeepFX_Play(3)
                 Return tile
             #endif
             #ifdef KEYS_ENABLED
                 #ifndef COINS_FOR_KEY_ENABLED
+                #ifdef KEY_TILE_RANGE
+                Elseif tile >= KEY_TILE and tile <= KEY_TILE_END Then
+                #else
                 Elseif tile = KEY_TILE Then
+                #endif
                     #ifdef ARCADE_MODE
+                        ' la llave puede ocupar varios tiles (rango key..key_end) y se revisan los 4 que pisa el
+                        ' personaje: solo el primero completa la pantalla
+                        if moveScreen then return 0
+                        #ifdef FINAL_SCREEN_ENABLED
+                        If currentScreen = SCREENS_COUNT or currentScreen = FINAL_SCREEN Then
+                        #else
                         If currentScreen = SCREENS_COUNT Then
+                        #endif
                             ending()
                         Else
+                            #ifdef LEVEL_COMPLETE_MESSAGE
+                                #include "functionsBas/levelComplete.bas"
+                                #include "functionsBas/levelCompleteEnd.bas"
+                            #endif
                             moveScreen = 6
                             Return 1
                         End If
@@ -872,14 +875,51 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     printHud()
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_KEYS_MESSAGE
-                            printMessage(TEXT_KEY_FOUND, 4, 0)
+                            printMessage(MSG_KEY_FOUND, 4, 0)
                         #endif
                     #endif
-                    screenObjects(currentScreen, SCREEN_OBJECT_KEY_INDEX) = 0
+                    clearScreenObject(SCREEN_OBJECT_KEY_INDEX)
+                    #ifdef KEY_TILE_RANGE
+                        ' todos los tiles del rango son la misma llave: se quitan todos
+                        removeTileRangeFromScreen(KEY_TILE, KEY_TILE_END)
+                    #endif
                     BeepFX_Play(3)
                     Return tile
                 #endif
             #endif
+        #ifdef WEAPON_ENABLED
+            #ifndef COINS_FOR_WEAPON_ENABLED
+            Elseif tile = WEAPON_TILE Then
+                ' item weapon: permite usar la espada (se pierde al morir)
+                hasWeapon = 1
+                #ifdef WEAPON_ONCE
+                    clearScreenObject(SCREEN_OBJECT_WEAPON_INDEX)
+                #endif
+                #ifndef SWORD_COMBINED
+                    printHud() ' el tile del arma en el HUD
+                #endif
+                BeepFX_Play(6)
+                #ifdef HUD_SHOW_WEAPON_MESSAGE
+                    printMessage(MSG_WEAPON, 4, 0)
+                #endif
+                Return tile
+            #endif
+        #endif
+        #ifdef SHIELD_ENABLED
+            #ifndef COINS_FOR_SHIELD_ENABLED
+            Elseif tile = SHIELD_TILE Then
+                ' escudo: aspecto del segundo personaje y energia al maximo (si ya lo tenia, lo recarga)
+                protaCharacter = 1
+                currentEnergy = INITIAL_ENERGY
+                printHud()
+                clearScreenObject(SCREEN_OBJECT_SHIELD_INDEX)
+                BeepFX_Play(6)
+                #ifdef HUD_SHOW_SHIELD_MESSAGE
+                    printMessage(MSG_SHIELD, 1, 7)
+                #endif
+                Return tile
+            #endif
+        #endif
         #ifndef COINS_FOR_LIVES_ENABLED
             Elseif tile = LIFE_TILE Then
                 #ifdef ENERGY_ENABLED
@@ -896,11 +936,11 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 
                 #ifdef MESSAGES_ENABLED
                     #ifdef HUD_SHOW_LIVES_MESSAGE
-                        printMessage(TEXT_LIFE, 2, 0)
+                        printMessage(MSG_LIFE, 2, 0)
                     #endif
                 #endif
                 
-                screenObjects(currentScreen, SCREEN_OBJECT_LIFE_INDEX) = 0
+                clearScreenObject(SCREEN_OBJECT_LIFE_INDEX)
             
                 BeepFX_Play(6)
                 Return tile
@@ -913,11 +953,11 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_AMMO_MESSAGE
-                            printMessage(TEXT_AMMO, 2, 0)
+                            printMessage(MSG_AMMO, 2, 0)
                         #endif
                     #endif
                     
-                    screenObjects(currentScreen, SCREEN_OBJECT_AMMO_INDEX) = 0
+                    clearScreenObject(SCREEN_OBJECT_AMMO_INDEX)
                     
                     BeepFX_Play(6)
                     Return tile
@@ -938,10 +978,31 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
         End If
     #ifdef FIRED_ITEMS_ENABLED
     else if not isActionPerformed then
+        #ifdef CHANGER_ENABLED
+            if tile = CHANGER_TILE Then
+                ' solo al pulsar: manteniendo la tecla no vuelve a cambiar (changerHeld baja 1 por vuelta)
+                if not changerHeld then
+                    protaCharacter = 1 - protaCharacter ' alterna entre los dos protagonistas
+                    BEEP 0.01, 14
+                    #ifdef HUD_SHOW_CHANGER_MESSAGE
+                        printMessage(MSG_CHANGER, 2, 0)
+                    #endif
+                end if
+                changerHeld = 2
+                isActionPerformed = tile
+                return tile
+            end if
+        #endif
         #ifdef SCREEN_DARK_ENABLED
             #ifdef SWITCHES_ENABLED
                 if tile = SWITCHER_TILE Then
                     screenIsDark = not screenIsDark
+                    #ifdef SPRITES_ALT_DARK
+                        spritesAlt = screenIsDark
+                        #ifdef SCREEN_SPRITES_ALTERNATIVE_ENABLED
+                            if getScreenAttribute(SCREEN_SPRITES_ALTERNATIVE) then spritesAlt = 1
+                        #endif
+                    #endif
                     BEEP 0.01, 14
                     mapDraw(0)
                     isActionPerformed = tile
@@ -949,6 +1010,86 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     return tile
                 end if
             #endif
+        #endif
+        #ifdef SCREEN_PASSWORD_ENABLED
+            if tile = KEYBOARD_TILE Then
+                ' codeAction: el codigo quita las puertas (por defecto), los bloques enemigos o ambos
+                #ifdef CODE_REMOVES_ENEMY_BLOCKS
+                    #ifdef CODE_REMOVES_DOORS
+                        if screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED or getScreenObject(SCREEN_OBJECT_DOOR_INDEX) then
+                    #else
+                        if screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED then
+                    #endif
+                #else
+                if getScreenObject(SCREEN_OBJECT_DOOR_INDEX) then
+                #endif
+                    mapColor(4)
+                    ' texto del codigo de la puerta (TEXT_CODE) en la caja de mensajes del HUD
+                    #ifdef HUD_SHOW_DOOR_CODE_MESSAGE
+                        #ifdef MESSAGES_ENABLED
+                            messageLoopCounter = 0
+                            printMessage(MSG_CODE, 4, 0)
+                        #else
+                            PRINT AT HUD_MESSAGE_Y, HUD_MESSAGE_X; TEXT_CODE
+                        #endif
+                    #endif
+                    
+                    dim isPasswordCorrect as ubyte = 1
+                    dim currentKey as ubyte = 0
+                    For i=0 To 3
+                        ' While GetKeyScanCode(): Wend
+                        waitForReleaseKey()
+                        currentKey = GetKey
+                        Print AT 12, 14 + i; chr(currentKey)
+                        'beep .05, 8
+                        
+                        If currentKey <> currentScreenPass(i) Then
+                        isPasswordCorrect = 0
+                        End If
+                    Next i
+                    
+                    if isPasswordCorrect then
+                        #ifdef CODE_REMOVES_ENEMY_BLOCKS
+                            ' como al matar a todos los enemigos: pantalla completada y sin bloques
+                            screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
+                            removeTilesFromScreen(ENEMY_DOOR_TILE)
+                        #endif
+                        #ifdef CODE_REMOVES_DOORS
+                            #ifdef LEVELS_MODE
+                                moveScreen = 2
+                            #Else
+                                clearScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+                                #ifdef DOOR_TILE_RANGE
+                                    removeTileRangeFromScreen(DOOR_TILE, DOOR_TILE_END)
+                                #else
+                                    removeTilesFromScreen(DOOR_TILE)
+                                #endif
+                            #endif
+                        #endif
+                    end if
+
+                    #ifdef HUD_SHOW_DOOR_CODE_MESSAGE
+                        #ifndef MESSAGES_ENABLED
+                            PRINT AT HUD_MESSAGE_Y, HUD_MESSAGE_X; TEXT_EMPTY_STRING
+                        #endif
+                    #endif
+
+                    #ifdef CODE_REMOVES_ENEMY_BLOCKS
+                        mapDraw(1)
+                    #else
+                    #ifndef LEVELS_MODE
+                        mapDraw(1)
+                    #endif
+                    #endif
+
+                    ' if isPasswordCorrect then 
+                    '     printMessage(MSG_KEY_FOUND, 4, 0)
+                    ' else
+                    '     'decrementLife()
+                    '     printMessage(MSG_KEY_NOT_FOUND, 2, 0)
+                    ' end if
+                end if
+            end if
         #endif
         #ifdef TELEPORT_ENABLED
             #ifdef SCREEN_TELEPORTTO_ENABLED
@@ -971,7 +1112,11 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
         #endif
         #ifdef KEYS_ENABLED
             #ifdef COINS_FOR_KEY_ENABLED
+                #ifdef KEY_TILE_RANGE
+                if tile >= KEY_TILE and tile <= KEY_TILE_END Then
+                #else
                 if tile = KEY_TILE Then
+                #endif
                     if protaCoins >= COINS_FOR_KEY_AMOUNT then
                         protaCoins = protaCoins - COINS_FOR_KEY_AMOUNT
 
@@ -979,14 +1124,61 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         printHud()
                         #ifdef MESSAGES_ENABLED
                             #ifdef HUD_SHOW_KEYS_MESSAGE
-                                printMessage(TEXT_KEY_FOUND, 4, 0)
+                                printMessage(MSG_KEY_FOUND, 4, 0)
                             #endif
                         #endif
                         
                         BeepFX_Play(3)
                     else
-                        'printMessage(TEXT_KEY_COINS, 2, 0)
-                        printMessage(STR$(COINS_FOR_KEY_AMOUNT), 2, 0)
+                        'printMessage(MSG_KEY_COINS, 2, 0)
+                        #ifdef MESSAGES_ENABLED
+                            printMessage(MSG_COINS_FOR_KEY, 2, 0)
+                        #endif
+                    end if
+                end if
+            #endif
+        #endif
+        #ifdef SHIELD_ENABLED
+            #ifdef COINS_FOR_SHIELD_ENABLED
+                ' escudo comprado con monedas (el tile se queda, como en una tienda)
+                if tile = SHIELD_TILE Then
+                    if protaCoins >= COINS_FOR_SHIELD_AMOUNT then
+                        protaCoins = protaCoins - COINS_FOR_SHIELD_AMOUNT
+
+                        protaCharacter = 1
+                        currentEnergy = INITIAL_ENERGY
+                        printHud()
+                        #ifdef HUD_SHOW_SHIELD_MESSAGE
+                            printMessage(MSG_SHIELD, 1, 7)
+                        #endif
+
+                        BeepFX_Play(6)
+                    else
+                        #ifdef MESSAGES_ENABLED
+                            printMessage(MSG_COINS_FOR_SHIELD, 2, 0)
+                        #endif
+                    end if
+                end if
+            #endif
+        #endif
+        #ifdef WEAPON_ENABLED
+            #ifdef COINS_FOR_WEAPON_ENABLED
+                ' arma comprada con monedas (el tile se queda, como en una tienda)
+                if tile = WEAPON_TILE Then
+                    if protaCoins >= COINS_FOR_WEAPON_AMOUNT then
+                        protaCoins = protaCoins - COINS_FOR_WEAPON_AMOUNT
+                        hasWeapon = 1
+                        #ifndef SWORD_COMBINED
+                            printHud()
+                        #endif
+                        #ifdef HUD_SHOW_WEAPON_MESSAGE
+                            printMessage(MSG_WEAPON, 4, 0)
+                        #endif
+                        BeepFX_Play(6)
+                    else
+                        #ifdef MESSAGES_ENABLED
+                            printMessage(MSG_COINS_FOR_WEAPON, 2, 0)
+                        #endif
                     end if
                 end if
             #endif
@@ -1001,14 +1193,16 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_AMMO_MESSAGE
-                            printMessage(TEXT_AMMO, 2, 0)
+                            printMessage(MSG_AMMO, 2, 0)
                         #endif
                     #endif
                     
                     BeepFX_Play(6)
                 else
-                    ' printMessage(TEXT_AMMO_COINS, 2, 0)
-                    printMessage(STR$(COINS_FOR_AMMO_AMOUNT), 2, 0)
+                    ' printMessage(MSG_AMMO_COINS, 2, 0)
+                    #ifdef MESSAGES_ENABLED
+                        printMessage(MSG_COINS_FOR_AMMO, 2, 0)
+                    #endif
                 end if
             end if
         #endif
@@ -1036,13 +1230,15 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_LIVES_MESSAGE
-                            printMessage(TEXT_LIFE, 2, 0)
+                            printMessage(MSG_LIFE, 2, 0)
                         #endif
                     #endif
                 
                     BeepFX_Play(6)        
                 else
-                    printMessage(STR$(COINS_FOR_LIVES_AMOUNT), 2, 0)
+                    #ifdef MESSAGES_ENABLED
+                        printMessage(MSG_COINS_FOR_LIVES, 2, 0)
+                    #endif
                 end if
             end if
         #endif
@@ -1134,21 +1330,21 @@ Sub protaMovement()
     #ifdef SIDE_VIEW
         #include "functionsBas/checkJumpGravity.bas"
         
-        #ifdef IDLE_ENABLED
-            If protaLoopCounter >= IDLE_TIME Then
-                If jumpCurrentKey <> jumpStopValue Then Return
-                ' If isFalling() Then Return
-                if not landed then return
+    '     #ifdef IDLE_ENABLED
+    '         If protaLoopCounter >= IDLE_TIME Then
+    '             If jumpCurrentKey <> jumpStopValue Then Return
+    '             ' If isFalling() Then Return
+    '             if not landed then return
 
-                protaTile = 13 + animatedFrame
-            End If
-        #endif
-    #else
-        #ifdef IDLE_ENABLED
-            If protaLoopCounter >= IDLE_TIME Then
-                protaTile = 13 + animatedFrame
-            End If
-        #endif
+    '             protaTile = 13 + animatedFrame
+    '         End If
+    '     #endif
+    ' #else
+    '     #ifdef IDLE_ENABLED
+    '         If protaLoopCounter >= IDLE_TIME Then
+    '             protaTile = 13 + animatedFrame
+    '         End If
+    '     #endif
     #endif
     
     ' #ifdef MESSAGES_ENABLED

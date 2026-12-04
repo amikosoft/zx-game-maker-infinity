@@ -1,5 +1,54 @@
 [
     {
+        "id": 20,
+        "name": "soundTone",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "very low",
+            "low",
+            "medium",
+            "high",
+            "very high"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 19,
+        "name": "explorationModeStart",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "arcade",
+            "exploration"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 21,
+        "name": "levelCompleteWait",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "time",
+            "enter",
+            "fire"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 18,
+        "name": "gameMode",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "normal",
+            "arcade",
+            "levels"
+        ],
+        "valuesAsFlags": false
+    },
+    {
         "id": 3,
         "name": "enemySpeed",
         "storageType": "int",
@@ -29,9 +78,12 @@
         "type": "enum",
         "values": [
             "constant",
+            "bombjack",
             "accelerated",
             "smooth",
-            "mini"
+            "mini",
+            "levitate",
+            "custom"
         ],
         "valuesAsFlags": false
     },
@@ -86,7 +138,9 @@
         "values": [
             "all",
             "horizontal",
-            "vertical"
+            "vertical",
+            "diagonal",
+            "aimed"
         ],
         "valuesAsFlags": false
     },
@@ -103,12 +157,15 @@
     },
     {
         "id": 10,
-        "name": "bulletType",
+        "name": "shootingMode",
         "storageType": "string",
         "type": "enum",
         "values": [
             "bullet",
-            "boomerang"
+            "boomerang",
+            "sword",
+            "bullet_sword",
+            "boomerang_sword"
         ],
         "valuesAsFlags": false
     },
@@ -156,11 +213,6 @@
         "id": 2,
         "members": [
             {
-                "name": "128Kenabled",
-                "type": "bool",
-                "value": false
-            },
-            {
                 "name": "ammo",
                 "type": "int",
                 "value": -1
@@ -169,16 +221,6 @@
                 "name": "ammoIncrement",
                 "type": "int",
                 "value": 10
-            },
-            {
-                "name": "animatePeriodEnemy",
-                "type": "int",
-                "value": 3
-            },
-            {
-                "name": "animatePeriodMain",
-                "type": "int",
-                "value": 3
             },
             {
                 "name": "animatePeriodTile",
@@ -217,14 +259,10 @@
                 "value": false
             },
             {
-                "name": "arcadeMode",
-                "type": "bool",
-                "value": false
-            },
-            {
-                "name": "levelsMode",
-                "type": "bool",
-                "value": false
+                "name": "gameMode",
+                "propertyType": "gameMode",
+                "type": "string",
+                "value": "normal"
             },
             {
                 "name": "backgroundAttribute",
@@ -294,6 +332,11 @@
                 "value": "fast"
             },
             {
+                "name": "enemiesShootCooldown",
+                "type": "int",
+                "value": 0
+            },
+            {
                 "name": "enemiesShootingLookAtPlayer",
                 "type": "bool",
                 "value": false
@@ -335,10 +378,25 @@
                 "value": false
             },
             {
-                "name": "bulletType",
-                "propertyType": "bulletType",
+                "name": "shootingMode",
+                "propertyType": "shootingMode",
                 "type": "string",
                 "value": "bullet"
+            },
+            {
+                "name": "swordFrames",
+                "type": "int",
+                "value": 4
+            },
+            {
+                "name": "weaponNeedsItem",
+                "type": "bool",
+                "value": false
+            },
+            {
+                "name": "weaponOnce",
+                "type": "bool",
+                "value": false
             },
             {
                 "name": "gameName",
@@ -352,14 +410,15 @@
                 "value": "side"
             },
             {
-                "name": "graphicsModeUnshifted",
-                "type": "bool",
-                "value": false
-            },
-            {
                 "name": "goalItems",
                 "type": "int",
                 "value": 2
+            },
+            {
+                "name": "goalItemsMode",
+                "propertyType": "goalItemsModes",
+                "type": "string",
+                "value": "manual"
             },
             {
                 "name": "gravityLow",
@@ -438,11 +497,6 @@
                 "value": false
             },
             {
-                "name": "laddersEnabled",
-                "type": "bool",
-                "value": false
-            },
-            {
                 "name": "lifeAmount",
                 "type": "int",
                 "value": 5
@@ -474,11 +528,6 @@
                 "value": false
             },
             {
-                "name": "mainCharacterExtraFrame",
-                "type": "bool",
-                "value": true
-            },
-            {
                 "name": "maxAnimatedTilesPerScreen",
                 "type": "int",
                 "value": 6
@@ -494,7 +543,7 @@
                 "value": false
             },
             {
-                "name": "messagesEnabled",
+                "name": "hudMessagesEnabled",
                 "type": "bool",
                 "value": false
             },
@@ -554,19 +603,24 @@
                 "value": false
             },
             {
-                "name": "screenAttributes",
-                "type": "bool",
-                "value": false
-            },
-            {
                 "name": "playerReadyConfirmation",
                 "type": "bool",
                 "value": false
             },
             {
-                "name": "fullChangeScreenAnimation",
+                "name": "demoModeEnabled",
                 "type": "bool",
                 "value": false
+            },
+            {
+                "name": "demoModeIdleSeconds",
+                "type": "int",
+                "value": 15
+            },
+            {
+                "name": "demoModeScreenSeconds",
+                "type": "int",
+                "value": 4
             },
             {
                 "name": "fadeTilesInScreenMax",
@@ -587,6 +641,35 @@
                 "name": "ulaPlusValidation",
                 "type": "bool",
                 "value": false
+            },
+            {
+                "name": "secondCharacter",
+                "propertyType": "secondCharacterModes",
+                "type": "string",
+                "value": "disabled"
+            },
+            {
+                "name": "spritesDrawMode",
+                "propertyType": "spritesDrawModes",
+                "type": "string",
+                "value": "normal"
+            },
+            {
+                "name": "codeAction",
+                "propertyType": "codeActions",
+                "type": "string",
+                "value": "doors"
+            },
+            {
+                "name": "soundSteps",
+                "type": "bool",
+                "value": false
+            },
+            {
+                "name": "spritesAlternativeMode",
+                "propertyType": "spritesAlternativeModes",
+                "type": "string",
+                "value": "screens"
             }
         ],
         "name": "ZXSpectrumGameMaker",
@@ -595,5 +678,67 @@
             "map",
             "project"
         ]
+    },
+    {
+        "id": 14,
+        "name": "secondCharacterModes",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "disabled",
+            "alternative skin",
+            "shield",
+            "menu"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 15,
+        "name": "spritesDrawModes",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "normal",
+            "mask",
+            "xor",
+            "clean_tiles"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 22,
+        "name": "goalItemsModes",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "manual",
+            "automatic",
+            "disabled"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 17,
+        "name": "codeActions",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "doors",
+            "enemy blocks",
+        "doors and enemy blocks"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 16,
+        "name": "spritesAlternativeModes",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "screens",
+            "darkness",
+            "screens&darkness"
+        ],
+        "valuesAsFlags": false
     }
 ]

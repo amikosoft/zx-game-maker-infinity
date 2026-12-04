@@ -1,1537 +1,1163 @@
 # -*- coding: utf-8 -*-
+"""Launcher de ZXGM Infinity (PySide6 / Qt).
+
+Ventana: cabecera (proyecto + logo), barra de menus (Proyecto, Soporte, Ajustes, Donar, Salir),
+panel izquierdo siempre visible (Consola, Juego, Herramientas, Memoria) y area central que muestra
+el log o el editor abierto. Los editores son paginas QWidget (builder/QtUi.EditorPage) y usan esta
+ventana como 'app': current_lang, script_running, show_log, show_page, log_write, set_status,
+run_script, save_and_build, show_image.
+"""
+import json
 import os
 import platform
 import subprocess
+import sys
 import threading
-import webbrowser
 import time
-import tkinter as tk
-from tkinter import messagebox
-import customtkinter as ctk
-from PIL import Image
+import webbrowser
+
+# las rutas del builder son relativas a src/
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
 import pyfiglet
-import json
-from ZXFontRenderer import ZXFontRenderer
+from PySide6.QtCore import QEvent, QObject, QProcess, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QMovie, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
+                               QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout,
+                               QWidget)
 
-version = "6.3.0"
-
-# Configuración de CustomTkinter
-# Configuración inicial (se sobreescribirá con los ajustes guardados)
-ctk.set_default_color_theme("blue")
-
-from builder.PlayerFxBuilder import PlayerFxBuilder
-from builder.SpritesPreviewGenerator import SpritesPreviewGenerator
-from builder.helper import DIST_FOLDER, MAPS_PROJECT, getProjectFileName
-from builder.LanguageManager import LanguageManager
-from builder.KeysConfigManager import KeysConfigManager
+from builder import QtUi
+from builder.helper import DIST_FOLDER, PROJECT_NAME, getMapGameFileName
+from configuration.project import (DEFAULT_PROJECT, PROJECT_ENV, ProjectError, closeProjectVersion, cloneProject,
+                                   createProject, deleteProject, formatSemver, getProjectBuild, getProjectVersion,
+                                   listBackups, listProjects, parseSemver, restoreBackup, setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-class ZXInfinityApp(ctk.CTk):
+version = "7.0.0 RC1"
+RESTART_EXIT_CODE = 3
+
+# Secciones: clave -> (icono, clave de traduccion)
+MENU_LABELS = {
+    "play": ("▶️", "menu_play_build"),
+    "project": ("📁", "menu_project"),
+    "console": ("🖥️", "menu_console"),
+    "game_config": ("🎮", "menu_game"),
+    "tools": ("🛠️", "menu_tools"),
+    "layout": ("📐", "menu_layout"),
+    "memory": ("💾", "menu_memory"),
+    "support": ("💬", "menu_support"),
+}
+
+# Paleta BRIGHT del ZX Spectrum para el banner y la barra de progreso
+ZX_COLORS = ["#0000FF", "#FF0000", "#FF00FF", "#00FF00", "#00FFFF", "#FFFF00", "#FFFFFF"]
+SPECTRUM_PROGRESS = ["#0000D7", "#D70000", "#D700D7", "#00D700", "#00D7D7", "#D7D700"]
+
+KONAMI = ["Up", "Up", "Down", "Down", "Left", "Right", "Left", "Right", "b", "a", "Return"]
+KONAMI_KEYS = {Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down", Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right",
+               Qt.Key.Key_B: "b", Qt.Key.Key_A: "a", Qt.Key.Key_Return: "Return", Qt.Key.Key_Enter: "Return"}
+
+SUPPORT_LINKS = [
+    ("Docs", "docs", None),
+    ("Web", "website", "https://zxinfinitydocs.great-site.net/"),
+    ("GitHub", "github", "https://github.com/amikosoft/zx-game-maker-infinity"),
+    ("Telegram", "telegram", "https://t.me/+R5PUBeHV0WhlMjQ0"),
+    ("Discord", "discord", "https://discord.com/channels/942735294359277578/1390332022630907945"),
+]
+DONATE_URL = "https://www.paypal.com/donate/?hosted_button_id=TF4WN7542U5KE"
+
+
+class KonamiFilter(QObject):
+    """Escucha las teclas de toda la aplicacion para el easter egg."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+        self.sequence = []
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.KeyPress and not event.isAutoRepeat():
+            key = KONAMI_KEYS.get(event.key())
+            if key:
+                self.sequence = (self.sequence + [key])[-len(KONAMI):]
+                if self.sequence == KONAMI:
+                    self.sequence = []
+                    self.window.play_easter_egg()
+            else:
+                self.sequence = []
+        return False
+
+
+class ImageDialog(QDialog):
+    """Imagen grande en una ventana modal; se cierra con clic o Escape."""
+
+    def __init__(self, parent, path, title=None):
+        super().__init__(parent)
+        self.setWindowTitle(title or os.path.basename(path))
+        self.pixmap = QPixmap(path)
+        layout = QVBoxLayout(self)
+        self.imageLabel = QLabel()
+        self.imageLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.imageLabel.setMinimumSize(200, 150)
+        layout.addWidget(self.imageLabel, 1)
+        layout.addWidget(QtUi.button("OK", "primary", self.accept), 0, Qt.AlignmentFlag.AlignRight)
+        size = parent.size()
+        self.resize(int(size.width() * 0.85), int(size.height() * 0.85))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if not self.pixmap.isNull():
+            self.imageLabel.setPixmap(self.pixmap.scaled(self.imageLabel.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                                         Qt.TransformationMode.SmoothTransformation))
+
+    def mousePressEvent(self, event):
+        self.accept()
+
+
+class ZXInfinityApp(QMainWindow):
     def __init__(self):
         super().__init__()
-
-        # Establecer el directorio de trabajo al directorio del script
-        os.chdir(os.path.dirname(os.path.abspath(__file__)))
-
-        # Cargar Ajustes
         self.settings_file = os.path.join(os.getcwd(), "config.json")
         self.app_settings = self.load_settings()
         self.current_lang = self.app_settings.get("language", "Spanish")
-        ctk.set_appearance_mode(self.app_settings.get("theme", "light"))
+        if self.current_lang not in TRANSLATIONS:
+            self.current_lang = "Spanish"
+        self.log_font_size = self.app_settings.get("log_font_size", 12)
+        QtUi.applyTheme(self.app_settings.get("theme", "light"), self.log_font_size / 12.0)
 
-        self.title(f"ZXGM - Infinity v{version}")
-        self.geometry("1100x750")
-        self.configure(fg_color=("#f0f0f0", "#050505")) # Fondo de ventana adaptable
-
-        # Configurar el grid (2 columnas, 2 filas: una para menú, otra para contenido)
-        self.grid_columnconfigure(0, minsize=260)
-        self.grid_columnconfigure(1, weight=1)
-        self.grid_rowconfigure(1, weight=1)
-
-        # Diccionarios para traducción dinámica
-        self.section_buttons = {}
-        self.item_buttons = {}
-        self.menu_buttons = []
-        
-        # Secuencia Konami (Easter Egg)
-        self.konami_code = ["Up", "Up", "Down", "Down", "Left", "Right", "Left", "Right", "b", "a", "Return"]
-        self.current_sequence = []
-        self.bind("<Key>", self.check_konami_code)
-
-        # --- Sidebar Estructurada (Logo fijo, Menú scrollable, Salida fija) ---
-        self.sidebar_frame = ctk.CTkFrame(self, width=260, corner_radius=0, 
-                                          fg_color=("#666666", "#050505"))
-        self.sidebar_frame.grid(row=0, column=0, rowspan=2, sticky="nsew", padx=0, pady=0)
-        self.sidebar_frame.grid_rowconfigure(1, weight=1) 
-        self.sidebar_frame.grid_columnconfigure(0, weight=1)
-
-        # 1. LOGO FIJO (Arriba)
-        icon_path = os.path.join(os.getcwd(), "ui/infinity_logo.png")
-        if os.path.exists(icon_path):
-            img = Image.open(icon_path)
-            w, h = img.size
-            aspect_ratio = w / h
-            target_width = 150
-            target_height = int(target_width / aspect_ratio)
-            self.logo_image = ctk.CTkImage(light_image=img, dark_image=img, size=(target_width, target_height))
-            self.logo_label = ctk.CTkLabel(self.sidebar_frame, image=self.logo_image, text="")
-        else:
-            self.logo_label = ctk.CTkLabel(self.sidebar_frame, text="ZX INFINITY", 
-                                            font=ctk.CTkFont(size=18, weight="bold"),
-                                            text_color="#00ffff")
-        self.logo_label.grid(row=0, column=0, padx=10, pady=(20, 20))
-
-        # 2. MENÚ SCROLLABLE (Centro)
-        self.menu_scroll = ctk.CTkScrollableFrame(self.sidebar_frame, corner_radius=0, 
-                                                  fg_color="transparent", 
-                                                  scrollbar_button_color="#004444",
-                                                  scrollbar_button_hover_color="#006666")
-        self.menu_scroll.grid(row=1, column=0, sticky="nsew", padx=0, pady=0)
-        self.menu_scroll.grid_columnconfigure(0, weight=1)
-
-        self.sidebar_row = 0
-        def get_next_row():
-            r = self.sidebar_row
-            self.sidebar_row += 1
-            return r
-
-        def add_collapsible_section(text, expanded=True):
-            btn = ctk.CTkButton(self.menu_scroll, text=f"{text} ▼" if expanded else f"{text} ▶", 
-                                font=ctk.CTkFont(size=12, weight="bold"),
-                                fg_color=("#4a4a4a", "#151515"), 
-                                text_color="#00ffff",
-                                hover_color=("#3a3a3a", "#222222"), 
-                                anchor="w", height=32,
-                                corner_radius=8)
-            btn.grid(row=get_next_row(), column=0, sticky="ew", padx=8, pady=(12, 0))
-            
-            content_frame = ctk.CTkFrame(self.menu_scroll, fg_color="transparent")
-            content_frame.grid(row=get_next_row(), column=0, sticky="ew")
-            content_frame.grid_columnconfigure(0, weight=1)
-            
-            if not expanded:
-                content_frame.grid_remove()
-                
-            btn.configure(command=lambda: self.toggle_section(btn, content_frame, text))
-            self.section_buttons[text] = (btn, text)
-            return content_frame
-
-        def add_item(parent, text, command):
-            btn = ctk.CTkButton(parent, text=text, 
-                                font=ctk.CTkFont(size=11),
-                                fg_color=("#555555", "#0a0a0a"), 
-                                text_color=("#ffffff", "#aaaaaa"),
-                                hover_color=("#444444", "#1a1a1a"), 
-                                anchor="w", height=28,
-                                corner_radius=6,
-                                command=command)
-            btn.grid(row=parent.grid_size()[1], column=0, sticky="ew", padx=(8, 8), pady=2)
-            self.item_buttons[text] = (btn, text)
-            return btn
-
-        # --- Secciones ---
-        self.sidebar_buttons = []
-        
-        sec_run = add_collapsible_section("RUN")
-        self.sidebar_buttons.append(add_item(sec_run, "Play Normal", lambda: self.open_game_variant("normal")))
-        self.sidebar_buttons.append(add_item(sec_run, "Play RF", lambda: self.open_game_variant("rf")))
-        if platform.system() in ["Linux", "Darwin"]:
-            self.sidebar_buttons.append(add_item(sec_run, "Play Experimental", lambda: self.open_game_variant("experimental")))
-
-        sec_build = add_collapsible_section("BUILD")
-        self.sidebar_buttons.append(add_item(sec_build, "Build Game", lambda: self.run_script("make-game")))
-        self.sidebar_buttons.append(add_item(sec_build, "Build Verbose", lambda: self.run_script("make-game", ["--verbose"])))
-        self.sidebar_buttons.append(add_item(sec_build, "Build Graphics", lambda: self.run_script("make-graphics")))
-        self.sidebar_buttons.append(add_item(sec_build, "Build FX", self.fxBuild))
-        self.sidebar_buttons.append(add_item(sec_build, "Reload/View Fonts", self.find_fonts))
-
-        sec_map = add_collapsible_section("Game configuration")
-        add_item(sec_map, "Map (Tiled)", self.open_map_with_tiled)
-        add_item(sec_map, "Edit Game Texts", self.open_text_editor)
-        add_item(sec_map, "Console mode options", self.open_keys_editor)
-
-        # sec_sprites = add_collapsible_section("SPRITES", expanded=False)
-        # add_item(sec_sprites, "Main (Running)", self.open_main_character_running_preview)
-        # add_item(sec_sprites, "Main (Idle)", self.open_main_character_idle_preview)
-        # add_item(sec_sprites, "Platforms", self.open_first_platform_preview)
-        # # Listado plano de enemigos
-        # for i in range(1, 9):
-        #     add_item(sec_sprites, f"Enemy {i}", lambda i=i: self.open_enemy_preview(i))
-
-        sec_memory = add_collapsible_section("MEMORY", expanded=False)
-        add_item(sec_memory, "Bank 0 (Generic)", lambda: self.open_memory_bank_image("memory-bank-0-128K.png"))
-        add_item(sec_memory, "Bank 3 (Texts)", lambda: self.open_memory_bank_image("memory-bank-3.png"))
-        add_item(sec_memory, "Bank 4 (Musics)", lambda: self.open_memory_bank_image("memory-bank-4.png"))
-        add_item(sec_memory, "Bank 6 (FX/Maps)", lambda: self.open_memory_bank_image("memory-bank-6.png"))
-        add_item(sec_memory, "Bank 7 (SCR)", lambda: self.open_memory_bank_image("memory-bank-7.png"))
-
-        # 3. CONTROLES FIJOS (Abajo)
-
-        # 3. CONTROLES FIJOS (Abajo)
-        self.controls_frame = ctk.CTkFrame(self.sidebar_frame, fg_color="transparent")
-        self.controls_frame.grid(row=2, column=0, padx=10, pady=20, sticky="ew")
-
-        self.btn_exit = ctk.CTkButton(self.controls_frame, text="Exit Application", 
-                                      fg_color="transparent", text_color="#ff5555",
-                                      hover_color=("#ffdddd", "#330000"), height=30,
-                                      command=self.quit)
-        self.btn_exit.pack(padx=10, pady=0, fill="x")
-
-        # --- Habilitar Scroll con Rueda ---
-        self._setup_scroll_event(self.menu_scroll, self.menu_scroll)
-
-        # Frame Principal - Sin borde para un look más despejado
-        self.main_frame = ctk.CTkFrame(self, fg_color="transparent")
-        self.main_frame.grid(row=1, column=1, sticky="nsew", padx=10, pady=10)
-        self.main_frame.grid_rowconfigure(1, weight=1)
-        self.main_frame.grid_columnconfigure(0, weight=1)
-
-
-
-        self.spectrum_colors = ["#0000D7", "#D70000", "#D700D7", "#00D700", "#00D7D7", "#D7D700"]
+        self.script_running = False      # bloquea jugar/compilar/proyectos mientras corre un script
+        self.restarting = False          # cierre por reinicio (cambio de proyecto): sin confirmacion
+        self.restart_requested = False   # al cerrar, pedir a zxsgm-infinity.py que relance (cambio de proyecto)
+        self.process = None
+        self.editor = None               # pagina de editor abierta (None = log)
         self.color_index = 0
 
-        # Contenedor de contenido dinámico (Log o Editores)
-        self.content_container = ctk.CTkFrame(self.main_frame, fg_color="transparent")
-        self.content_container.grid(row=1, column=0, sticky="nsew", padx=0, pady=(15,0))
-        self.content_container.grid_rowconfigure(0, weight=1)
-        self.content_container.grid_columnconfigure(0, weight=1)
+        self.setWindowTitle(f"ZXGM - Infinity Forever v{version}")
+        icon = os.path.join(os.getcwd(), "ui/logo.png")
+        if os.path.exists(icon):
+            self.setWindowIcon(QIcon(icon))
+        self.resize(1150, 780)
 
-        # Frame de Log (Barra de progreso + Consola)
-        self.log_frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
-        self.log_frame.grid(row=0, column=0, sticky="nsew")
-        self.log_frame.grid_rowconfigure(1, weight=1)
-        self.log_frame.grid_columnconfigure(0, weight=1)
+        central = QWidget()
+        central.setObjectName("central")
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        root.addWidget(self.create_menu_bar())
+        root.addWidget(self.create_top_header())
 
-        # Cabecera del log (Status + Progreso)
-        self.log_header = ctk.CTkFrame(self.log_frame, fg_color="transparent")
-        self.log_header.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        self.log_header.grid_columnconfigure(1, weight=1)
+        main = QHBoxLayout()
+        main.setContentsMargins(10, 10, 10, 10)
+        main.setSpacing(10)
+        main.addWidget(self.create_side_panel())
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.create_log_page())
+        main.addWidget(self.stack, 1)
+        root.addLayout(main, 1)
 
-        self.status_label = ctk.CTkLabel(self.log_header, text="Welcome to ZXGM Infinity", 
-                                         font=ctk.CTkFont(size=14))
-        self.status_label.grid(row=0, column=0, padx=(0, 20), sticky="w")
+        self.konami = KonamiFilter(self)
+        QApplication.instance().installEventFilter(self.konami)
 
-        self.progress_bar = ctk.CTkProgressBar(self.log_header, progress_color="#00ffff", height=8)
-        self.progress_bar.grid(row=0, column=1, sticky="ew")
-        self.progress_bar.set(0)
-        self.progress_bar.grid_remove()
-
-        # Consola de Log con scrollbar integrado
-        self.log_font_size = self.app_settings.get("log_font_size", 12)
-        self.output_text = ctk.CTkTextbox(self.log_frame, wrap="word", 
-                                           font=ctk.CTkFont(family="Consolas", size=self.log_font_size),
-                                           border_width=1, 
-                                           border_color=("#00aa00", "#006600"), 
-                                           fg_color=("#cccccc", "#151515"),
-                                           text_color=("#111111", "#eeeeee"))
-        self.output_text.grid(row=1, column=0, sticky="nsew")
-        # Empieza en solo lectura; se desbloquea durante ejecución de scripts
-        self.output_text.configure(state="disabled")
-
-        self.active_editor_frame = None
-
-
-        # Menús flotantes (Context menus alternativos)
-        self.current_menu = None
-
-        # Inicialización final
-        self.create_custom_menu_bar()
-        self.update_ui_fonts()
         self.update_ui_texts()
         self.show_help_info()
-        self.after(500, self._update_scrollbar_visibility)
 
-    def create_custom_menu_bar(self):
-        """Crea una barra de menú superior personalizada con alineación a la derecha."""
-        self.custom_menu_bar = ctk.CTkFrame(self, height=30, corner_radius=0,
-                                            fg_color=("#dbdbdb", "#1a1a1a"))
-        self.custom_menu_bar.grid(row=0, column=1, sticky="ew")
-        
-        # Botón de Configuración (Idioma + Tema) (Alineado a la izquierda del menú bar)
-        self.settings_button = ctk.CTkButton(self.custom_menu_bar, text="⚙️ Settings",
-                                             width=100, height=26,
-                                             font=ctk.CTkFont(size=11, weight="bold"),
-                                             fg_color="transparent", text_color=("#111111", "#00ffff"),
-                                             hover_color=("#bbbbbb", "#333333"),
-                                             corner_radius=6,
-                                             command=self.show_settings_menu)
-        self.settings_button.pack(side="left", padx=10)
+        # avisa de cambios sin compilar: revisa las fechas de los ficheros cada pocos segundos
+        self.build_check_timer = QTimer(self)
+        self.build_check_timer.timeout.connect(self.on_build_check)
+        self.build_check_timer.start(self.check_interval_ms())
 
-        # Acciones de Soporte (Alineadas a la derecha)
-        self.support_actions_refs = []
-        support_actions = [
-            ("donate", lambda: webbrowser.open("https://www.paypal.com/donate/?hosted_button_id=TF4WN7542U5KE")),
-            ("website", lambda: webbrowser.open("https://zxinfinitydocs.great-site.net/")),
-            ("github", lambda: webbrowser.open("https://github.com/amikosoft/zx-game-maker-infinity")),
-            ("telegram", lambda: webbrowser.open("https://t.me/+R5PUBeHV0WhlMjQ0")),
-            ("discord", lambda: webbrowser.open("https://discord.com/channels/942735294359277578/1390332022630907945")),
-            ("docs", lambda: webbrowser.open(os.path.join(os.path.dirname(__file__), "../site", "index.html"))),
-            ("quick_info", self.show_help_info)
+    # ------------------------------------------------------------------ construccion
+    def texts(self):
+        return TRANSLATIONS[self.current_lang]
+
+    def create_top_header(self):
+        header = QFrame()
+        header.setObjectName("topHeader")
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(16, 6, 16, 6)
+        # proyecto y, debajo, la ultima compilacion correcta (fecha, memoria y si hay cambios sin compilar)
+        info = QVBoxLayout()
+        info.setSpacing(0)
+        name_row = QHBoxLayout()
+        name_row.setSpacing(6)
+        self.project_caption_label = QtUi.label("", "muted")
+        self.project_name_label = QtUi.label("", "project")
+        self.refresh_project_version()
+        name_row.addWidget(self.project_caption_label)
+        name_row.addWidget(self.project_name_label)
+        name_row.addStretch(1)
+        info.addLayout(name_row)
+        self.build_info_label = QtUi.label("", "muted")
+        self.build_info_label.setTextFormat(Qt.TextFormat.RichText)
+        info.addWidget(self.build_info_label)
+        layout.addLayout(info)
+        layout.addStretch(1)
+        logo = QLabel()
+        logo_path = os.path.join(os.getcwd(), "ui/infinity_logo.png")
+        pixmap = QPixmap(logo_path)
+        if not pixmap.isNull():
+            logo.setPixmap(pixmap.scaledToWidth(150, Qt.TransformationMode.SmoothTransformation))
+        else:
+            logo.setText("ZX INFINI7Y")
+            logo.setProperty("role", "project")
+        layout.addWidget(logo)
+        return header
+
+    def create_menu_bar(self):
+        bar = QFrame()
+        bar.setObjectName("menuBar")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(8, 2, 8, 2)
+        layout.setSpacing(2)
+
+        self.play_menu = QMenu(self)
+        self.play_menu.aboutToShow.connect(self.fill_play_menu)
+        self.project_menu = QMenu(self)
+        self.project_menu.aboutToShow.connect(self.fill_project_menu)
+        self.support_menu = QMenu(self)
+        self.support_menu.aboutToShow.connect(self.fill_support_menu)
+        self.settings_menu = QMenu(self)
+        self.settings_menu.aboutToShow.connect(self.fill_settings_menu)
+
+        self.play_button = self.menu_button(self.play_menu)
+        self.project_button = self.menu_button(self.project_menu)
+        self.support_button = self.menu_button(self.support_menu)
+        self.settings_button = self.menu_button(self.settings_menu)
+        for btn in (self.play_button, self.project_button, self.support_button, self.settings_button):
+            layout.addWidget(btn)
+        layout.addStretch(1)
+        self.donate_button = QtUi.button("", "donate", lambda: webbrowser.open(DONATE_URL))
+        self.exit_button = QtUi.button("", "menu", self.close)
+        layout.addWidget(self.donate_button)
+        layout.addWidget(self.exit_button)
+        return bar
+
+    def menu_button(self, menu):
+        btn = QPushButton()
+        btn.setProperty("kind", "menu")
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setMenu(menu)
+        return btn
+
+    def create_side_panel(self):
+        """Panel izquierdo siempre visible: Consola, opciones de juego, herramientas y Memoria (abajo)."""
+        panel = QFrame()
+        panel.setObjectName("sidePanel")
+        panel.setFixedWidth(250)
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(6, 8, 6, 8)
+        layout.setSpacing(1)
+        self.nav_group = QButtonGroup(self)
+        self.nav_group.setExclusive(True)
+        self.nav_buttons = {}      # clave -> boton (para marcar la pagina abierta)
+        self.nav_labels = []       # (widget, clave de seccion) con icono
+        self.nav_texts = []        # (boton, clave de traduccion)
+
+        def navButton(key, kind, command, locked=False):
+            btn = QtUi.button("", kind)
+            btn.setCheckable(kind != "navHeader" or key == "memory")
+            btn.clicked.connect(lambda _c=False: self.nav_action(key, command, locked))
+            self.nav_group.addButton(btn)
+            self.nav_buttons[key] = btn
+            layout.addWidget(btn)
+            return btn
+
+        sections = [
+            ("console", [
+                ("console_main", self.show_log, False),
+                ("console_map", self.open_map_txt, False),
+            ]),
+            ("game_config", [
+                ("game_attributes", self.open_game_attributes_editor, False),
+                ("edit_texts", self.open_text_editor, False),
+                ("console_mode", self.open_keys_editor, False),
+            ]),
+            ("tools", [
+                ("__external__", None, False),          # herramientas externas (Tiled...), configurables
+                ("graphics_manager", self.open_graphics_manager, False),
+                ("sounds_manager", self.open_sounds_manager, False),
+                ("screens_manager", self.open_screens_manager, True),
+                ("reload_fonts", self.open_fonts, True),
+                ("jump_editor", self.open_jump_editor, False),
+                ("map_editor", self.open_map_editor, False),
+            ]),
+            ("layout", [
+                ("hud_editor", self.open_hud_editor, False),
+                ("title_editor", self.open_title_editor, False),
+                ("redefine_editor", self.open_redefine_editor, False),
+                ("gamemap_editor", self.open_gamemap_editor, False),
+            ]),
         ]
-        
-        for key, command in support_actions:
-            text = TRANSLATIONS[self.current_lang].get(key, key)
-            color = ("#ff5555", "#ff5555") if key == "donate" else ("#111111", "#00ffff")
-            btn = ctk.CTkButton(self.custom_menu_bar, text=text, width=80, height=30,
-                                font=ctk.CTkFont(size=11, weight="bold" if key == "donate" else "normal"),
-                                fg_color="transparent", text_color=color,
-                                hover_color=("#ffcccc", "#331111") if key == "donate" else ("#bbbbbb", "#333333"),
-                                corner_radius=0,
-                                command=command)
-            btn.pack(side="right", padx=0)
-            self.menu_buttons.append((btn, key))
+        for index, (section, items) in enumerate(sections):
+            if index:
+                layout.addSpacing(10)
+            header = QtUi.label("", "heading")
+            header.setContentsMargins(10, 0, 0, 2)
+            layout.addWidget(header)
+            self.nav_labels.append((header, section))
+            for key, command, locked in items:
+                if key == "__external__":
+                    container = QWidget()
+                    self.external_tools_layout = QVBoxLayout(container)
+                    self.external_tools_layout.setContentsMargins(0, 0, 0, 0)
+                    self.external_tools_layout.setSpacing(1)
+                    layout.addWidget(container)
+                    continue
+                self.nav_texts.append((navButton(key, "nav", command, locked), key))
+        self.refresh_external_tools()
+        layout.addStretch(1)
+        self.nav_labels.append((navButton("memory", "navHeader", self.open_memory_charts), "memory"))
+        return panel
 
+    def refresh_external_tools(self):
+        """Botones de las herramientas externas (no son paginas: lanzan el programa y no se quedan marcados)."""
+        from builder.ExternalTools import menuTools
+        while self.external_tools_layout.count():
+            widget = self.external_tools_layout.takeAt(0).widget()
+            if widget:
+                widget.deleteLater()
+        # los editores de graficos y de sonido no salen aqui: se usan desde Graficos, Pantallas y Sonidos
+        for tool in menuTools(self.app_settings):
+            btn = QtUi.button(tool["title"], "nav", lambda t=tool: self.run_external_tool(t))
+            btn.setToolTip(tool["command"])
+            self.external_tools_layout.addWidget(btn)
+
+    def run_external_tool(self, tool):
+        from builder.ExternalTools import appLogger, runTool
+        try:
+            runTool(tool, log=appLogger(self))
+        except OSError as e:
+            QtUi.error(self, "Error", f"{tool['title']}:\n{e}")
+            return
+        self.set_status(f"Executed {tool['title']}")
+
+    def nav_action(self, key, command, locked):
+        if locked and self.script_running:
+            self.mark_nav(self.current_nav)
+            return
+        command()
+
+    def mark_nav(self, key):
+        self.current_nav = key
+        btn = self.nav_buttons.get(key)
+        if btn and btn.isCheckable():
+            btn.setChecked(True)
+        else:
+            # pagina abierta desde un menu (no esta en el panel): no se marca ninguna entrada
+            self.nav_group.setExclusive(False)
+            checked = self.nav_group.checkedButton()
+            if checked:
+                checked.setChecked(False)
+            self.nav_group.setExclusive(True)
+
+    def create_log_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        header = QFrame()
+        header.setObjectName("card")
+        row = QHBoxLayout(header)
+        row.setContentsMargins(12, 8, 12, 8)
+        self.status_label = QtUi.label("")
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 1000)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.progress_bar.hide()
+        # acciones rapidas: ocupan el sitio de la barra de progreso mientras no corre ningun script
+        self.quick_actions = QWidget()
+        actions = QHBoxLayout(self.quick_actions)
+        actions.setContentsMargins(0, 0, 0, 0)
+        actions.setSpacing(6)
+        actions.addStretch(1)
+        self.quick_buttons = []
+        for key, kind, command in (("build_game", "primary", lambda: self.run_script("make-game")),
+                                   ("build_verbose", None, lambda: self.run_script("make-game", ["--verbose"])),
+                                   ("play_normal", None, lambda: self.open_game_variant("normal")),
+                                   ("play_rf", None, lambda: self.open_game_variant("rf"))):
+            btn = QtUi.button(self.texts().get(key, key), kind, command)
+            actions.addWidget(btn)
+            self.quick_buttons.append((btn, key))
+        row.addWidget(self.status_label)
+        row.addSpacing(20)
+        row.addWidget(self.progress_bar, 1)
+        row.addWidget(self.quick_actions, 1)
+        layout.addWidget(header)
+        self.output_text = QPlainTextEdit()
+        self.output_text.setObjectName("log")
+        self.output_text.setReadOnly(True)
+        self.output_text.setFont(QtUi.monoFont(self.log_font_size * 0.85))
+        layout.addWidget(self.output_text, 1)
+        self.current_nav = "console_main"
+        return page
+
+    # ------------------------------------------------------------------ ajustes
     def load_settings(self):
-        if os.path.exists(self.settings_file):
-            try:
-                with open(self.settings_file, "r") as f:
-                    return json.load(f)
-            except:
-                return {"theme": "light"}
-        return {"theme": "light"}
+        try:
+            with open(self.settings_file, "r") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {"theme": "light"}
 
     def save_settings(self):
         try:
             with open(self.settings_file, "w") as f:
                 json.dump(self.app_settings, f)
-        except Exception as e:
+        except OSError as e:
             print(f"Error al guardar ajustes: {e}")
 
-
-
-    def change_appearance_mode(self, new_theme=None):
-        if new_theme is None:
-            current_theme = self.app_settings.get("theme", "light")
-            new_theme = "light" if current_theme == "dark" else "dark"
-        self.app_settings["theme"] = new_theme
-        ctk.set_appearance_mode(new_theme)
+    def change_appearance_mode(self, theme):
+        self.app_settings["theme"] = theme
+        QtUi.applyTheme(theme, self.log_font_size / 12.0)
         self.save_settings()
+        self.update_build_info()
 
-    def change_language(self, new_lang):
-        self.current_lang = new_lang
-        self.app_settings["language"] = new_lang
+    # ------------------------------------------------------------------ ultima compilacion
+    def last_build(self):
+        """Datos de la ultima compilacion correcta del proyecto activo (guardados en config.json).
+        Si no hay pero existe el .tap (compilado fuera del launcher), se toma su fecha y, si map.txt
+        es de esa misma compilacion, la huella de memoria."""
+        build = self.app_settings.get("builds", {}).get(PROJECT_NAME)
+        if build:
+            return build
+        tap = os.path.join(DIST_FOLDER, getMapGameFileName() + ".tap")
+        if not os.path.exists(tap):
+            return None
+        build = {"time": os.path.getmtime(tap)}
+        map_file = os.path.join("output", "map.txt")
+        try:
+            if abs(os.path.getmtime(map_file) - build["time"]) < 300:
+                with open(map_file, "r", encoding="utf-8", errors="replace") as f:
+                    lines = [line for line in f.read().splitlines() if ":" in line]
+                build["end"] = lines[-1].split(":")[0].strip().upper()
+                build["free"] = 0xC000 - int(build["end"], 16)
+        except (OSError, IndexError, ValueError):
+            pass
+        return build
+
+    def save_last_build(self):
+        """Tras compilar bien: fecha y huella de memoria (fin del programa en map.txt). Guarda tambien la
+        huella anterior (la ultima distinta: si se compila igual, se sigue viendo el ultimo cambio)."""
+        data = {"time": time.time()}
+        previous = self.app_settings.get("builds", {}).get(PROJECT_NAME) or {}
+        try:
+            with open(os.path.join("output", "map.txt"), "r", encoding="utf-8", errors="replace") as f:
+                lines = [line for line in f.read().splitlines() if ":" in line]
+            address = lines[-1].split(":")[0].strip().upper()
+            data["end"] = address
+            data["free"] = 0xC000 - int(address, 16)
+        except (OSError, IndexError, ValueError):
+            pass
+        if "end" in data and previous.get("end") and previous["end"] != data["end"]:
+            data["prev_end"] = previous["end"]
+        elif "end" in data and previous.get("prev_end"):
+            data["prev_end"] = previous["prev_end"]
+        self.app_settings.setdefault("builds", {})[PROJECT_NAME] = data
+        self.save_settings()
+        self.update_build_info()
+
+    @staticmethod
+    def newest_source_time():
+        """Fecha del fichero mas reciente que influye en el juego: el proyecto (menos dist) y el motor."""
+        newest = 0.0
+        roots = [(os.path.join("..", "projects", PROJECT_NAME), {"dist"}), ("boriel", set()), ("bin", set())]
+        for root, skip in roots:
+            for folder, dirs, files in os.walk(root):
+                dirs[:] = [d for d in dirs if d not in skip and not d.startswith(".")]
+                for name in files:
+                    try:
+                        newest = max(newest, os.path.getmtime(os.path.join(folder, name)))
+                    except OSError:
+                        pass
+        return newest
+
+    @staticmethod
+    def newest_graphics_time():
+        """Fecha del .zxp (tiles, sprites, balas...) mas reciente del proyecto."""
+        newest = 0.0
+        root = os.path.join("..", "projects", PROJECT_NAME)
+        for folder, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d != "dist" and not d.startswith(".")]
+            for name in files:
+                if name.lower().endswith(".zxp"):
+                    try:
+                        newest = max(newest, os.path.getmtime(os.path.join(folder, name)))
+                    except OSError:
+                        pass
+        return newest
+
+    def on_build_check(self):
+        self.check_graphics_changes()
+        self.update_build_info()
+
+    def check_graphics_changes(self):
+        """Si cambia un .zxp del proyecto, compila los graficos (make-graphics) sin esperar a pulsar nada.
+        La primera vez de cada proyecto solo guarda la fecha actual. Se marca antes de lanzarlo: si falla,
+        no se reintenta hasta que vuelva a cambiar un grafico."""
+        if self.script_running:
+            return
+        newest = self.newest_graphics_time()
+        seen = self.app_settings.setdefault("graphics", {})
+        if PROJECT_NAME not in seen:
+            seen[PROJECT_NAME] = newest
+            self.save_settings()
+            return
+        if newest > seen[PROJECT_NAME]:
+            seen[PROJECT_NAME] = newest
+            self.save_settings()
+            self.run_script("make-graphics")
+
+    def refresh_project_version(self):
+        """Nombre del proyecto junto a su version semver y numero de compilacion."""
+        texts = self.texts()
+        version = formatSemver(getProjectVersion(PROJECT_NAME))
+        build = getProjectBuild(PROJECT_NAME)
+        self.project_name_label.setText(
+            f"{PROJECT_NAME}  v{version} · {texts.get('project_build_label', 'build')} {build}")
+
+    def update_build_info(self):
+        # la compilacion sube al terminar el build, asi que el banner se actualiza aqui
+        self.refresh_project_version()
+        if self.script_running:
+            return
+        texts = self.texts()
+        colors = QtUi.colors()
+        build = self.last_build()
+        if not build:
+            self.build_info_label.setText(f"<span style='color:{colors['warn']}'>⚠ {texts.get('never_built', 'Not built yet')}</span>")
+            return
+        parts = [texts.get("last_build", "Last build") + ": " +
+                 time.strftime("%d/%m/%Y %H:%M", time.localtime(build["time"]))]
+        if "end" in build:
+            free = build["free"]
+            color = colors["ok"] if free >= 0 else colors["error"]
+            memoryText = (f"{texts.get('memory_label', 'Memory')}: ${build['end']} "
+                          f"(<span style='color:{color}'>{texts.get('memory_free', '{free} bytes free').format(free=free)}</span>")
+            if build.get("prev_end"):
+                # la compilacion actual respecto a la anterior: menos memoria usada en verde, mas en rojo
+                try:
+                    diff = int(build["end"], 16) - int(build["prev_end"], 16)
+                except ValueError:
+                    diff = 0
+                diffColor = colors["ok"] if diff < 0 else colors["error"]
+                diffText = (texts.get("memory_less", "{bytes} bytes less than before (${prev})") if diff < 0
+                            else texts.get("memory_more", "{bytes} bytes more than before (${prev})")).format(bytes=abs(diff), prev=build["prev_end"])
+                memoryText += f", <span style='color:{diffColor}'>{diffText}</span>"
+            parts.append(memoryText + ")")
+        if self.newest_source_time() > build["time"]:
+            parts.append(f"<span style='color:{colors['warn']}'>⚠ {texts.get('build_needed', 'Changes not built')}</span>")
+        else:
+            parts.append(f"<span style='color:{colors['ok']}'>✔ {texts.get('build_up_to_date', 'Up to date')}</span>")
+        self.build_info_label.setText(" · ".join(parts))
+
+    def change_language(self, lang):
+        self.current_lang = lang
+        self.app_settings["language"] = lang
         self.update_ui_texts()
         self.save_settings()
 
     def change_log_font_size(self, size):
-        """Cambia el tamaño de la fuente del log y de la UI."""
         self.log_font_size = size
         self.app_settings["log_font_size"] = size
-        self.output_text.configure(font=ctk.CTkFont(family="Consolas", size=size))
-        self.update_ui_fonts()
+        QtUi.applyTheme(self.app_settings.get("theme", "light"), size / 12.0)
+        self.output_text.setFont(QtUi.monoFont(size * 0.85))
         self.save_settings()
 
-    def get_font(self, base_size, weight="normal", family=None):
-        """Devuelve un objeto CTkFont escalado según log_font_size."""
-        scale = self.log_font_size / 12.0
-        scaled_size = int(base_size * scale)
-        if family:
-            return ctk.CTkFont(family=family, size=scaled_size, weight=weight)
-        return ctk.CTkFont(size=scaled_size, weight=weight)
-
-    def update_ui_fonts(self):
-        """Actualiza el tamaño de la fuente de todos los botones y menús estáticos."""
-        # 1. Botones de sección del sidebar
-        if hasattr(self, "section_buttons"):
-            for btn, _ in self.section_buttons.values():
-                try:
-                    btn.configure(font=self.get_font(12, weight="bold"))
-                except:
-                    pass
-            
-        # 2. Botones de item del sidebar
-        if hasattr(self, "item_buttons"):
-            for btn, _ in self.item_buttons.values():
-                try:
-                    btn.configure(font=self.get_font(11))
-                except:
-                    pass
-            
-        # 3. Botón de salida
-        if hasattr(self, "btn_exit"):
-            try:
-                self.btn_exit.configure(font=self.get_font(11, weight="bold"))
-            except:
-                pass
-        
-        # 4. Botón de settings
-        if hasattr(self, "settings_button"):
-            try:
-                self.settings_button.configure(font=self.get_font(11, weight="bold"))
-            except:
-                pass
-        
-        # 5. Botones del menú superior
-        if hasattr(self, "menu_buttons"):
-            for btn, key in self.menu_buttons:
-                try:
-                    btn.configure(font=self.get_font(11, weight="bold" if key == "donate" else "normal"))
-                except:
-                    pass
-            
-        # 6. Status label
-        if hasattr(self, "status_label"):
-            try:
-                self.status_label.configure(font=self.get_font(14))
-            except:
-                pass
-
-    def show_settings_menu(self):
-        """Muestra un menú flotante con opciones de idioma, tema y tamaño de letra."""
-        scale = self.log_font_size / 12.0
-        menu_font_size = int(10 * scale)
-        menu_font = ("Segoe UI", menu_font_size)
-        
-        menu = tk.Menu(self, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                       activebackground="#008888", activeforeground="white",
-                       font=menu_font, bd=1, relief="solid")
-        
-        # Submenú Idioma
-        lang_menu = tk.Menu(menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                            activebackground="#008888", activeforeground="white", bd=1,
-                            font=menu_font)
-        current_lang = self.current_lang
-        lang_menu.add_command(label="🇪🇸 Spanish", 
-                              command=lambda: self.change_language("Spanish"),
-                              font=("Segoe UI", menu_font_size, "bold" if current_lang == "Spanish" else "normal"))
-        lang_menu.add_command(label="🇬🇧 English", 
-                              command=lambda: self.change_language("English"),
-                              font=("Segoe UI", menu_font_size, "bold" if current_lang == "English" else "normal"))
-        menu.add_cascade(label="Language", menu=lang_menu)
-        
-        # Separador
-        menu.add_separator()
-        
-        # Submenú Tema
-        theme_menu = tk.Menu(menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                             activebackground="#008888", activeforeground="white", bd=1,
-                             font=menu_font)
-        current_theme = self.app_settings.get("theme", "light")
-        theme_menu.add_command(label="☀️ Light", 
-                               command=lambda: self.change_appearance_mode("light"),
-                               font=("Segoe UI", menu_font_size, "bold" if current_theme == "light" else "normal"))
-        theme_menu.add_command(label="🌙 Dark", 
-                               command=lambda: self.change_appearance_mode("dark"),
-                               font=("Segoe UI", menu_font_size, "bold" if current_theme == "dark" else "normal"))
-        menu.add_cascade(label="Theme", menu=theme_menu)
-        
-        # Separador
-        menu.add_separator()
-        
-        # Submenú Tamaño de Letra del Log
-        font_menu = tk.Menu(menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                             activebackground="#008888", activeforeground="white", bd=1,
-                             font=menu_font)
-        current_size = self.app_settings.get("log_font_size", 12)
-        font_menu.add_command(label="1x (Normal)", 
-                              command=lambda: self.change_log_font_size(12),
-                              font=("Segoe UI", menu_font_size, "bold" if current_size == 12 else "normal"))
-        font_menu.add_command(label="1.5x (Large)", 
-                              command=lambda: self.change_log_font_size(18),
-                              font=("Segoe UI", menu_font_size, "bold" if current_size == 18 else "normal"))
-        menu.add_cascade(label="Font Size", menu=font_menu)
-        
-        self.post_menu(menu, self.settings_button)
-
     def update_ui_texts(self):
-        """Actualiza todos los textos de la interfaz al idioma actual."""
-        lang = self.current_lang
-        texts = TRANSLATIONS[lang]
-        
-        # 1. Títulos de secciones del sidebar
-        mapping = {
-            "RUN": "run",
-            "BUILD": "build",
-            "Game configuration": "game_config",
-            "MEMORY": "memory"
-        }
-        for orig_text, (btn, key_part) in self.section_buttons.items():
-            trans_key = mapping.get(key_part, key_part)
-            new_text = texts.get(trans_key, key_part)
-            # Mantener la flecha
-            current_btn_text = btn.cget("text")
-            arrow = " ▼" if "▼" in current_btn_text else " ▶"
-            btn.configure(text=f"{new_text}{arrow}")
+        texts = self.texts()
+        for btn, key in ((self.play_button, "play"), (self.project_button, "project"), (self.support_button, "support")):
+            icon, label_key = MENU_LABELS[key]
+            btn.setText(f"{icon} {texts.get(label_key, key)}")
+        self.settings_button.setText(f"⚙️ {texts.get('settings', 'Settings')}")
+        self.donate_button.setText(texts.get("donate", "Donate"))
+        self.exit_button.setText(texts.get("exit", "EXIT"))
+        for widget, section in self.nav_labels:
+            icon, label_key = MENU_LABELS[section]
+            widget.setText(f"{icon} {texts.get(label_key, section)}")
+        for btn, key in self.nav_texts:
+            btn.setText(texts.get(key, key))
+        for btn, key in self.quick_buttons:
+            btn.setText(texts.get(key, key))
+        self.project_caption_label.setText(texts.get("current_project", "Project") + ":")
+        self.update_build_info()
+        if not self.script_running:
+            self.restore_status_label()
 
-        # 2. Botones de items del sidebar
-        item_mapping = {
-            "Play Normal": "play_normal",
-            "Play RF": "play_rf",
-            "Play Experimental": "play_experimental",
-            "Build Game": "build_game",
-            "Build Verbose": "build_verbose",
-            "Build Graphics": "build_graphics",
-            "Build FX": "build_fx",
-            "Reload/View Fonts": "reload_fonts",
-            "Map (Tiled)": "map_tiled",
-            "Edit Game Texts": "edit_texts",
-            "Console mode options": "console_mode",
-            "Bank 0 (Generic)": "bank_0",
-            "Bank 3 (Texts)": "bank_3",
-            "Bank 4 (Musics)": "bank_4",
-            "Bank 6 (FX/Maps)": "bank_6",
-            "Bank 7 (SCR)": "bank_7"
-        }
-        for orig_text, (btn, key_part) in self.item_buttons.items():
-            trans_key = item_mapping.get(key_part, key_part)
-            new_text = texts.get(trans_key, key_part)
-            btn.configure(text=new_text)
+    # ------------------------------------------------------------------ menus
+    def add_action(self, menu, text, callback, enabled=True, checked=None):
+        action = QAction(text, menu)
+        action.setEnabled(enabled)
+        if checked is not None:
+            action.setCheckable(True)
+            action.setChecked(checked)
+        action.triggered.connect(lambda _c=False: callback())
+        menu.addAction(action)
+        return action
 
-        # 3. Botón Settings
-        settings_text = texts.get("settings", "Settings")
-        self.settings_button.configure(text=f"⚙️ {settings_text}")
+    def fill_play_menu(self):
+        """Jugar y compilar (se rehace al abrirlo)."""
+        menu = self.play_menu
+        menu.clear()
+        texts = self.texts()
+        free = not self.script_running
+        self.add_action(menu, texts.get("play_normal", "Play Normal"), lambda: self.open_game_variant("normal"), free)
+        self.add_action(menu, texts.get("play_rf", "Play RF"), lambda: self.open_game_variant("rf"), free)
+        if platform.system() in ["Linux", "Darwin"]:
+            self.add_action(menu, texts.get("play_experimental", "Play Experimental"),
+                            lambda: self.open_game_variant("experimental"), free)
+        menu.addSeparator()
+        self.add_action(menu, texts.get("build_game", "Build Game"), lambda: self.run_script("make-game"), free)
+        self.add_action(menu, texts.get("build_verbose", "Build Verbose"),
+                        lambda: self.run_script("make-game", ["--verbose"]), free)
+        self.add_action(menu, texts.get("build_graphics", "Build Graphics"), lambda: self.run_script("make-graphics"), free)
 
-        # 4. Botones del menú superior
-        for btn, key in self.menu_buttons:
-            btn.configure(text=texts.get(key, key))
+    def fill_project_menu(self):
+        """Proyectos, versiones y versiones cerradas, separados por divisores (se rehace al abrirlo)."""
+        menu = self.project_menu
+        menu.clear()
+        texts = self.texts()
+        free = not self.script_running
+        projects = menu.addMenu(texts.get("menu_projects", "Projects"))
+        for name in listProjects():
+            self.add_action(projects, name, lambda n=name: self.switch_project(n, ask=True), free, checked=(name == PROJECT_NAME))
+        self.add_action(menu, texts.get("project_new", "New project..."), self.new_project, free)
+        self.add_action(menu, texts.get("project_clone", "Clone current project..."), self.clone_current_project, free)
+        version = formatSemver(getProjectVersion(PROJECT_NAME))
+        build = getProjectBuild(PROJECT_NAME)
+        self.add_action(menu, texts.get("project_version_info", "Version {version} (build {build})").format(
+            version=version, build=build), lambda: None, False)
+        self.add_action(menu, texts.get("project_set_version", "Set version ({version})...").format(version=version),
+                        self.set_current_version, free)
+        self.add_action(menu, texts.get("project_close_version", "Close version (v{version})...").format(
+            version=version), self.close_current_version, free)
+        backups = menu.addMenu(texts.get("project_backups", "Closed versions"))
+        backupNames = listBackups(PROJECT_NAME)
+        if not backupNames:
+            self.add_action(backups, texts.get("project_backups_none", "(none)"), lambda: None, False)
+        for snapshot in backupNames:
+            self.add_action(backups, snapshot, lambda s=snapshot: self.clone_backup(s), free)
+        if PROJECT_NAME != DEFAULT_PROJECT:
+            self.add_action(menu, texts.get("project_delete", "Delete current project..."),
+                            self.delete_current_project, free)
 
-        # 5. Status y Welcome
-        self.status_label.configure(text=texts.get("welcome", "Welcome"))
-        
-        # 6. Botón Salir
-        self.btn_exit.configure(text=texts.get("exit", "EXIT"))
-        
+    def fill_support_menu(self):
+        menu = self.support_menu
+        menu.clear()
+        texts = self.texts()
+        self.add_action(menu, texts.get("quick_info", "Quick Info"), self.show_help_info)
+        for label, key, url in SUPPORT_LINKS:
+            if url is None:
+                url = "file://" + os.path.abspath(os.path.join(os.getcwd(), "../site", "index.html"))
+            self.add_action(menu, texts.get(key, label), lambda u=url: webbrowser.open(u))
 
+    def check_interval_ms(self):
+        """Intervalo de validacion (cambios sin compilar y graficos) en milisegundos; por defecto 3 s."""
+        seconds = self.app_settings.get("check_interval", 3)
+        if not isinstance(seconds, int) or not 1 <= seconds <= 60:
+            seconds = 3
+        return seconds * 1000
 
-    def check_konami_code(self, event):
-        key = event.keysym
-        # Normalizar b, a y Return
-        if key.lower() in ['b', 'a']:
-            key = key.lower()
-        if key == "KP_Enter":
-            key = "Return"
-            
-        self.current_sequence.append(key)
-        
-        # Mantener solo los últimos N elementos
-        if len(self.current_sequence) > len(self.konami_code):
-            self.current_sequence.pop(0)
-            
-        if self.current_sequence == self.konami_code:
-            self.play_easter_egg_sound()
-            self.current_sequence = [] # Reset
+    def change_check_interval(self, seconds):
+        self.app_settings["check_interval"] = seconds
+        self.build_check_timer.setInterval(self.check_interval_ms())
+        self.save_settings()
 
-    def play_easter_egg_sound(self):
-        sound_path = os.path.join(os.getcwd(), "builder/sonido.ogg")
-        image_path = os.path.join(os.getcwd(), "builder/8999825375b0e6d5.gif")
-        
-        # Mostrar en el log
-        self.show_log()
-        self.log_clear()
-        self.printBanner()
-        
-        # Escribir el texto especial en el log con color especial
-        special_text = "El espíritu sagrado de Sluosnarf\nacaba de extender su dominio sobre ZX Infinity,\nproclamando el inicio de una nueva era\n\n"
-        self.log_write_color(special_text, "#FFD700")
-        
-        # Mostrar imagen a pantalla completa
-        if os.path.exists(image_path):
-            self.show_fullscreen_image(image_path)
-        
-        if not os.path.exists(sound_path):
-            return
-            
-        def _play():
-            try:
-                try:
-                    # Intentar usar ffpyplayer si está instalado (evita requerir reproductores externos)
-                    from ffpyplayer.player import MediaPlayer
-                    import time
-                    
-                    player = MediaPlayer(sound_path)
-                    # Dar un breve instante para cargar metadatos e iniciar reproducción
-                    time.sleep(0.2)
-                    metadata = player.get_metadata()
-                    duration = metadata.get('duration', 0) if metadata else 0
-                    
-                    if duration > 0:
-                        while player.get_pts() < duration:
-                            time.sleep(0.1)
-                    else:
-                        time.sleep(3.0)  # Fallback de seguridad si no lee la duración
-                    
-                    player.close_player()
-                except ImportError:
-                    # Fallback a comandos de sistema si ffpyplayer no está disponible
-                    if platform.system() == "Windows":
-                        subprocess.run(["ffplay", "-nodisp", "-autoexit", sound_path], 
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    else:
-                        # Linux: paplay es común para OGG
-                        subprocess.run(["paplay", sound_path], 
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except:
-                pass
-                
-        threading.Thread(target=_play, daemon=True).start()
+    def ask_check_interval(self):
+        texts = self.texts()
+        seconds, ok = QInputDialog.getInt(self, texts.get("check_interval_title", "Validation interval"),
+                                          texts.get("check_interval_label", "Seconds (1-60):"),
+                                          self.check_interval_ms() // 1000, 1, 60)
+        if ok:
+            self.change_check_interval(seconds)
 
-    def show_fullscreen_image(self, image_path):
-        """Muestra una imagen a pantalla completa (fullscreen overlay). Soporta GIFs animados."""
-        # Cerrar modal anterior si existe
-        if hasattr(self, "fullscreen_modal_frame") and self.fullscreen_modal_frame.winfo_exists():
-            self.fullscreen_modal_frame.destroy()
-        
-        # Cancelar animación anterior si existe
-        if hasattr(self, "fullscreen_animation_id") and self.fullscreen_animation_id:
-            self.after_cancel(self.fullscreen_animation_id)
-            self.fullscreen_animation_id = None
+    def fill_settings_menu(self):
+        menu = self.settings_menu
+        menu.clear()
+        languages = menu.addMenu("Language")
+        group = QActionGroup(languages)
+        for lang, label in (("Spanish", "🇪🇸 Spanish"), ("English", "🇬🇧 English")):
+            group.addAction(self.add_action(languages, label, lambda l=lang: self.change_language(l),
+                                            checked=(self.current_lang == lang)))
+        menu.addSeparator()
+        themes = menu.addMenu("Theme")
+        group = QActionGroup(themes)
+        theme = self.app_settings.get("theme", "light")
+        for key, label in (("light", "☀️ Light"), ("dark", "🌙 Dark")):
+            group.addAction(self.add_action(themes, label, lambda k=key: self.change_appearance_mode(k),
+                                            checked=(theme == key)))
+        menu.addSeparator()
+        sizes = menu.addMenu("Font Size")
+        group = QActionGroup(sizes)
+        for size, label in ((12, "1x (Normal)"), (18, "1.5x (Large)")):
+            group.addAction(self.add_action(sizes, label, lambda s=size: self.change_log_font_size(s),
+                                            checked=(self.log_font_size == size)))
+        menu.addSeparator()
+        intervals = menu.addMenu(self.texts().get("check_interval", "Validation interval"))
+        group = QActionGroup(intervals)
+        current = self.check_interval_ms() // 1000
+        for seconds in (1, 3, 5, 10):
+            group.addAction(self.add_action(intervals, f"{seconds} s", lambda s=seconds: self.change_check_interval(s),
+                                            checked=(current == seconds)))
+        self.add_action(intervals, self.texts().get("check_interval_other", "Other…"), self.ask_check_interval)
+        menu.addSeparator()
+        self.add_action(menu, "🧰 " + self.texts().get("external_tools", "External tools…"), self.open_external_tools)
 
-        # Crear frame que ocupe toda la ventana
-        fullscreen_frame = ctk.CTkFrame(self, fg_color="#000000")
-        self.fullscreen_modal_frame = fullscreen_frame
-        fullscreen_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
-        fullscreen_frame.lift()
-
-        # Cargar imagen
-        img = Image.open(image_path)
-        
-        # Obtener dimensiones de la ventana
-        self.update_idletasks()
-        window_w = self.winfo_width()
-        window_h = self.winfo_height()
-        
-        # Redimensionar imagen para ocupar toda la ventana manteniendo proporción
-        img_w, img_h = img.size
-        ratio = min(window_w / img_w, window_h / img_h)
-        new_w = int(img_w * ratio)
-        new_h = int(img_h * ratio)
-
-        # Crear label centrado con la imagen
-        img_label = ctk.CTkLabel(fullscreen_frame, image=None, text="")
-        img_label.place(relx=0.5, rely=0.5, anchor="center")
-
-        # Cerrar al hacer clic o presionar Escape
-        def close_fullscreen():
-            if hasattr(self, "fullscreen_animation_id") and self.fullscreen_animation_id:
-                self.after_cancel(self.fullscreen_animation_id)
-                self.fullscreen_animation_id = None
-            if fullscreen_frame.winfo_exists():
-                fullscreen_frame.destroy()
-
-        img_label.bind("<Button-1>", lambda e: close_fullscreen())
-        fullscreen_frame.bind("<Escape>", lambda e: close_fullscreen())
-        
-        # Verificar si es un GIF animado
-        try:
-            is_gif = hasattr(img, 'n_frames') and img.n_frames > 1
-        except:
-            is_gif = False
-        
-        if is_gif:
-            # Animar el GIF
-            self.fullscreen_frames = []
-            self.fullscreen_durations = []
-            
-            try:
-                for frame_idx in range(img.n_frames):
-                    img.seek(frame_idx)
-                    frame = img.copy().convert("RGBA")
-                    
-                    # Redimensionar frame
-                    frame.thumbnail((new_w, new_h), Image.Resampling.LANCZOS)
-                    
-                    ctk_frame = ctk.CTkImage(light_image=frame, dark_image=frame, size=(new_w, new_h))
-                    self.fullscreen_frames.append(ctk_frame)
-                    
-                    # Obtener duración del frame (en milisegundos)
-                    duration = img.info.get('duration', 100)
-                    self.fullscreen_durations.append(max(duration, 50))
-                
-                self.fullscreen_frame_index = 0
-                
-                def animate_gif():
-                    if fullscreen_frame.winfo_exists():
-                        current_frame = self.fullscreen_frames[self.fullscreen_frame_index]
-                        img_label.configure(image=current_frame)
-                        
-                        self.fullscreen_frame_index = (self.fullscreen_frame_index + 1) % len(self.fullscreen_frames)
-                        duration = self.fullscreen_durations[self.fullscreen_frame_index - 1]
-                        
-                        self.fullscreen_animation_id = self.after(duration, animate_gif)
-                    else:
-                        self.fullscreen_animation_id = None
-                
-                animate_gif()
-                
-            except Exception as e:
-                print(f"Error animando GIF: {e}")
-                # Fallback a imagen estática
-                self.fullscreen_img = ctk.CTkImage(light_image=img, dark_image=img, size=(new_w, new_h))
-                img_label.configure(image=self.fullscreen_img)
-        else:
-            # Imagen estática
-            self.fullscreen_img = ctk.CTkImage(light_image=img, dark_image=img, size=(new_w, new_h))
-            img_label.configure(image=self.fullscreen_img)
-        
-        # Auto-cerrar después de 15 segundos (más tiempo para GIFs)
-        self.after(15000, close_fullscreen)
-
-    def _setup_scroll_event(self, widget, scroll_frame):
-        """Bind mouse wheel events to a widget and all its children recursively to a specific scroll frame."""
-        def handle_mouse_wheel(event):
-            try:
-                start, end = scroll_frame._parent_canvas.yview()
-                if start == 0.0 and end == 1.0:
-                    return
-
-                if platform.system() == "Linux":
-                    if event.num == 4:
-                        scroll_frame._parent_canvas.yview_scroll(-1, "units")
-                    elif event.num == 5:
-                        scroll_frame._parent_canvas.yview_scroll(1, "units")
-                else:
-                    scroll_frame._parent_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
-            except:
-                pass
-
-        try:
-            if platform.system() == "Linux":
-                widget.bind("<Button-4>", handle_mouse_wheel, add="+")
-                widget.bind("<Button-5>", handle_mouse_wheel, add="+")
-            else:
-                widget.bind("<MouseWheel>", handle_mouse_wheel, add="+")
-        except:
-            # Algunos widgets como CTkSegmentedButton no soportan bind directo
-            pass
-        
-        for child in widget.winfo_children():
-            self._setup_scroll_event(child, scroll_frame)
-
-    def toggle_section(self, button, frame, name):
-        if frame.winfo_viewable():
-            frame.grid_remove()
-            button.configure(text=f"{name} ▶")
-        else:
-            frame.grid(padx=0, pady=0, sticky="ew")
-            button.configure(text=f"{name} ▼")
-        
-        # Actualizar visibilidad del scrollbar después de cambiar secciones
-        self.after(100, self._update_scrollbar_visibility)
-
-    def _update_scrollbar_visibility(self):
-        """Oculta el scrollbar si no es necesario."""
-        try:
-            self.update_idletasks()
-            start, end = self.menu_scroll._parent_canvas.yview()
-            if start == 0.0 and end == 1.0:
-                self.menu_scroll._scrollbar.grid_remove()
-            else:
-                self.menu_scroll._scrollbar.grid()
-        except:
-            pass
-
-    def log_write(self, text):
-        """Escribe texto en la consola de log (read-only para el usuario)."""
-        self.show_log() # Asegurar que el log sea visible
-        self.output_text.configure(state="normal")
-        self.output_text.insert(tk.END, text)
-        self.output_text.see(tk.END)
-        self.output_text.configure(state="disabled")
+    # ------------------------------------------------------------------ paginas
+    def show_page(self, widget, nav=None):
+        """Muestra una pagina de editor en el area central (cierra la anterior si se puede)."""
+        if self.editor is not None and self.editor is not widget:
+            if hasattr(self.editor, "canLeave") and not self.editor.canLeave():
+                self.mark_nav(self.current_nav)
+                widget.deleteLater()
+                return False
+            self.stack.removeWidget(self.editor)
+            self.editor.deleteLater()
+        self.editor = widget
+        self.stack.addWidget(widget)
+        self.stack.setCurrentWidget(widget)
+        if nav:
+            self.mark_nav(nav)
+        return True
 
     def show_log(self):
-        """Muestra el frame de log y oculta cualquier editor activo."""
-        if self.active_editor_frame:
-            self.active_editor_frame.destroy()
-            self.active_editor_frame = None
-        self.log_frame.grid()
+        """Vuelve al log (cerrando el editor abierto si no tiene cambios pendientes o se descartan)."""
+        if self.editor is not None:
+            if hasattr(self.editor, "canLeave") and not self.editor.canLeave():
+                self.mark_nav(self.current_nav)
+                return False
+            self.stack.removeWidget(self.editor)
+            self.editor.deleteLater()
+            self.editor = None
+        self.stack.setCurrentIndex(0)
+        self.mark_nav("console_main")
+        return True
 
-    def clear_content_area(self):
-        """Limpia el área de contenido para mostrar un nuevo editor."""
-        if self.active_editor_frame:
-            self.active_editor_frame.destroy()
-        self.log_frame.grid_remove()
-        self.active_editor_frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
-        self.active_editor_frame.grid(row=0, column=0, sticky="nsew")
-        self.active_editor_frame.grid_rowconfigure(0, weight=1)
-        self.active_editor_frame.grid_columnconfigure(0, weight=1)
-        return self.active_editor_frame
+    def open_map_txt(self):
+        from builder.MapTxtView import MapTxtView
+        self.show_page(MapTxtView(self), "console_map")
+
+    def open_game_attributes_editor(self):
+        from builder.GameAttributesEditor import GameAttributesEditor
+        self.show_page(GameAttributesEditor(self), "game_attributes")
+
+    def open_text_editor(self):
+        from builder.TextsEditor import TextsEditor
+        self.show_page(TextsEditor(self), "edit_texts")
+
+    def open_keys_editor(self):
+        from builder.KeysEditor import KeysEditor
+        self.show_page(KeysEditor(self), "console_mode")
+
+    def open_hud_editor(self):
+        from builder.HudEditor import HudEditor
+        self.show_page(HudEditor(self, kind="hud"), "hud_editor")
+
+    def open_title_editor(self):
+        from builder.HudEditor import HudEditor
+        self.show_page(HudEditor(self, kind="title"), "title_editor")
+
+    def open_redefine_editor(self):
+        from builder.HudEditor import HudEditor
+        self.show_page(HudEditor(self, kind="redefine"), "redefine_editor")
+
+    def open_gamemap_editor(self):
+        from builder.HudEditor import HudEditor
+        self.show_page(HudEditor(self, kind="gamemap"), "gamemap_editor")
+
+    def open_jump_editor(self):
+        from builder.JumpEditor import JumpEditor
+        self.show_page(JumpEditor(self), "jump_editor")
+
+    def open_map_editor(self):
+        from builder.MapEditor import MapEditor
+        self.show_page(MapEditor(self), "map_editor")
+
+    def open_external_tools(self):
+        from builder.ExternalTools import ExternalToolsEditor
+        self.show_page(ExternalToolsEditor(self), "external_tools")
+
+    def open_graphics_manager(self):
+        from builder.GraphicsManager import GraphicsManager
+        self.show_page(GraphicsManager(self), "graphics_manager")
+
+    def open_sounds_manager(self):
+        from builder.SoundsManager import SoundsManager
+        self.show_page(SoundsManager(self), "sounds_manager")
+
+    def open_screens_manager(self):
+        from builder.ScreensManager import ScreensManager
+        self.show_page(ScreensManager(self), "screens_manager")
+
+    def open_fonts(self):
+        from builder.FontsList import FontsListPage
+        self.show_page(FontsListPage(self), "reload_fonts")
+
+    def open_memory_charts(self):
+        from builder.MemoryChartsView import MemoryChartsView
+        self.show_page(MemoryChartsView(self), "memory")
+
+    def show_image(self, path, title=None):
+        if not os.path.exists(path):
+            QtUi.error(self, "Error", f"Image not found: {path}")
+            return
+        ImageDialog(self, path, title).exec()
+
+    # ------------------------------------------------------------------ log
+    def append_log(self, text, color=None):
+        cursor = self.output_text.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        fmt = QTextCharFormat()
+        if color:
+            fmt.setForeground(QColor(color))
+        cursor.insertText(text, fmt)
+        self.output_text.setTextCursor(cursor)
+        self.output_text.ensureCursorVisible()
+
+    def log_write(self, text):
+        """Escribe en el log sin cambiar de pagina (un editor puede seguir abierto)."""
+        self.append_log(text)
 
     def log_write_color(self, text, color):
-        """Escribe texto en la consola de log con un color específico."""
-        self.show_log()
-        self.output_text.configure(state="normal")
-        tag_name = f"color_{color.replace('#', '')}"
-        self.output_text.tag_config(tag_name, foreground=color)
-        self.output_text.insert(tk.END, text, tag_name)
-        self.output_text.see(tk.END)
-        self.output_text.configure(state="disabled")
+        self.append_log(text, color)
 
     def log_clear(self):
-        """Limpia la consola de log."""
-        self.show_log()
-        self.output_text.configure(state="normal")
-        self.output_text.delete("1.0", tk.END)
-        self.output_text.configure(state="disabled")
+        self.output_text.clear()
 
     def printBanner(self):
-        self.log_write(f"\n")
-    
+        self.log_write("\n")
         try:
-            texto = pyfiglet.figlet_format("ZX Infinity", font='ansi_shadow')
-
-            # Paleta BRIGHT del ZX Spectrum (Hex)
-            ZX_COLORS = [
-                "#0000FF",  # BLUE BRIGHT
-                "#FF0000",  # RED BRIGHT
-                "#FF00FF",  # MAGENTA BRIGHT
-                "#00FF00",  # GREEN BRIGHT
-                "#00FFFF",  # CYAN BRIGHT
-                "#FFFF00",  # YELLOW BRIGHT
-                "#FFFFFF",  # WHITE BRIGHT
-            ]
-
-            # Aplicar color por línea
-            for i, linea in enumerate(texto.split("\n")):
+            banner = pyfiglet.figlet_format("ZX Infini7y", font="ansi_shadow").rstrip("\n")
+            light = self.app_settings.get("theme", "light") == "light"
+            for i, line in enumerate(banner.split("\n")):
                 color = ZX_COLORS[i % len(ZX_COLORS)]
-                self.log_write_color(linea + "\n", color)
-        except:
-            self.log_write(f"····::::: ZX INFINITY :::::····\n")
-        
+                if light and color in ("#FFFFFF", "#FFFF00", "#00FFFF"):
+                    color = {"#FFFFFF": "#555555", "#FFFF00": "#b08800", "#00FFFF": "#008888"}[color]
+                self.log_write_color(line + "\n", color)
+        except Exception:
+            self.log_write("····::::: ZX Infini7y :::::····\n")
         self.log_write(f"-= by Amikosoft =- Ver. {version}\n\n")
 
     def show_help_info(self):
-        self.log_clear()
-        self.printBanner()
-        
-        lang_suffix = "_es" if self.current_lang == "Spanish" else "_en"
-        info_path = os.path.join(os.getcwd(), f"ui/quick_info{lang_suffix}.txt")
-        
-        # Fallback to default if localized doesn't exist
-        if not os.path.exists(info_path):
-            info_path = os.path.join(os.getcwd(), "ui/quick_info.txt")
-
-        if os.path.exists(info_path):
-            try:
-                with open(info_path, "r", encoding="utf-8") as f:
-                    self.log_write(f.read())
-            except Exception as e:
-                self.log_write(f"Error reading quick info: {e}\n")
-        else:
-            texts = TRANSLATIONS[self.current_lang]
-            self.log_write(f"{texts.get('quick_info', 'Quick Info')}\n\n")
-            self.log_write(f"- {texts.get('run', 'Run')}: {texts.get('play_normal', 'Play')}\n")
-            self.log_write(f"- {texts.get('build', 'Build')}: {texts.get('build_game', 'Build')}\n")
-            self.log_write(f"- {texts.get('game_config', 'Config')}\n")
-            self.log_write(f"- {texts.get('memory', 'Memory')}\n")
-        
-    def run_script(self, script_name, extra_args=None):
-        def execute():
-            try:
-                self.show_log()
-                for btn in self.sidebar_buttons:
-                    btn.configure(state="disabled")
-                self.btn_exit.configure(state="disabled")
-                self.status_label.configure(text=f'Running {script_name}...', text_color="#f55")
-                
-                self.progress_bar.grid()  # Mostrar la barra de progreso
-                self.progress_bar.set(0)
-
-                self.log_clear()
-                self.printBanner()
-                # Desbloquear el textbox durante la ejecución
-                self.output_text.configure(state="normal")
-
-                if platform.system() == "Windows":
-                    script_file = script_name + ".ps1"
-                else:
-                    script_file = script_name + ".sh"
-
-                script_path = os.path.join(os.getcwd(), "scripts", script_file)
-
-                if not os.path.exists(script_path):
-                    self.log_write(f"No se encontró el script: {script_path}\n")
-                    return
-
-                command = [script_path]
-                if extra_args:
-                    command.extend(extra_args)
-
-                if platform.system() == "Windows":
-                    process = subprocess.Popen(
-                        ["powershell", "-ExecutionPolicy", "Bypass", "-File"] + command,
-                        stdout=subprocess.PIPE, stderr=subprocess.PIPE
-                    )
-                else:
-                    process = subprocess.Popen(
-                        ["bash"] + command,
-                        stdout=subprocess.PIPE, stderr=subprocess.PIPE
-                    )
-
-                for line_bytes in iter(process.stdout.readline, b''):
-                    try:
-                        line = line_bytes.decode('utf-8')
-                    except UnicodeDecodeError:
-                        line = line_bytes.decode('cp1252', errors='replace')
-                    self.output_text.insert(tk.END, line)
-                    self.output_text.see(tk.END)
-                    # Incrementar progreso ligeramente
-                    new_val = min(0.95, self.progress_bar.get() + 0.005)
-                    self.progress_bar.set(new_val)
-                    # Ciclo de colores Spectrum
-                    self.color_index = (self.color_index + 1) % len(self.spectrum_colors)
-                    self.progress_bar.configure(progress_color=self.spectrum_colors[self.color_index])
-
-                for line_bytes in iter(process.stderr.readline, b''):
-                    try:
-                        line = line_bytes.decode('utf-8')
-                    except UnicodeDecodeError:
-                        line = line_bytes.decode('cp1252', errors='replace')
-                    self.output_text.insert(tk.END, line)
-                    self.output_text.see(tk.END)
-                    # Incrementar progreso ligeramente
-                    new_val = min(0.95, self.progress_bar.get() + 0.005)
-                    self.progress_bar.set(new_val)
-                    # Ciclo de colores Spectrum
-                    self.color_index = (self.color_index + 1) % len(self.spectrum_colors)
-                    self.progress_bar.configure(progress_color=self.spectrum_colors[self.color_index])
-
-                process.wait()
-                self.status_label.configure(text=f'Last executed: {script_name}', text_color=("gray10", "#DCE4EE"))
-            except Exception as e:
-                self.log_write(f"Error al ejecutar {script_name}:\n{e}\n")
-                self.status_label.configure(text=f"Error: {script_name}", text_color="red")
-            finally:    
-                for btn in self.sidebar_buttons:
-                    btn.configure(state="normal")
-                self.btn_exit.configure(state="normal")
-                self.progress_bar.set(1)
-                # Bloquear el textbox al terminar
-                self.output_text.configure(state="disabled")
-                
-        threading.Thread(target=execute).start()
-
-    def open_game_variant(self, variant):
-        try:
-            project_name = getProjectFileName()
-            if variant == "rf":
-                project_name += "-RF"
-            elif variant == "experimental":
-                project_name += "_infinity"
-
-            self.status_label.configure(text=f'Running {project_name}...')
-            
-            if platform.system() == "Windows":
-                game_path = os.path.join(os.getcwd(), DIST_FOLDER, f"{project_name}.exe")
-            else:
-                game_path = os.path.join(os.getcwd(), DIST_FOLDER, f"{project_name}.linux")
-
-            if not os.path.exists(game_path):
-                messagebox.showerror("Error", f"No se encontró el archivo del juego: {game_path}")
-                return
-
-            subprocess.Popen([game_path], shell=True)
-            self.status_label.configure(text=f'Executed {project_name}')
-        except Exception as e:
-            messagebox.showerror("Error", f"No se pudo abrir el juego: {e}")
-
-    def show_project_menu(self):
-        scale = self.log_font_size / 12.0
-        menu_font_size = int(10 * scale)
-        menu_font = ("Segoe UI", menu_font_size)
-        menu = tk.Menu(self, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                       activebackground="#008888", activeforeground="white",
-                       font=menu_font, bd=1, relief="solid")
-        
-        # Submenú Play
-        play_menu = tk.Menu(menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                             activebackground="#008888", activeforeground="white", bd=1, font=menu_font)
-        play_menu.add_command(label="Play", command=lambda: self.open_game_variant("normal"))
-        play_menu.add_command(label="Play RF", command=lambda: self.open_game_variant("rf"))
-        if platform.system() in ["Linux", "Darwin"]:
-            play_menu.add_command(label="Play Experimental", command=lambda: self.open_game_variant("experimental"))
-        menu.add_cascade(label="Run...", menu=play_menu)
-
-        # Submenú Build
-        build_menu = tk.Menu(menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                              activebackground="#008888", activeforeground="white", bd=1, font=menu_font)
-        build_menu.add_command(label="Build", command=lambda: self.run_script("make-game"))
-        build_menu.add_command(label="Build (verbose)", command=lambda: self.run_script("make-game", ["--verbose"]))
-        build_menu.add_separator()
-        build_menu.add_command(label="Build Tiles+Sprites", command=lambda: self.run_script("make-graphics"))
-        build_menu.add_command(label="Build FX", command=self.fxBuild)
-        menu.add_cascade(label="Build...", menu=build_menu)
-
-        menu.add_separator()
-        menu.add_command(label="Open Map (Tiled)", command=self.open_map_with_tiled)
-        
-        self.post_menu(menu, self.btn_project)
-
-    def show_utilities_menu(self):
-        scale = self.log_font_size / 12.0
-        menu_font_size = int(10 * scale)
-        menu_font = ("Segoe UI", menu_font_size)
-        menu = tk.Menu(self, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                       activebackground="#008888", activeforeground="white",
-                       font=menu_font, bd=1, relief="solid")
-        
-        # Submenú Sprites
-        sprites_menu = tk.Menu(menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                               activebackground="#008888", activeforeground="white", bd=1, font=menu_font)
-        
-        main_menu = tk.Menu(sprites_menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", activebackground="#008888", font=menu_font)
-        main_menu.add_command(label="Running", command=self.open_main_character_running_preview)
-        main_menu.add_command(label="Idle", command=self.open_main_character_idle_preview)
-        sprites_menu.add_cascade(label="Main Character", menu=main_menu)
-
-        plat_menu = tk.Menu(sprites_menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", activebackground="#008888", font=menu_font)
-        plat_menu.add_command(label="Platform 1", command=self.open_first_platform_preview)
-        plat_menu.add_command(label="Platform 2", command=self.open_second_platform_preview)
-        sprites_menu.add_cascade(label="Platforms", menu=plat_menu)
-
-        enemy_menu = tk.Menu(sprites_menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", activebackground="#008888", font=menu_font)
-        for i in range(1, 9):
-            enemy_menu.add_command(label=f"Enemy {i}", command=lambda i=i: self.open_enemy_preview(i))
-        sprites_menu.add_cascade(label="Enemies", menu=enemy_menu)
-        
-        menu.add_cascade(label="Sprites Preview", menu=sprites_menu)
-
-        # Submenú Memory
-        memory_menu = tk.Menu(menu, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                              activebackground="#008888", activeforeground="white", bd=1, font=menu_font)
-        memory_menu.add_command(label="Bank 0 (Generic)", command=lambda: self.open_memory_bank_image("memory-bank-0-128K.png"))
-        memory_menu.add_command(label="Bank 3 (Texts)", command=lambda: self.open_memory_bank_image("memory-bank-3.png"))
-        memory_menu.add_command(label="Bank 4 (Musics)", command=lambda: self.open_memory_bank_image("memory-bank-4.png"))
-        memory_menu.add_command(label="Bank 6 (Fx + Maps)", command=lambda: self.open_memory_bank_image("memory-bank-6.png"))
-        memory_menu.add_command(label="Bank 7 (SCR)", command=lambda: self.open_memory_bank_image("memory-bank-7.png"))
-        
-        menu.add_cascade(label="Memory Usage", menu=memory_menu)
-
-        self.post_menu(menu, self.btn_utilities)
-
-    def show_support_menu(self):
-        scale = self.log_font_size / 12.0
-        menu_font_size = int(10 * scale)
-        menu_font = ("Segoe UI", menu_font_size)
-        menu = tk.Menu(self, tearoff=0, bg="#0a0a0a", fg="#00ffff", 
-                       activebackground="#008888", activeforeground="white",
-                       font=menu_font, bd=1, relief="solid")
-        menu.add_command(label="Quick Info", command=self.show_help_info)
-        menu.add_separator()
-        infinity_docs_path = os.path.join(os.path.dirname(__file__), "../site", "index.html")
-        menu.add_command(label="Infinity Docs", command=lambda: webbrowser.open(infinity_docs_path))
-        # menu.add_command(label="ZXGM Documentation", command=lambda: webbrowser.open("https://gm.retrojuegos.org/"))
-        menu.add_separator()
-        menu.add_command(label="Discord", command=lambda: webbrowser.open("https://discord.com/channels/942735294359277578/1390332022630907945"))
-        menu.add_command(label="Telegram", command=lambda: webbrowser.open("https://t.me/+R5PUBeHV0WhlMjQ0"))
-        menu.add_command(label="GitHub", command=lambda: webbrowser.open("https://github.com/amikosoft/zx-game-maker-infinity"))
-        menu.add_command(label="itch.io", command=lambda: webbrowser.open("https://amikoes.itch.io/"))
-        menu.add_command(label="Web Site", command=lambda: webbrowser.open("https://zxinfinitydocs.great-site.net/"))
-        self.post_menu(menu, self.btn_support)
-
-    def post_menu(self, menu, widget):
-        # Añadir un pequeño offset de 10px desde el botón
-        x = widget.winfo_rootx() + widget.winfo_width() + 10
-        y = widget.winfo_rooty()
-        menu.tk_popup(x, y)
-
-    # Sprites Preview wrappers
-    def open_main_character_running_preview(self):
-        result = SpritesPreviewGenerator.generateMainPreview()
-        if result: self.show_modal_with_animation(result)
-
-    def open_main_character_idle_preview(self):
-        result = SpritesPreviewGenerator.generateIdlePreview()
-        if result: self.show_modal_with_animation(result)
-
-    def open_first_platform_preview(self):
-        result = SpritesPreviewGenerator.generateFirstPreview()
-        if result: self.show_modal_with_animation(result)
-
-    def open_second_platform_preview(self):
-        result = SpritesPreviewGenerator.generateSecondPreview()
-        if result: self.show_modal_with_animation(result)
-
-    def open_enemy_preview(self, i):
-        result = SpritesPreviewGenerator.generateEnemy(i)
-        if result: self.show_modal_with_animation(result)
-
-    def show_modal_with_animation(self, gif_path):
-        try:
-            webbrowser.open(f"file://{os.path.abspath(gif_path)}")
-        except Exception as e:
-            messagebox.showerror("Error", f"No se pudo abrir el GIF: {e}")
-
-    def open_memory_bank_image(self, image):
-        try:
-            image_path = os.path.join(os.getcwd(), "output", image)
-            if not os.path.exists(image_path):
-                messagebox.showerror("Error", f"No se encontró la imagen: {image_path}")
-                return
-            self.show_image_modal(image_path)
-        except Exception as e:
-            messagebox.showerror("Error", f"No se pudo abrir la imagen: {e}")
-
-    def show_image_modal(self, image_path, secondary=False):
-        # Si ya hay un modal abierto, lo cerramos
-        modal_attr = "secondary_modal_frame" if secondary else "modal_frame"
-        
-        if hasattr(self, modal_attr) and getattr(self, modal_attr).winfo_exists():
-            getattr(self, modal_attr).destroy()
-
-        # Crear el frame del modal (overlay)
-        modal_frame = ctk.CTkFrame(self, fg_color=("#ffffff", "#101010"), corner_radius=15, 
-                                        border_width=2, border_color="#00ffff")
-        setattr(self, modal_attr, modal_frame)
-
-        # Centrar el modal en la ventana
-        width_ratio = 0.8 if secondary else 0.85
-        height_ratio = 0.8 if secondary else 0.85
-        modal_frame.place(relx=0.5, rely=0.5, relwidth=width_ratio, relheight=height_ratio, anchor="center")
-        
-        # Título del modal
-        title = ctk.CTkLabel(modal_frame, text=os.path.basename(image_path), 
-                               font=ctk.CTkFont(size=14, weight="bold"), text_color="#00ffff")
-        title.pack(pady=(10, 5))
-
-        # Cargar y redimensionar imagen
-        img = Image.open(image_path)
-        img_w, img_h = img.size
-        
-        # Calcular espacio disponible (aprox)
-        self.update_idletasks()
-        avail_w = modal_frame.winfo_width() - 40
-        avail_h = modal_frame.winfo_height() - 100
-        
-        if avail_w <= 0 or avail_h <= 0: # Fallback if not yet rendered
-            avail_w, avail_h = 800, 500
-
-        ratio = min(avail_w / img_w, avail_h / img_h)
-        new_w = int(img_w * ratio)
-        new_h = int(img_h * ratio)
-
-        self.modal_img = ctk.CTkImage(light_image=img, dark_image=img, size=(new_w, new_h))
-        
-        img_label = ctk.CTkLabel(modal_frame, image=self.modal_img, text="")
-        img_label.pack(expand=True, fill="both", padx=10, pady=10)
-
-        # Botón de cierre
-        close_btn = ctk.CTkButton(modal_frame, text="CLOSE PREVIEW", 
-                                  fg_color="transparent", border_width=1, border_color="#00ffff",
-                                  hover_color="#004444", command=modal_frame.destroy)
-        close_btn.pack(pady=(0, 20))
-
-        # También cerrar al hacer clic en la imagen
-        img_label.bind("<Button-1>", lambda e: modal_frame.destroy())
-
-    def open_map_with_tiled(self):
-        if not MAPS_PROJECT or not os.path.exists(MAPS_PROJECT):
-            messagebox.showerror("Error", "Archivo de mapa no encontrado.")
-            return
-        command = f"tiled {MAPS_PROJECT}" if os.name != "nt" else f"\"{os.environ['ProgramFiles']}\\Tiled\\tiled.exe\" {MAPS_PROJECT}"
-        subprocess.Popen(command, shell=True)
-
-    def fxBuild(self):
         self.show_log()
         self.log_clear()
         self.printBanner()
-        self.log_write("Building FX...\n")
-        start_time = time.time()
-        
-        success = PlayerFxBuilder.build()
-        duration = time.time() - start_time
-        
-        if success:
-            self.log_write("\nÉxito: FX construidos correctamente.\n")
-            self.log_write("\nTotal execution time: " + f"{duration:.2f}s")
-            self.status_label.configure(text=f"Last executed: Build FX ({duration:.2f}s)", text_color=("gray10", "#DCE4EE"))
-        else:
-            self.log_write("\nError: Fallo al construir los FX.\n")
-            self.log_write("\nTotal execution time: " + f"{duration:.2f}s")
-            self.status_label.configure(text="Error: Build FX", text_color="red")
+        suffix = "_es" if self.current_lang == "Spanish" else "_en"
+        info_path = os.path.join(os.getcwd(), f"ui/quick_info{suffix}.txt")
+        if not os.path.exists(info_path):
+            info_path = os.path.join(os.getcwd(), "ui/quick_info.txt")
+        try:
+            with open(info_path, "r", encoding="utf-8") as f:
+                self.log_write(f.read())
+        except OSError:
+            self.log_write(f"{self.texts().get('quick_info', 'Quick Info')}\n")
 
-    def find_fonts(self):
+    def set_status(self, text, role="muted", temporary=False):
+        self.status_label.setText(text)
+        QtUi.setRole(self.status_label, role)
+        if temporary:
+            QTimer.singleShot(3000, self.restore_status_label)
+
+    def restore_status_label(self):
+        self.set_status(self.texts().get("welcome", "Welcome"), None)
+
+    # ------------------------------------------------------------------ scripts
+    def run_script(self, script_name, extra_args=None):
+        """Lanza scripts/<nombre>.sh (.ps1 en Windows) y vuelca su salida en el log."""
+        if self.script_running:
+            return
+        if not self.show_log():
+            return
+        windows = platform.system() == "Windows"
+        script_path = os.path.join(os.getcwd(), "scripts", script_name + (".ps1" if windows else ".sh"))
         self.log_clear()
         self.printBanner()
-        self.log_write("Searching for fonts in src/bin/fnts...\n")
-        
-        try:
-            fonts_dir = os.path.join(os.getcwd(), "bin/fnts")
-            if not os.path.exists(fonts_dir):
-                self.log_write(f"Error: Directory {fonts_dir} not found.\n")
-                return
+        if not os.path.exists(script_path):
+            self.log_write(f"No se encontró el script: {script_path}\n")
+            return
+        self.script_running = True
+        self.current_script = script_name
+        self.set_status(f"Running {script_name}...", "error")
+        self.progress_bar.setValue(0)
+        self.show_progress(True)
 
-            # Get font names without extension
-            fonts = ["default"]
-            for f in sorted(os.listdir(fonts_dir)):
-                if f.endswith(".fnt"):
-                    fonts.append(os.path.splitext(f)[0])
-            
-            self.log_write(f"Found {len(fonts)-1} fonts.\n")
-            
-            # Update maps.tiled-project
-            if os.path.exists(MAPS_PROJECT):
-                with open(MAPS_PROJECT, "r") as f:
-                    project_data = json.load(f)
-                
-                updated = False
-                if "propertyTypes" in project_data:
-                    for ptype in project_data["propertyTypes"]:
-                        if ptype.get("name") == "fontCustomTypes":
-                            ptype["values"] = fonts
-                            updated = True
-                            break
-                
-                if updated:
-                    with open(MAPS_PROJECT, "w") as f:
-                        json.dump(project_data, f, indent=4)
-                    self.log_write(f"Successfully updated {MAPS_PROJECT}\n")
-                    self.status_label.configure(text="Fonts updated successfully", text_color=("gray10", "#DCE4EE"))
-                    # Abrir listado de fuentes
-                    self.after(500, lambda: self.open_fonts_list(fonts))
+        self.process = QProcess(self)
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.process.setWorkingDirectory(os.getcwd())
+        self.process.readyReadStandardOutput.connect(self.on_process_output)
+        self.process.finished.connect(self.on_process_finished)
+        self.process.errorOccurred.connect(self.on_process_error)
+        args = [script_path] + list(extra_args or [])
+        if windows:
+            self.process.start("powershell", ["-ExecutionPolicy", "Bypass", "-File"] + args)
+        else:
+            self.process.start("bash", args)
+
+    def on_process_output(self):
+        data = bytes(self.process.readAllStandardOutput())
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            text = data.decode("cp1252", errors="replace")
+        self.append_log(text)
+        lines = max(1, text.count("\n"))
+        self.progress_bar.setValue(min(950, self.progress_bar.value() + 5 * lines))
+        self.color_index = (self.color_index + 1) % len(SPECTRUM_PROGRESS)
+        self.progress_bar.setStyleSheet(f"QProgressBar::chunk {{ background: {SPECTRUM_PROGRESS[self.color_index]}; }}")
+
+    def on_process_finished(self, code=0, _status=None):
+        self.on_process_output()
+        self.script_running = False
+        self.progress_bar.setValue(1000)
+        self.progress_bar.setStyleSheet("")
+        self.show_progress(False)
+        self.set_status(f"Last executed: {self.current_script}")
+        # compilacion correcta del juego: se guarda la fecha y la huella de memoria
+        if self.current_script == "make-game" and code == 0 and "successfully" in self.output_text.toPlainText():
+            self.save_last_build()
+        else:
+            self.update_build_info()
+
+    def on_process_error(self, _error):
+        if self.process and self.process.state() == QProcess.ProcessState.NotRunning and self.script_running:
+            self.log_write(f"Error al ejecutar {self.current_script}:\n{self.process.errorString()}\n")
+            self.set_status(f"Error: {self.current_script}", "error")
+            self.script_running = False
+            self.show_progress(False)
+
+    def show_progress(self, running):
+        """La barra de progreso mientras corre un script; si no, los botones de compilar y jugar."""
+        self.progress_bar.setVisible(running)
+        self.quick_actions.setVisible(not running)
+
+    def save_and_build(self, save):
+        """Boton GUARDAR Y COMPILAR de los editores: guarda y, si no hay otro script en marcha, compila."""
+        if save() and not self.script_running:
+            self.run_script("make-game")
+
+    # ------------------------------------------------------------------ acciones
+    def open_game_variant(self, variant):
+        name = getMapGameFileName()
+        if variant == "rf":
+            name += "-RF"
+        elif variant == "experimental":
+            name += "_infinity"
+        ext = ".exe" if platform.system() == "Windows" else ".linux"
+        game_path = os.path.join(os.getcwd(), DIST_FOLDER, name + ext)
+        if not os.path.exists(game_path):
+            QtUi.error(self, "Error", f"No se encontró el archivo del juego: {game_path}")
+            return
+        try:
+            subprocess.Popen([game_path], shell=True)
+            self.set_status(f"Executed {name}")
+        except OSError as e:
+            QtUi.error(self, "Error", f"No se pudo abrir el juego: {e}")
+
+    # ------------------------------------------------------------------ proyectos
+    def switch_project(self, name, ask=False):
+        """Cambia el proyecto activo. Las rutas se calculan al importar los modulos,
+        asi que se reinicia el launcher para que todo apunte al nuevo proyecto.
+        ask: pide confirmacion (al elegirlo en el menu; al crear o borrar no hace falta)."""
+        if name == PROJECT_NAME:
+            return
+        if self.script_running:
+            QtUi.warning(self, "ZXGM", self.texts()["project_switch_busy"])
+            return
+        texts = self.texts()
+        if ask and not QtUi.confirm(self, texts.get("project_switch_title", "Switch project"),
+                                    texts.get("project_switch_confirm", "Switch to {name}?").format(
+                                        current=PROJECT_NAME, name=name)):
+            return
+        if not self.show_log():
+            return
+        self.app_settings["project"] = name
+        self.save_settings()
+        os.environ[PROJECT_ENV] = name
+        self.restart_app()
+
+    def restart_app(self):
+        self.restarting = True   # al reiniciar no se pide confirmacion para salir
+        if os.environ.get("ZXSGM_LAUNCHER_WRAPPED"):
+            # zxsgm-infinity.py vuelve a lanzar el launcher al salir con este codigo
+            self.restart_requested = True
+            self.close()
+        elif platform.system() == "Windows":
+            subprocess.Popen([sys.executable] + sys.argv)
+            self.close()
+        else:
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+
+    def new_project(self):
+        texts = self.texts()
+        self.ask_and_create_project(texts["project_new_prompt"], texts["project_new"], createProject)
+
+    def clone_current_project(self):
+        texts = self.texts()
+        self.ask_and_create_project(texts["project_clone_prompt"].format(name=PROJECT_NAME), texts["project_clone"],
+                                    lambda name: cloneProject(PROJECT_NAME, name))
+
+    def clone_backup(self, snapshot):
+        """Clona una version cerrada (backups/) a projects/ con el nombre que se indique."""
+        texts = self.texts()
+        self.ask_and_create_project(texts.get("project_backup_clone_prompt", "Name of the project to create from {snapshot}:").format(
+            snapshot=snapshot), texts.get("project_backup_clone", "Clone closed version"),
+            lambda name: restoreBackup(snapshot, name), initial=snapshot)
+
+    def ask_and_create_project(self, prompt, title, create, initial=""):
+        texts = self.texts()
+        name = QtUi.askText(self, title, prompt, initial)
+        if not name:
+            return
+        try:
+            create(name)
+        except ProjectError as e:
+            QtUi.error(self, texts["project_error"], texts.get(e.key, str(e)))
+            return
+        except OSError as e:
+            QtUi.error(self, texts["project_error"], str(e))
+            return
+        self.switch_project(name)
+
+    def set_current_version(self):
+        """Fija a mano la version semver (MAJOR.MINOR.PATCH) del proyecto; la compilacion no cambia."""
+        texts = self.texts()
+        current = formatSemver(getProjectVersion(PROJECT_NAME))
+        text, ok = QInputDialog.getText(self, texts.get("project_set_version_title", "Project version"),
+                                        texts.get("project_set_version_label", "Version (MAJOR.MINOR.PATCH):"),
+                                        text=current)
+        if not ok:
+            return
+        if parseSemver(text) is None:
+            QtUi.error(self, texts["project_error"], texts.get("project_version_invalid",
+                                                              "Invalid version format (e.g. 1.2.0)."))
+            return
+        try:
+            setProjectVersion(PROJECT_NAME, text.strip())
+        except (ProjectError, OSError) as e:
+            QtUi.error(self, texts["project_error"], texts.get(getattr(e, "key", ""), str(e)))
+            return
+        self.update_ui_texts()
+
+    def close_current_version(self):
+        """Congela la version actual en una copia projects/nombre_vM_m_p. La version semver no cambia:
+        se indica a mano con 'Establecer versión'."""
+        texts = self.texts()
+        version = getProjectVersion(PROJECT_NAME)
+        snapshot = snapshotName(PROJECT_NAME, version)
+        if not QtUi.confirm(self, texts.get("project_close_version_title", "Close version"),
+                            texts.get("project_close_version_confirm",
+                                      "Clone the project into {snapshot}?").format(snapshot=snapshot)):
+            return
+        try:
+            snapshot = closeProjectVersion(PROJECT_NAME)
+        except ProjectError as e:
+            QtUi.error(self, texts["project_error"], texts.get(e.key, str(e)))
+            return
+        except OSError as e:
+            QtUi.error(self, texts["project_error"], str(e))
+            return
+        self.log_write(texts.get("project_version_done", "Version closed in {snapshot}.").format(
+            snapshot=snapshot) + "\n")
+        self.update_ui_texts()
+
+    def delete_current_project(self):
+        texts = self.texts()
+        if not QtUi.confirm(self, texts["project_delete"], texts["project_delete_confirm"].format(name=PROJECT_NAME),
+                            warn=True):
+            return
+        try:
+            deleteProject(PROJECT_NAME)
+        except ProjectError as e:
+            QtUi.error(self, texts["project_error"], texts.get(e.key, str(e)))
+            return
+        except OSError as e:
+            QtUi.error(self, texts["project_error"], str(e))
+            return
+        self.switch_project(DEFAULT_PROJECT)
+
+    # ------------------------------------------------------------------ easter egg
+    def play_easter_egg(self):
+        sound_path = os.path.join(os.getcwd(), "builder/sonido.ogg")
+        image_path = os.path.join(os.getcwd(), "builder/8999825375b0e6d5.gif")
+        if not self.show_log():
+            return
+        self.log_clear()
+        self.printBanner()
+        self.log_write_color("El espíritu sagrado de Sluosnarf\nacaba de extender su dominio sobre ZX Infinity,\n"
+                             "proclamando el inicio de una nueva era\n\n", "#FFD700")
+        if os.path.exists(image_path):
+            self.show_fullscreen_gif(image_path)
+        if os.path.exists(sound_path):
+            threading.Thread(target=self.play_sound, args=(sound_path,), daemon=True).start()
+
+    def show_fullscreen_gif(self, path):
+        overlay = QLabel(self.centralWidget())
+        overlay.setStyleSheet("background: black;")
+        overlay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        overlay.setGeometry(self.centralWidget().rect())
+        movie = QMovie(path, parent=overlay)
+        size = movie.scaledSize()
+        movie.jumpToFrame(0)
+        frame = movie.currentPixmap().size()
+        if frame.width() > 0 and frame.height() > 0:
+            ratio = min(overlay.width() / frame.width(), overlay.height() / frame.height())
+            size = frame * ratio
+            movie.setScaledSize(size)
+        overlay.setMovie(movie)
+        overlay.mousePressEvent = lambda _e: overlay.deleteLater()
+        overlay.show()
+        overlay.raise_()
+        movie.start()
+        QTimer.singleShot(15000, lambda: overlay.deleteLater() if overlay else None)
+
+    @staticmethod
+    def play_sound(path):
+        try:
+            try:
+                import time
+                from ffpyplayer.player import MediaPlayer
+                player = MediaPlayer(path)
+                time.sleep(0.2)
+                metadata = player.get_metadata()
+                duration = metadata.get("duration", 0) if metadata else 0
+                if duration > 0:
+                    while player.get_pts() < duration:
+                        time.sleep(0.1)
                 else:
-                    self.log_write("Error: 'fontCustomTypes' property type not found in project file.\n")
-            else:
-                self.log_write(f"Error: {MAPS_PROJECT} not found.\n")
-                
-        except Exception as e:
-            self.log_write(f"Error: {str(e)}\n")
-            self.status_label.configure(text="Error updating fonts", text_color="red")
+                    time.sleep(3.0)
+                player.close_player()
+            except ImportError:
+                command = ["ffplay", "-nodisp", "-autoexit", path] if platform.system() == "Windows" else ["paplay", path]
+                subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
 
-    def open_fonts_list(self, fonts):
-        """Abre el listado de fuentes encontradas en el área principal con previsualización a la derecha."""
-        editor_root = self.clear_content_area()
-        
-        # Cabecera
-        header = ctk.CTkFrame(editor_root, fg_color="transparent")
-        header.pack(fill="x", padx=30, pady=(20, 10))
-        
-        title = ctk.CTkLabel(header, text="AVAILABLE FONTS PREVIEW", 
-                              font=self.get_font(20, weight="bold"), text_color="#00ffff")
-        title.pack(side="left")
-
-        # Separador visual
-        sep = ctk.CTkFrame(editor_root, height=2, fg_color="#222222")
-        sep.pack(fill="x", padx=30, pady=5)
-
-        # Contenedor para el contenido (2 columnas)
-        content = ctk.CTkFrame(editor_root, fg_color="transparent")
-        content.pack(expand=True, fill="both")
-        content.grid_columnconfigure(0, weight=1)
-        content.grid_columnconfigure(1, weight=2)
-        content.grid_rowconfigure(0, weight=1)
-
-        # Columna Izquierda: Listado
-        left_panel = ctk.CTkFrame(content, fg_color="transparent")
-        left_panel.grid(row=0, column=0, sticky="nsew", padx=(30, 10), pady=10)
-        left_panel.grid_rowconfigure(0, weight=1)
-        left_panel.grid_columnconfigure(0, weight=1)
-
-        fonts_scroll = ctk.CTkScrollableFrame(left_panel, fg_color="transparent")
-        fonts_scroll.grid(row=0, column=0, sticky="nsew")
-        
-        self.font_buttons = {}
-        for font in fonts:
-            btn = ctk.CTkButton(fonts_scroll, text=font, 
-                                anchor="w",
-                                font=self.get_font(12),
-                                fg_color="transparent",
-                                text_color=("#111111", "#eeeeee"),
-                                hover_color=("#eeeeee", "#222222"),
-                                command=lambda f=font: self.preview_font(f))
-            btn.pack(fill="x", padx=5, pady=2)
-            self.font_buttons[font] = btn
-
-        # Columna Derecha: Previsualización
-        self.preview_panel = ctk.CTkFrame(content, fg_color=("#dbdbdb", "#151515"), corner_radius=10)
-        self.preview_panel.grid(row=0, column=1, sticky="nsew", padx=(10, 30), pady=10)
-        
-        self.preview_title = ctk.CTkLabel(self.preview_panel, text="SELECT A FONT", 
-                                           font=self.get_font(14, weight="bold"), text_color=("#111111", "#00ffff"))
-        self.preview_title.pack(pady=(15, 5))
-
-        self.preview_label = ctk.CTkLabel(self.preview_panel, text="Select a font to preview", 
-                                           font=self.get_font(12),
-                                           text_color=("#555555", "#888888"))
-        self.preview_label.pack(expand=True, fill="both", padx=10, pady=10)
-
-        # Pie de página
-        footer = ctk.CTkFrame(editor_root, fg_color="transparent")
-        footer.pack(fill="x", padx=30, pady=(10, 20))
-        
-        close_btn = ctk.CTkButton(footer, text="CLOSE", fg_color="transparent", 
-                                  border_width=1, border_color="#ff5555",
-                                  font=self.get_font(11, weight="bold"),
-                                  text_color="#ff5555", hover_color="#330000", 
-                                  command=self.show_log)
-        close_btn.pack(side="right")
-
-        self._setup_scroll_event(editor_root, fonts_scroll)
-
-    def preview_font(self, font_name):
-        """Genera una previsualización de la fuente y la muestra en el panel derecho."""
-        # Actualizar título
-        self.preview_title.configure(text=font_name.upper())
-        
-        # Resaltar la fuente seleccionada
-        for name, btn in self.font_buttons.items():
-            if name == font_name:
-                btn.configure(fg_color=("#dddddd", "#004444"), text_color=("#000000", "#00ffff"))
-            else:
-                btn.configure(fg_color="transparent", text_color=("#111111", "#eeeeee"))
-
-        if font_name == "default":
-            self.preview_label.configure(image="", text="Default font (ROM)\nNo preview available")
+    # ------------------------------------------------------------------ salida
+    def closeEvent(self, event):
+        # mientras se compila no se puede salir
+        if self.script_running:
+            event.ignore()
             return
-
-        font_path = os.path.join(os.getcwd(), "bin/fnts", f"{font_name}.fnt")
-        if not os.path.exists(font_path):
+        if self.editor is not None and hasattr(self.editor, "canLeave") and not self.editor.canLeave():
+            event.ignore()
             return
+        if not self.restarting:
+            texts = self.texts()
+            if not QtUi.confirm(self, texts.get("exit_title", "Exit"), texts.get("exit_confirm", "Exit?")):
+                event.ignore()
+                return
+        event.accept()
 
-        try:
-            output_path = os.path.join(os.getcwd(), "output", f"preview_{font_name}.png")
-            renderer = ZXFontRenderer()
-            renderer.load(font_path)
-            renderer.save(output_path, margin=1)
-            
-            # Cargar imagen para el panel
-            img = Image.open(output_path)
-            
-            # Ajustar tamaño al panel
-            self.update_idletasks()
-            pw = self.preview_panel.winfo_width() - 40
-            ph = self.preview_panel.winfo_height() - 40
-            if pw < 100: pw = 300
-            if ph < 100: ph = 300
-            
-            ratio = min(pw / img.size[0], ph / img.size[1])
-            new_size = (int(img.size[0] * ratio), int(img.size[1] * ratio))
-            
-            ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=new_size)
-            self.preview_label.configure(image=ctk_img, text="")
-            self.preview_label._image = ctk_img # Keep reference
-            
-        except Exception as e:
-            self.preview_label.configure(image="", text=f"Error rendering font:\n{e}")
 
-    def open_text_editor(self):
-        """Abre el editor de textos de juego en el área principal."""
-        editor_root = self.clear_content_area()
-        
-        # Cabecera
-        header = ctk.CTkFrame(editor_root, fg_color="transparent")
-        header.pack(fill="x", padx=30, pady=(20, 10))
-        
-        title = ctk.CTkLabel(header, text="GAME TEXTS EDITOR", 
-                              font=self.get_font(20, weight="bold"), text_color="#00ffff")
-        title.pack(side="left")
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("ZXGM Infinity")
+    window = ZXInfinityApp()
+    window.show()
+    app.exec()
+    if window.restart_requested:
+        sys.exit(RESTART_EXIT_CODE)
 
-        # Selector de Idioma
-        self.lang_var = tk.StringVar(value="Spanish")
-        lang_selector = ctk.CTkSegmentedButton(header, values=["Spanish", "English"],
-                                               command=self.load_lang_texts,
-                                               font=self.get_font(12),
-                                               variable=self.lang_var,
-                                               selected_color="#008888",
-                                               selected_hover_color="#00aaaa")
-        lang_selector.pack(side="right", padx=20)
-
-        # Separador visual
-        sep = ctk.CTkFrame(editor_root, height=2, fg_color="#222222")
-        sep.pack(fill="x", padx=30, pady=5)
-
-        # Área scrollable para las entradas
-        self.editor_scroll = ctk.CTkScrollableFrame(editor_root, fg_color="transparent",
-                                                  scrollbar_button_color="#004444",
-                                                  scrollbar_button_hover_color="#006666")
-        self.editor_scroll.pack(expand=True, fill="both", padx=30, pady=10)
-        
-        # Pie de página (Botones)
-        footer = ctk.CTkFrame(editor_root, fg_color="transparent")
-        footer.pack(fill="x", padx=30, pady=(10, 20))
-        
-        save_btn = ctk.CTkButton(footer, text="SAVE CHANGES", font=self.get_font(13, weight="bold"),
-                                 fg_color="#008888", hover_color="#00aaaa", width=150, height=35,
-                                 command=self.save_lang_texts)
-        save_btn.pack(side="right", padx=10)
-        
-        close_btn = ctk.CTkButton(footer, text="CLOSE", fg_color="transparent", border_width=1, border_color="#ff5555",
-                                  font=self.get_font(13, weight="bold"),
-                                  text_color="#ff5555", hover_color="#330000", width=120, height=35,
-                                  command=self.show_log)
-        close_btn.pack(side="right", padx=10)
-
-        self.load_lang_texts("Spanish")
-        
-        # Habilitar scroll en todo el editor apuntando al frame scrollable
-        self._setup_scroll_event(editor_root, self.editor_scroll)
-
-    def load_lang_texts(self, lang):
-        """Carga los textos del idioma seleccionado en el editor."""
-        # Limpiar entradas anteriores
-        for child in self.editor_scroll.winfo_children():
-            child.destroy()
-            
-        file_name = "texts_es.bas" if lang == "Spanish" else "texts_en.bas"
-        file_path = os.path.join(os.getcwd(), "boriel/langs", file_name)
-        
-        if not os.path.exists(file_path):
-            error_label = ctk.CTkLabel(self.editor_scroll, text=f"File not found: {file_name}", font=self.get_font(12), text_color="red")
-            error_label.pack(pady=20)
-            return
-
-        self.current_lang_manager = LanguageManager(file_path)
-        entries = self.current_lang_manager.get_entries()
-        
-        self.entry_widgets = {} # key -> CTkEntry
-        
-        for entry in entries:
-            row = ctk.CTkFrame(self.editor_scroll, fg_color="transparent")
-            row.pack(fill="x", pady=4)
-            
-            # Label para la clave (Key) - No editable
-            key_label = ctk.CTkLabel(row, text=entry['key'], width=220, anchor="w",
-                                     font=self.get_font(12, weight="bold", family="Consolas"),
-                                     text_color=("#333333", "#aaaaaa"))
-            key_label.pack(side="left", padx=(5, 15))
-            
-            # Entry para el valor (Value) - Editable
-            val_entry = ctk.CTkEntry(row, height=28, border_width=1, 
-                                     border_color=("#cccccc", "#333333"), 
-                                     fg_color=("#f0f0f0", "#1a1a1a"),
-                                     font=self.get_font(12),
-                                     text_color=("#111111", "#00ffff"))
-            val_entry.insert(0, entry['value'])
-            val_entry.pack(side="left", expand=True, fill="x", padx=5)
-            
-            # Label para la longitud
-            len_label = ctk.CTkLabel(row, text=str(len(entry['value'])), width=40,
-                                     font=self.get_font(11, weight="bold", family="Consolas"),
-                                     text_color="#00aaaa")
-            len_label.pack(side="right", padx=10)
-
-            # Actualizar longitud en tiempo real
-            val_entry.bind("<KeyRelease>", lambda e, l=len_label, w=val_entry: l.configure(text=str(len(w.get()))))
-            
-            self.entry_widgets[entry['key']] = val_entry
-
-        # Habilitar scroll con rueda de ratón en el editor
-        self._setup_scroll_event(self.editor_scroll, self.editor_scroll)
-
-    def save_lang_texts(self):
-        """Guarda los cambios realizados en el fichero .bas."""
-        if not hasattr(self, "current_lang_manager"):
-            return
-            
-        for key, widget in self.entry_widgets.items():
-            new_value = widget.get()
-            self.current_lang_manager.update_value(key, new_value)
-            
-        if self.current_lang_manager.save():
-            self.log_write(f"Texts saved successfully in {os.path.basename(self.current_lang_manager.file_path)}\n")
-            messagebox.showinfo("Success", "Texts saved successfully!")
-            self.show_log()
-        else:
-            messagebox.showerror("Error", "Could not save texts.")
-
-    def open_keys_editor(self):
-        """Abre el editor de keys.cfg en el área principal."""
-        editor_root = self.clear_content_area()
-
-        # Header
-        header = ctk.CTkFrame(editor_root, fg_color="transparent")
-        header.pack(fill="x", padx=30, pady=(20, 10))
-        
-        title = ctk.CTkLabel(header, text="The Spectrum configuration options", 
-                              font=self.get_font(20, weight="bold"), text_color="#00ffff")
-        title.pack(side="left")
-
-        # Separador visual
-        sep = ctk.CTkFrame(editor_root, height=2, fg_color="#222222")
-        sep.pack(fill="x", padx=30, pady=5)
-
-        # Área scrollable para las entradas
-        self.keys_scroll = ctk.CTkScrollableFrame(editor_root, fg_color="transparent",
-                                                   scrollbar_button_color="#004444",
-                                                   scrollbar_button_hover_color="#006666")
-        self.keys_scroll.pack(expand=True, fill="both", padx=30, pady=10)
-        
-        # Load entries
-        keys_path = os.path.join(os.getcwd(), "bin/keys.cfg")
-        self.keys_manager = KeysConfigManager(keys_path)
-        self.keys_widgets = {}
-        
-        for entry in self.keys_manager.get_entries():
-            key = entry['key']
-            val = entry['value']
-            
-            # Ocultar opciones no deseadas
-            if key in ["tape_acceleration", "joystick_type"]:
-                continue
-
-            row = ctk.CTkFrame(self.keys_scroll, fg_color="transparent")
-            row.pack(fill="x", pady=4)
-            
-            k_lbl = ctk.CTkLabel(row, text=entry['key'], width=200, anchor="w",
-                                 font=self.get_font(12, weight="bold", family="Consolas"),
-                                 text_color=("#333333", "#aaaaaa"))
-            k_lbl.pack(side="left", padx=(5, 15))
-            
-            if key == "ula_plus":
-                var = tk.BooleanVar(value=(val.lower() == "true"))
-                widget = ctk.CTkSwitch(row, text="", variable=var, 
-                                       progress_color="#008888",
-                                       button_color="#00ffff")
-                widget.pack(side="left", padx=5)
-                self.keys_widgets[key] = var
-            elif key in ["emulator_machine", "joystick_type"]:
-                options = ["128", "plus2"] if key == "emulator_machine" else ["none", "kempston", "sinclair1", "sinclair2"]
-                var = tk.StringVar(value=val)
-                widget = ctk.CTkSegmentedButton(row, values=options, variable=var,
-                                               font=self.get_font(12),
-                                               selected_color="#008888",
-                                               selected_hover_color="#00aaaa")
-                widget.pack(side="left", padx=5)
-                self.keys_widgets[key] = var
-            else:
-                k_ent = ctk.CTkEntry(row, height=28, border_width=1, 
-                                     border_color=("#cccccc", "#333333"), 
-                                     fg_color=("#f0f0f0", "#1a1a1a"),
-                                     font=self.get_font(12),
-                                     text_color=("#111111", "#00ffff"))
-                k_ent.insert(0, val)
-                k_ent.pack(side="left", expand=True, fill="x", padx=5)
-                self.keys_widgets[key] = k_ent
-            
-        # Pie de página (Botones)
-        footer = ctk.CTkFrame(editor_root, fg_color="transparent")
-        footer.pack(fill="x", padx=30, pady=(10, 20))
-        
-        save_btn = ctk.CTkButton(footer, text="SAVE CHANGES", font=self.get_font(13, weight="bold"),
-                                 fg_color="#008888", hover_color="#00aaaa", width=150, height=35,
-                                 command=self.save_keys_config)
-        save_btn.pack(side="right", padx=10)
-        
-        close_btn = ctk.CTkButton(footer, text="CLOSE", fg_color="transparent", border_width=1, border_color="#ff5555",
-                                  font=self.get_font(13, weight="bold"),
-                                  text_color="#ff5555", hover_color="#330000", width=120, height=35,
-                                  command=self.show_log)
-        close_btn.pack(side="right", padx=10)
-
-        # Habilitar scroll con rueda de ratón
-        self._setup_scroll_event(editor_root, self.keys_scroll)
-
-    def save_keys_config(self):
-        """Guarda los cambios realizados en keys.cfg."""
-        if not hasattr(self, "keys_manager"):
-            return
-            
-        for key, widget_or_var in self.keys_widgets.items():
-            if isinstance(widget_or_var, (tk.StringVar, tk.BooleanVar)):
-                new_val = str(widget_or_var.get()).lower() if isinstance(widget_or_var, tk.BooleanVar) else widget_or_var.get()
-            else:
-                new_val = widget_or_var.get()
-            self.keys_manager.update_value(key, new_val)
-        
-        if self.keys_manager.save():
-            self.status_label.configure(text="Keys configuration saved!", text_color="#00ff00")
-            # Restaurar el texto original después de 3 segundos
-            self.after(3000, lambda: self.status_label.configure(text="Welcome to ZXGM Infinity", text_color=("gray10", "#DCE4EE")))
-            self.log_write("Keys configuration saved successfully in bin/keys.cfg\n")
-            self.show_log()
-        else:
-            messagebox.showerror("Error", "Could not save keys.cfg")
 
 if __name__ == "__main__":
-    app = ZXInfinityApp()
-    app.mainloop()
+    main()

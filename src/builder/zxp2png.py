@@ -6,11 +6,8 @@ def generateSpritesPng(inFile, outFolder):
     with open(inFile, 'r') as f:
         lines = f.readlines()
 
-    # Separar las líneas de bits y las líneas de colores
-    if len(lines) < 45:
-        bit_lines = lines[2:34]
-    else:
-        bit_lines = lines[2:50]
+    # Líneas de bits: todas las filas de 0/1 (16 por cada fila de sprites)
+    bit_lines = [line for line in lines[2:] if line.strip() and set(line.strip()) <= {"0", "1"}]
 
     # Crear una nueva imagen en modo RGBA para soportar transparencia
     img = Image.new('RGBA', (len(bit_lines[0])-1, len(bit_lines)))

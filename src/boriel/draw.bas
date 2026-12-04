@@ -15,11 +15,14 @@ Sub mapDraw(withHud as ubyte)
     'Ink INK_VALUE: Paper PAPER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
     if withHud Then
         #ifdef HISCORE_ENABLED
-            Print AT 22, 13; TEXT_HI_SCORE_ZERO
-            Print AT 23, 13; TEXT_HI_SCORE_ZERO
+            Print AT HUD_HISCORE_Y, HUD_HISCORE_X; TEXT_HI_SCORE_ZERO
+            Print AT HUD_SCORE_Y, HUD_SCORE_X; TEXT_HI_SCORE_ZERO
         #endif
 
         printHud()
+        #ifdef SCREEN_TITLES_ENABLED
+            printScreenTitle()
+        #endif
     end if
 
     #ifdef ITEMS_MULTICOLOR_ENABLED
@@ -34,27 +37,21 @@ Sub mapDraw(withHud as ubyte)
         end if
     #endif
 
-    #ifdef FULL_SCREEN_CHANGE_ANIMATION
-        #ifdef SCREEN_TILE_ENABLED
-            #ifdef PLAYER_COLOR_ENABLED
-                'FillWithTile(currentTileBackground, screenWidth, screenHeight, attrWithBackground(PLAYER_COLOR), SKIP_WIDTH_SIZE, SKIP_HEIGHT_SIZE)
-                CleanWithTile(currentTileBackground, attrWithBackground(PLAYER_COLOR))
-            #else
-                'FillWithTile(currentTileBackground, screenWidth, screenHeight, currentScreenBackground, SKIP_WIDTH_SIZE, SKIP_HEIGHT_SIZE)
-                CleanWithTile(currentTileBackground, currentScreenBackground)
-            #endif
+    ' Dibujo oculto: la zona de juego se muestra con el color de fondo (tinta = papel)
+    ' mientras se dibuja, y la pantalla nueva aparece de golpe al final (HiddenTilesEnd)
+    #ifdef SCREEN_ATTRIBUTES
+        #ifdef SCREEN_BACKGROUND_ENABLED
+            dim hideAttr as ubyte = currentScreenBackground
         #else
-            #ifdef PLAYER_COLOR_ENABLED
-                'FillWithTile(0, screenWidth, screenHeight, attrWithBackground(PLAYER_COLOR), SKIP_WIDTH_SIZE, SKIP_HEIGHT_SIZE)
-                CleanWithTile(0, attrWithBackground(PLAYER_COLOR))
-            #else
-                'FillWithTile(0, screenWidth, screenHeight, BACKGROUND_ATTRIBUTE, SKIP_WIDTH_SIZE, SKIP_HEIGHT_SIZE)
-                CleanWithTile(0, BACKGROUND_ATTRIBUTE)
-            #endif
+            dim hideAttr as ubyte = BACKGROUND_ATTRIBUTE
         #endif
+    #else
+        dim hideAttr as ubyte = BACKGROUND_ATTRIBUTE
     #endif
-    
-    Dim index As Uinteger = 0
+    HiddenTilesBegin((hideAttr bAnd 248) bOr ((hideAttr >> 3) bAnd 7))
+
+    ' Puntero al tile actual del mapa descomprimido (avanza una posicion por celda)
+    Dim mapPtr As Uinteger = arrayBasePtr(decompressedMap)
     
     #ifdef FADE_TILES_ENABLED
     maxFadeTile = 0
@@ -62,14 +59,17 @@ Sub mapDraw(withHud as ubyte)
 
     for y = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
         for x = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
-            dim nextTile as ubyte = Peek(arrayBasePtr(decompressedMap) + index)
+            dim nextTile as ubyte = Peek(mapPtr)
             
             #ifdef FADE_TILES_ENABLED
-                if maxFadeTile < FADE_TILE_TOTAL and (nextTile = FADE_TILE or nextTile = FADE_TILE_END) then
-                    fadeTileStatus(maxFadeTile, 0) = x
-                    fadeTileStatus(maxFadeTile, 1) = y
-                    fadeTileStatus(maxFadeTile, 2) = FADE_TILE_FRAMES
-                    maxFadeTile = maxFadeTile + 1
+                ' FADE_TILE y FADE_TILE_END nunca son 0: en celdas vacias no hace falta comprobarlo
+                if nextTile then
+                    if maxFadeTile < FADE_TILE_TOTAL and (nextTile = FADE_TILE or nextTile = FADE_TILE_END) then
+                        fadeTileStatus(maxFadeTile, 0) = x
+                        fadeTileStatus(maxFadeTile, 1) = y
+                        fadeTileStatus(maxFadeTile, 2) = FADE_TILE_FRAMES
+                        maxFadeTile = maxFadeTile + 1
+                    end if
                 end if
             #endif
 
@@ -79,7 +79,9 @@ Sub mapDraw(withHud as ubyte)
                         if moveScreen = 10 then
                             protaX = x*2
                             protaY = y*2
-
+                            #ifdef IDLE_ENABLED
+                                protaLoopCounter = IDLE_TIME
+                            #endif
                             #ifdef LIVES_MODE_ENABLED
                                 #ifndef CHECKPOINTS_ENABLED
                                     protaXRespawn = protaX
@@ -102,7 +104,7 @@ Sub mapDraw(withHud as ubyte)
 
             drawTile(nextTile, x, y)
 
-            index = index + 1
+            mapPtr = mapPtr + 1
         next x
     next y
     
@@ -159,6 +161,8 @@ Sub mapDraw(withHud as ubyte)
             #endif
         #endif
     #endif
+
+    HiddenTilesEnd()
 End Sub
 
 Sub mapColor(color As Ubyte)
@@ -181,17 +185,24 @@ Sub pathDraw()
         #ifdef GAMEMAP_ONLY_VISITED
         if screensStatus(index) <> SCREEN_STATUS_NOT_VISITED then
         #endif
-            PAPER screensStatus(index) + 1
+            ' colores del mapa del juego segun el estado de la pantalla (atributos gameMapColor*)
+            if screensStatus(index) = SCREEN_STATUS_VISITED then
+                PAPER GAMEMAP_PAPER_VISITED: INK GAMEMAP_INK_VISITED: BRIGHT GAMEMAP_BRIGHT_VISITED: FLASH GAMEMAP_FLASH_VISITED
+            elseif screensStatus(index) = SCREEN_STATUS_NOT_VISITED then
+                PAPER GAMEMAP_PAPER_NOTVISITED: INK GAMEMAP_INK_NOTVISITED: BRIGHT GAMEMAP_BRIGHT_NOTVISITED: FLASH GAMEMAP_FLASH_NOTVISITED
+            else
+                PAPER GAMEMAP_PAPER_COMPLETED: INK GAMEMAP_INK_COMPLETED: BRIGHT GAMEMAP_BRIGHT_COMPLETED: FLASH GAMEMAP_FLASH_COMPLETED
+            end if
 
             #ifdef GAMEMAP_SEPARATED_ROOMS
                 if index = currentScreen then
-                    PRINT AT y, MAP_X_ADJUSTMENT + (x*2); "X"
+                    PRINT AT y, MAP_X_ADJUSTMENT + (x*2); GAMEMAP_CURRENT_CHAR
                 else
                     PRINT AT y, MAP_X_ADJUSTMENT + (x*2); " "
                 end if
             #else
                 if index = currentScreen then
-                    PRINT AT y, MAP_X_ADJUSTMENT + x; "X"
+                    PRINT AT y, MAP_X_ADJUSTMENT + x; GAMEMAP_CURRENT_CHAR
                 else
                     PRINT AT y, MAP_X_ADJUSTMENT + x; " "
                 end if
@@ -211,39 +222,38 @@ Sub pathDraw()
             #endif
         End If
     Next index
+    FLASH 0
 End Sub
 
 Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
     'Revisar draws de vacío innecesarios
-    #ifndef FULL_SCREEN_CHANGE_ANIMATION
-        #ifdef SCREEN_ATTRIBUTES
-            #ifdef PLAYER_COLOR_ENABLED
-                #ifdef SCREEN_TILE_ENABLED
-                    SetTile(currentTileBackground, attrWithBackground(PLAYER_COLOR), x, y)
-                #else
-                    SetTile(0, attrWithBackground(PLAYER_COLOR), x, y)
-                #endif
+    #ifdef SCREEN_ATTRIBUTES
+        #ifdef PLAYER_COLOR_ENABLED
+            #ifdef SCREEN_TILE_ENABLED
+                SetTile(currentTileBackground, attrWithBackground(PLAYER_COLOR), x, y)
             #else
-                #ifdef SCREEN_TILE_ENABLED
-                    #ifdef SCREEN_BACKGROUND_ENABLED
-                        SetTile(currentTileBackground, currentScreenBackground, x, y)
-                    #else
-                        SetTile(currentTileBackground, BACKGROUND_ATTRIBUTE, x, y)
-                    #endif
-                #else
-                    #ifdef SCREEN_BACKGROUND_ENABLED
-                        SetTile(0, currentScreenBackground, x, y)
-                    #else
-                        SetTile(0, BACKGROUND_ATTRIBUTE, x, y)
-                    #endif
-                #endif
+                SetTile(0, attrWithBackground(PLAYER_COLOR), x, y)
             #endif
         #else
-            #ifdef PLAYER_COLOR_ENABLED
-                SetTile(0, attrWithBackground(PLAYER_COLOR), x, y)
+            #ifdef SCREEN_TILE_ENABLED
+                #ifdef SCREEN_BACKGROUND_ENABLED
+                    SetTile(currentTileBackground, currentScreenBackground, x, y)
+                #else
+                    SetTile(currentTileBackground, BACKGROUND_ATTRIBUTE, x, y)
+                #endif
             #else
-                SetTile(0, BACKGROUND_ATTRIBUTE, x, y)
+                #ifdef SCREEN_BACKGROUND_ENABLED
+                    SetTile(0, currentScreenBackground, x, y)
+                #else
+                    SetTile(0, BACKGROUND_ATTRIBUTE, x, y)
+                #endif
             #endif
+        #endif
+    #else
+        #ifdef PLAYER_COLOR_ENABLED
+            SetTile(0, attrWithBackground(PLAYER_COLOR), x, y)
+        #else
+            SetTile(0, BACKGROUND_ATTRIBUTE, x, y)
         #endif
     #endif
     
@@ -252,32 +262,49 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
     If tile < MAX_GENERIC_TILE Then
         If tile = ENEMY_DOOR_TILE Then
             #ifdef SHOULD_KILL_ENEMIES_ENABLED
-                If screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED Then
-                    'SetTile(tile, tileAttrWithBackground(tile), x, y)
-                    SetTileWithBackground(tile, x, y)
-                End If
+                #ifdef EXPLORATION_MODE_ENABLED
+                    if arcadeMode = 1 then
+                        If screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED Then
+                            'SetTile(tile, tileAttrWithBackground(tile), x, y)
+                            SetTileWithBackground(tile, x, y)
+                        End If
+                    End If
+                #else
+                    If screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED Then
+                        'SetTile(tile, tileAttrWithBackground(tile), x, y)
+                        SetTileWithBackground(tile, x, y)
+                    End If
+                #endif
             #endif
             #ifdef KEYS_ENABLED
+            #ifdef DOOR_TILE_RANGE
+            Elseif tile >= DOOR_TILE and tile <= DOOR_TILE_END then
+            #else
             Elseif tile = DOOR_TILE then
-                If screenObjects(currentScreen, SCREEN_OBJECT_DOOR_INDEX) Then
+            #endif
+                If getScreenObject(SCREEN_OBJECT_DOOR_INDEX) Then
                     ' SetTile(tile, tileAttrWithBackground(tile), x, y)
                     SetTileWithBackground(tile, x, y)
                 End If
             #endif
             #ifdef USE_BREAKABLE_TILE
             ElseIf tile = BREAKABLE_TILE Then
-                If not brokenTiles(currentScreen) Then
+                If getScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX) Then
                     'SetTileChecked(tile, tileAttrWithBackground(tile), x, y)
                     SetTileWithBackground(tile, x, y)
                 End If
             #endif
-            #ifdef SCREEN_DARK_ENABLED
-            #ifdef SWITCHES_ENABLED
-            ElseIf tile = SWITCHER_TILE Then
-                'SetTileChecked(tile, tileAttrWithBackground(tile), x, y)
-                SetTileWithBackground(tile, x, y)
-            #endif
-            #endif
+            ' #ifdef SCREEN_DARK_ENABLED
+            ' #ifdef SWITCHES_ENABLED
+            ' ElseIf tile = SWITCHER_TILE Then
+            '     'SetTileChecked(tile, tileAttrWithBackground(tile), x, y)
+            '     SetTileWithBackground(tile, x, y)
+            ' #endif
+            ' #endif
+            ' #ifdef CHANGER_ENABLED
+            ' ElseIf tile = CHANGER_TILE Then
+            '     SetTileWithBackground(tile, x, y)
+            ' #endif
             #ifdef FINAL_ITEM_ENABLED
             ElseIf tile = FINAL_ITEM_TILE Then
                 #ifdef FINAL_ITEM_ALWAYS_SHOWN
@@ -308,42 +335,69 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
         #endif
 
         If tile = ITEM_TILE Then
-            If not screenObjects(currentScreen, SCREEN_OBJECT_ITEM_INDEX) Then return
+            If not getScreenObject(SCREEN_OBJECT_ITEM_INDEX) Then return
 
             #ifdef ITEMS_MULTICOLOR_ENABLED
                 multicolorItem(0) = x
                 multicolorItem(1) = y
             #endif
+        #ifdef KEY_TILE_RANGE
+        Elseif tile >= KEY_TILE and tile <= KEY_TILE_END then
+        #else
         Elseif tile = KEY_TILE then
+        #endif
             #ifdef ARCADE_MODE
-                currentScreenKeyX = x
-                currentScreenKeyY = y
+                ' arcade: la llave esta oculta hasta completar la pantalla (showArcadeKey)
+                Return
             #Else
-                If not screenObjects(currentScreen, SCREEN_OBJECT_KEY_INDEX) Then return
+                If not getScreenObject(SCREEN_OBJECT_KEY_INDEX) Then return
             #endif
         Elseif tile = LIFE_TILE then
-            If not screenObjects(currentScreen, SCREEN_OBJECT_LIFE_INDEX) Then return
+            If not getScreenObject(SCREEN_OBJECT_LIFE_INDEX) Then return
         Elseif tile = AMMO_TILE then
-            If not screenObjects(currentScreen, SCREEN_OBJECT_AMMO_INDEX) Then return
+            If not getScreenObject(SCREEN_OBJECT_AMMO_INDEX) Then return
+        #ifdef SHIELD_ENABLED
+        ElseIf tile = SHIELD_TILE then
+            If not getScreenObject(SCREEN_OBJECT_SHIELD_INDEX) Then return
+        #endif
         #ifdef COINS_ENABLED
         ElseIf tile = COIN_TILE then
-            If not screenObjects(currentScreen, SCREEN_OBJECT_COIN_INDEX) Then return
+            If not getScreenObject(SCREEN_OBJECT_COIN_INDEX) Then return
+        #endif
+        #ifdef WEAPON_ONCE
+        ElseIf tile = WEAPON_TILE then
+            If not getScreenObject(SCREEN_OBJECT_WEAPON_INDEX) Then return
         #endif
         End If
         
-        #ifdef ARCADE_MODE
-            if tile <> KEY_TILE then SetTileWithBackground(tile, x, y)
-        #else
-            SetTileWithBackground(tile, x, y)
-        #endif
+        SetTileWithBackground(tile, x, y)
     End If
 End Sub
+
+#ifdef ARCADE_MODE
+    ' Pantalla completada (todos los items o el boss): pinta los tiles de llave del mapa (rango key..key_end)
+    ' Se recorre con indice y no con puntero: con -O4 el puntero se corrompia tras SetTileWithBackground
+    Sub showArcadeKey()
+        Dim mapIndex As Uinteger = 0
+        for y = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
+            for x = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
+                dim keyTile as ubyte = decompressedMap(mapIndex)
+                #ifdef KEY_TILE_RANGE
+                if keyTile >= KEY_TILE and keyTile <= KEY_TILE_END then SetTileWithBackground(keyTile, x, y)
+                #else
+                if keyTile = KEY_TILE then SetTileWithBackground(keyTile, x, y)
+                #endif
+                mapIndex = mapIndex + 1
+            next x
+        next y
+    End Sub
+#endif
 
 Sub moveToScreen(direction As Ubyte)
     If direction = 6 Then
         ' EXITING RIGHT
         
-        protaX = PLAYER_BOUNDS_LEFT + SCREEN_ADJUSTMENT
+        protaX = MAX_SCREEN_LEFT
         
         currentScreen = currentScreen + 1
         
@@ -355,7 +409,7 @@ Sub moveToScreen(direction As Ubyte)
         #endif
     Elseif direction = 4 Then
         ' EXITING LEFT
-        protaX = PLAYER_BOUNDS_RIGHT - SCREEN_ADJUSTMENT
+        protaX = MAX_SCREEN_RIGHT
 
         currentScreen = currentScreen - 1
     Elseif direction = 2 Then
@@ -366,14 +420,18 @@ Sub moveToScreen(direction As Ubyte)
                 moveScreen = 0
                 ending()
             Else
-                Print AT 13,8;TEXT_LEVEL_COMPLETE
-                Print AT 15,8;GENERIC_ENTER_CONTINUE
-                
-                pauseUntilPressEnter()
+                #ifdef LEVEL_COMPLETE_MESSAGE
+                    #include "functionsBas/levelComplete.bas"
+                    #include "functionsBas/levelCompleteEnd.bas"
+                #endif
                 
                 jumpCurrentKey = jumpStopValue
                 
                 currentScreen = (currentLevel * MAP_SCREENS_WIDTH_COUNT )
+                #ifdef LEVEL_RESTART_ON_DEATH
+                    levelStartKeys = currentKeys
+                    levelStartItems = currentItems
+                #endif
                 protaX = INITIAL_MAIN_CHARACTER_X
                 protaY = INITIAL_MAIN_CHARACTER_Y
                 

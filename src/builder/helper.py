@@ -3,6 +3,11 @@ import sys
 from pathlib import Path
 import json
 import subprocess
+import xml.etree.ElementTree as ET
+
+from configuration.project import getCurrentProjectName, getProjectFolder
+from builder.GameAttributes import applyToMapsJson, getGameAttribute
+from builder.MapProperties import gameModeFrom, spritesDrawModeFrom
 
 # create function to get os separator
 def getOsSeparator():
@@ -11,14 +16,19 @@ def getOsSeparator():
     else:
         return "/"
 
-ASSETS_FOLDER = str(Path("../assets/")) + getOsSeparator()
+# assets/, dist/, textos y keys.cfg salen del proyecto activo (projects/<nombre>/)
+PROJECT_NAME = getCurrentProjectName()
+PROJECT_FOLDER = str(getProjectFolder(PROJECT_NAME)) + getOsSeparator()
+ASSETS_FOLDER = str(Path(PROJECT_FOLDER + "assets/")) + getOsSeparator()
 BIN_FOLDER = str(Path("../src/bin/")) + getOsSeparator()
 OUTPUT_FOLDER = str(Path("output/")) + getOsSeparator()
 SCREENS_FOLDER = str(Path(ASSETS_FOLDER + "screens/")) + getOsSeparator()
 MAP_FOLDER = str(Path(ASSETS_FOLDER + "map/")) + getOsSeparator()
 MAPS_FILE = str(Path(ASSETS_FOLDER + "map/maps.tmx"))
 MAPS_PROJECT = str(Path(ASSETS_FOLDER + "map/maps.tiled-project"))
-DIST_FOLDER = str(Path("../dist/")) + getOsSeparator()
+DIST_FOLDER = str(Path(PROJECT_FOLDER + "dist/")) + getOsSeparator()
+LANGS_FOLDER = str(Path(PROJECT_FOLDER + "langs/")) + getOsSeparator()
+KEYS_FILE = str(Path(PROJECT_FOLDER + "keys.cfg"))
 
 if not os.path.exists(DIST_FOLDER):
     os.makedirs(DIST_FOLDER)
@@ -77,6 +87,9 @@ def getTiledExportCommand():
 
 def tiledExport():
     runCommand(getTiledExportCommand())
+    # Los atributos del juego del proyecto (gameAttributes.json) sustituyen a los del maps.tmx
+    if applyToMapsJson(str(Path("output/maps.json"))):
+        print("Using game attributes from projects/" + PROJECT_NAME + "/gameAttributes.json")
 
 def getProjectName():
     with open(str(Path("output/maps.json")), "r") as f:
@@ -87,11 +100,11 @@ def getProjectName():
 def getProjectFileName():
     return getProjectName().replace(" ", "-")
 
-def getEnabled128K():
-    # with open(OUTPUT_FOLDER + "maps.json", "r") as f:
-    #     maps_json = json.load(f)
-    # return any(prop["name"] == "128Kenabled" and prop["value"] for prop in maps_json["properties"])
-    return True
+def getMapGameFileName():
+    """Nombre de fichero del juego del proyecto activo (sus atributos o, si no tiene, su maps.tmx).
+
+    output/maps.json es del último proyecto compilado, que puede ser otro."""
+    return str(getGameAttribute("gameName", "Game Name", MAPS_FILE)).replace(" ", "-")
 
 def getGameView():
     with open(OUTPUT_FOLDER + "maps.json", "r") as f:
@@ -102,6 +115,18 @@ def getGameLanguage():
     with open(OUTPUT_FOLDER + "maps.json", "r") as f:
         maps_json = json.load(f)
     return next((prop["value"] for prop in maps_json["properties"] if prop["name"] == "gameLanguage"), 'en')
+
+def getGameMode():
+    """Modo de juego: normal, arcade o levels."""
+    with open(OUTPUT_FOLDER + "maps.json", "r") as f:
+        maps_json = json.load(f)
+    return gameModeFrom({prop["name"]: prop["value"] for prop in maps_json["properties"]})
+
+def getUlaPlusValidation():
+    """ulaPlusValidation: el juego usa la paleta ULAplus (y las variantes _ulaplus de tiles y pantallas)."""
+    with open(OUTPUT_FOLDER + "maps.json", "r") as f:
+        maps_json = json.load(f)
+    return any(prop["name"] == "ulaPlusValidation" and prop["value"] for prop in maps_json["properties"])
 
 def getConsoleMode():
     with open(OUTPUT_FOLDER + "maps.json", "r") as f:
@@ -138,10 +163,31 @@ def getBulletAnimation():
         maps_json = json.load(f)
     return any(prop["name"] == "bulletAnimation" and prop["value"] for prop in maps_json["properties"])
 
-def getBoomerangEnabled():
+def getSpriteMasks():
     with open(OUTPUT_FOLDER + "maps.json", "r") as f:
         maps_json = json.load(f)
-    return next((prop["value"] for prop in maps_json["properties"] if prop["name"] == "bulletType"), 'boomerang')
+    return spritesDrawModeFrom(maps_json["properties"]) == "mask"
+
+def getSpritesAlt():
+    """Segundo juego de sprites (sprites_alt.zxp) en el banco de sprites, detras del principal.
+    Lo decide tiled-build.py segun spritesAlternativeMode (pantallas con sprites_alternative y/o oscuridad)."""
+    with open(OUTPUT_FOLDER + "config.bas", "r") as f:
+        return "#DEFINE SPRITES_ALT_ENABLED" in f.read()
+
+def getShootingMode():
+    """shootingMode (los proyectos antiguos tienen bulletType: bullet o boomerang)."""
+    with open(OUTPUT_FOLDER + "maps.json", "r") as f:
+        maps_json = json.load(f)
+    values = {prop["name"]: prop["value"] for prop in maps_json["properties"]}
+    return values.get("shootingMode", values.get("bulletType", "bullet"))
+
+def getSwordEnabled():
+    """La espada esta activa (lo decide tiled-build.py: shootingMode con espada y disparo)."""
+    with open(OUTPUT_FOLDER + "config.bas", "r") as f:
+        return "#DEFINE SWORD_ENABLED" in f.read()
+
+def getBoomerangEnabled():
+    return getShootingMode() in ("boomerang", "boomerang_sword")
 
 def getBulletDisableCollisions():
     with open(OUTPUT_FOLDER + "maps.json", "r") as f:
@@ -149,9 +195,7 @@ def getBulletDisableCollisions():
     return any(prop["name"] == "bulletDisableCollisions" and prop["value"] for prop in maps_json["properties"])
 
 def getBulletType():
-    with open(OUTPUT_FOLDER + "maps.json", "r") as f:
-        maps_json = json.load(f)
-    return next((prop["value"] for prop in maps_json["properties"] if prop["name"] == "bulletType"), 'bullet')
+    return "boomerang" if getBoomerangEnabled() else "bullet"
 
 def concatenateFiles(output_file, input_files):
     with open(output_file, "wb") as out_file:

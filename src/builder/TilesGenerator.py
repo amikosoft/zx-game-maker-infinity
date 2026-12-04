@@ -1,12 +1,53 @@
 import os
+import sys
 from pathlib import Path
-from builder.helper import MAP_FOLDER, OUTPUT_FOLDER
+from builder.helper import MAP_FOLDER, OUTPUT_FOLDER, getUlaPlusValidation
 from . import zxp2gus
+from .zxbasic import findUlaPalette
+
+
+def tilesFile(name, ulaplus):
+    """<name>_ulaplus.zxp si ulaPlusValidation esta activado y existe; si no, <name>.zxp."""
+    if ulaplus:
+        alternative = Path(MAP_FOLDER + name + "_ulaplus.zxp")
+        if alternative.is_file():
+            return str(alternative)
+    return str(Path(MAP_FOLDER + name + ".zxp"))
+
+
+def ulaPlusError(message):
+    print("\n\n========================================================")
+    print("ERROR: " + message)
+    print("========================================================\n")
+    sys.exit(1)
+
+
+def checkUlaPlusTiles(tilesPath, normalPath):
+    """Con ulaPlusValidation la paleta sale de los tiles: tienen que tenerla y el mismo formato que tiles.zxp."""
+    with open(tilesPath, "r") as f:
+        lines = f.read().splitlines()
+    if findUlaPalette(lines) is None:
+        ulaPlusError("ulaPlusValidation is enabled but " + Path(tilesPath).name + " has no ULAplus palette "
+                     "(the palette is taken from the tiles). Save tiles_ulaplus.zxp (or tiles.zxp) with an "
+                     "ULAplus palette in ZX-Paintbrush, or disable ulaPlusValidation.")
+    if tilesPath != normalPath:
+        def bitLines(path):
+            with open(path, "r") as f:
+                return sum(1 for l in f if l.strip() and set(l.strip()) <= {"0", "1"})
+        if bitLines(tilesPath) != bitLines(normalPath):
+            ulaPlusError(Path(tilesPath).name + " must have the same size as " + Path(normalPath).name +
+                         " (" + str(bitLines(normalPath)) + " pixel lines, it has " + str(bitLines(tilesPath)) + ").")
 
 class TilesGenerator:
     def execute(self):
-        tilesPath = str(Path(MAP_FOLDER + "tiles.zxp"))
-        darkTilesPath = str(Path(MAP_FOLDER + "tiles_dark.zxp"))
+        # con ulaPlusValidation se usan tiles_ulaplus.zxp / tiles_dark_ulaplus.zxp si existen
+        ulaplus = getUlaPlusValidation()
+        tilesPath = tilesFile("tiles", ulaplus)
+        darkTilesPath = tilesFile("tiles_dark", ulaplus)
+        if ulaplus:
+            checkUlaPlusTiles(tilesPath, str(Path(MAP_FOLDER + "tiles.zxp")))
+            if Path(tilesPath).name != "tiles.zxp":
+                print("Using " + Path(tilesPath).name + " (ulaPlusValidation)")
 
         # os.system("zxp2gus -t tiles -i " + tilesPath + " -o " + MAP_FOLDER + " -f png")
         # os.system("zxp2gus -t tiles -i " + tilesPath + " -o output -f bin")

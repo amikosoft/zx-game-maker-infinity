@@ -2,7 +2,12 @@ Dim enemyModeBucle, enemyColBucle, enemyLinBucle, enemyColIniBucle, enemyLinIniB
     enemyLiveBucle, enemyColEndBucle, enemyLinEndBucle, horizontalDirectionBucle, verticalDirectionBucle, _
     tileBucle As Byte
 
+' fila de decompressedEnemiesScreen(MAX_ENEMIES_PER_SCREEN, ENEMIES_ATTRIBUTES_TOTAL): atributos de un enemigo
+Const ENEMY_ROW_SIZE As Ubyte = ENEMIES_ATTRIBUTES_TOTAL + 1
+Dim enemyPtr As Uinteger
+
 #ifdef SIDE_VIEW
+#ifdef ENEMIES_PLATFORM_ENABLED
     Function checkPlatformHasProtaOnTop(x As Ubyte, y As Ubyte) As Ubyte
         If (protaX + 3) < x Or protaX > (x + 3) Then Return 0
         If (protaY + 4) > (y - 2) and (protaY + 4) < (y + 3) Then Return 1
@@ -15,12 +20,7 @@ Dim enemyModeBucle, enemyColBucle, enemyLinBucle, enemyColIniBucle, enemyLinIniB
             dim protaY4 As Ubyte = protaY + 4
 
             For enemyId=0 To enemiesScreen - 1
-                'ENEMY_PLATFORM
-                #ifdef ENEMIES_PLATFORM_ENABLED
-                    If decompressedEnemiesScreen(enemyId, ENEMY_PLATFORM) Then
-                #else
-                    If decompressedEnemiesScreen(enemyId, ENEMY_TILE) < 16 Then
-                #endif
+                If decompressedEnemiesScreen(enemyId, ENEMY_PLATFORM) Then
                     Dim enemyCol As Ubyte = decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_COL)
                     Dim enemyLin As Ubyte = decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_LIN)
                     
@@ -33,6 +33,7 @@ Dim enemyModeBucle, enemyColBucle, enemyLinBucle, enemyColIniBucle, enemyLinIniB
         end if
         Return 0
     End Function
+#endif
 #endif
 
 #ifdef BULLET_ENEMIES
@@ -56,19 +57,42 @@ Dim enemyModeBucle, enemyColBucle, enemyLinBucle, enemyColIniBucle, enemyLinIniB
     ' End Sub
 
     Sub enemyShoot(bulletId as ubyte, direction as byte)
-        enemyBullets(bulletId, 2) = 0
-        enemyBullets(bulletId, 3) = 0
+        ' if not bossTotalEnergy then enemyBulletsTime = 30
+        #ifdef BULLET_ENEMIES_DIRECTION_AIMED
+            ' Disparo apuntado (Bresenham): signos, distancias y error inicial
+            dim aimDx as byte = protaX - enemyColBucle
+            dim aimDy as byte = protaY - enemyLinBucle
+            if not aimDx and not aimDy then return
 
-        if not direction or direction = 1 then
-            enemyBullets(bulletId, 2) = sgn(protaX - enemyColBucle)
-        end if
-        
-        if not direction or direction = 2 then
-            enemyBullets(bulletId, 3) = sgn(protaY - enemyLinBucle)
-        end if
-        
-        enemyBullets(bulletId, 0) = enemyColBucle + 1 + enemyBullets(bulletId, 2)
-        enemyBullets(bulletId, 1) = enemyLinBucle + 1 + enemyBullets(bulletId, 3)
+            POKE Byte enemyBulletPtr + 2, sgn(aimDx)
+            POKE Byte enemyBulletPtr + 3, sgn(aimDy)
+            aimDx = abs(aimDx)
+            aimDy = -abs(aimDy)
+            POKE Byte enemyBulletPtr + 4, aimDx
+            POKE Byte enemyBulletPtr + 5, aimDy
+            POKE Byte enemyBulletPtr + 6, aimDx + aimDy
+
+            POKE Byte enemyBulletPtr + 0, enemyColBucle + 1
+            POKE Byte enemyBulletPtr + 1, enemyLinBucle + 1
+        #else
+            POKE Byte enemyBulletPtr + 2, 0
+            POKE Byte enemyBulletPtr + 3, 0
+
+            if not direction or direction = 1 then
+                POKE Byte enemyBulletPtr + 2, sgn(protaX - enemyColBucle)
+            end if
+            
+            if not direction or direction = 2 then
+                POKE Byte enemyBulletPtr + 3, sgn(protaY - enemyLinBucle)
+            end if
+            
+            POKE Byte enemyBulletPtr + 0, enemyColBucle + 1 + PEEK(Byte, enemyBulletPtr + 2)
+            POKE Byte enemyBulletPtr + 1, enemyLinBucle + 1 + PEEK(Byte, enemyBulletPtr + 3)
+        #endif
+
+        #ifdef BULLET_ENEMIES_COOLDOWN
+            enemyShootCooldown(bulletId) = BULLET_ENEMIES_COOLDOWN
+        #endif
         
         BeepFX_Play(2)
     End Sub
@@ -76,6 +100,9 @@ Dim enemyModeBucle, enemyColBucle, enemyLinBucle, enemyColIniBucle, enemyLinIniB
 
 #ifdef SHOOTING_ENABLED
     function checkEnemyBullet(enemyId as ubyte) as Ubyte
+        #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
+            if bossInvincible then return 0
+        #endif
         if (bulletPositionX + 1) < enemyColBucle or bulletPositionX > (enemyColBucle + 2) then return 0
         if (bulletPositionY + 1) < enemyLinBucle or bulletPositionY > (enemyLinBucle + 2) then return 0
         
@@ -99,6 +126,12 @@ Sub moveEnemies()
         isOnPlatform = 0
     #endif
 
+    #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
+        if bossInvincible then bossInvincible = bossInvincible - 1
+    #endif
+    ' if enemyBulletsTime then enemyBulletsTime = enemyBulletsTime - 1
+
+
     #ifdef SPRITES_COLOR_ENABLED
         #ifdef SCREEN_BACKGROUND_ENABLED
             Dim colorBucle as ubyte = currentScreenBackground
@@ -116,61 +149,86 @@ Sub moveEnemies()
 
     If enemiesScreen Then
         isPlayerBucle = 0
+        ' enemyPtr apunta a los atributos del enemigo actual en decompressedEnemiesScreen:
+        ' leerlos con PEEK/POKE evita la rutina generica de arrays (__ARRAY) en cada acceso
+        enemyPtr = DECOMPRESSED_ENEMIES_SCREEN_DATA_ADDRESS - ENEMY_ROW_SIZE
+        #ifdef BULLET_ENEMIES
+            enemyBulletPtr = ENEMIES_SHOOT_DATA_ADDRESS - ENEMY_BULLET_ROW_SIZE
+        #endif
         For enemyId=0 To enemiesScreen - 1
+            enemyPtr = enemyPtr + ENEMY_ROW_SIZE
+            #ifdef BULLET_ENEMIES
+                enemyBulletPtr = enemyBulletPtr + ENEMY_BULLET_ROW_SIZE
+            #endif
             if firstTimeEnemiesScreen Then 
                 #ifdef ENEMIES_RESPAWN_IN_SCREEN_ENABLED
-                    enemiesInitialLife(enemyId) = decompressedEnemiesScreen(enemyId, ENEMY_ALIVE)
+                    enemiesInitialLife(enemyId) = PEEK(Byte, enemyPtr + ENEMY_ALIVE)
                 #EndIf
 
                 #ifdef BULLET_ENEMIES
-                    enemyBullets(enemyId, 0) = 0
+                    POKE Byte enemyBulletPtr + 0, 0
+                    #ifdef BULLET_ENEMIES_COOLDOWN
+                        enemyShootCooldown(enemyId) = 0
+                    #endif
                 #endif
 
                 continue For
             end if
             
-            tileBucle = decompressedEnemiesScreen(enemyId, ENEMY_TILE) + 1
-            
+            tileBucle = PEEK(Byte, enemyPtr + ENEMY_TILE) + 1
             If not tileBucle Then continue For
 
             #ifdef BULLET_ENEMIES
-                if moveEnemyBullet(enemyId) Then Draw1x1Sprite(BULLET_SPRITE_ENEMY_ID, enemyBullets(enemyId, 0), enemyBullets(enemyId, 1))
+                ' la bala enemiga alterna sus 2 frames
+                if moveEnemyBullet(enemyId) Then Draw1x1Sprite(BULLET_SPRITE_ENEMY_ID + (enemiesFrame band 1), PEEK(Byte, enemyBulletPtr + 0), PEEK(Byte, enemyBulletPtr + 1))
+
+                #ifdef BULLET_ENEMIES_COOLDOWN
+                    ' la espera cuenta desde que la bala desaparece, no desde el disparo
+                    if enemyShootCooldown(enemyId) and not PEEK(Byte, enemyBulletPtr + 0) then enemyShootCooldown(enemyId) = enemyShootCooldown(enemyId) - 1
+                #endif
             #endif
 
-            enemyLiveBucle = decompressedEnemiesScreen(enemyId, ENEMY_ALIVE)
-            
+            enemyLiveBucle = PEEK(Byte, enemyPtr + ENEMY_ALIVE)
             If not enemyLiveBucle Then continue For
             
             #ifdef ENEMIES_PLATFORM_ENABLED
-                enemyPlatformBucle = decompressedEnemiesScreen(enemyId, ENEMY_PLATFORM)
+                enemyPlatformBucle = PEEK(Byte, enemyPtr + ENEMY_PLATFORM)
+
+                #ifdef EXPLORATION_MODE_ENABLED
+                    if arcadeMode = 0 then
+                        if enemyPlatformBucle = 0 Then continue For
+                    end if
+                #endif
+            #else
+                ' sin plataformas: en modo exploracion no se mueve ningun enemigo
+                #ifdef EXPLORATION_MODE_ENABLED
+                    if arcadeMode = 0 then continue For
+                #endif
             #endif
 
             #ifndef ENEMIES_SLOW_DOWN
                 #ifdef ENEMIES_NOT_RESPAWN_ENABLED
-                    'ENEMY_PLATFORM
                     #ifdef ENEMIES_PLATFORM_ENABLED
                         If enemyLiveBucle > 0 and not enemyPlatformBucle Then
-                            If screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED Then continue For
-                        End If
                     #else
-                        If enemyLiveBucle > 0 and tileBucle > 16 Then
+                        If enemyLiveBucle > 0 Then
+                    #endif
                             If screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED Then continue For
                         End If
-                    #endif
                 #endif
             #endif
 
-            enemyModeBucle = decompressedEnemiesScreen(enemyId, ENEMY_MODE)
-            enemyColBucle = decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_COL)
-            enemyLinBucle = decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_LIN)
-            enemyColIniBucle = decompressedEnemiesScreen(enemyId, ENEMY_COL_INI)
-            enemyLinIniBucle = decompressedEnemiesScreen(enemyId, ENEMY_LIN_INI)
-            enemySpeedBucle = decompressedEnemiesScreen(enemyId, ENEMY_SPEED)
+            enemyModeBucle = PEEK(Byte, enemyPtr + ENEMY_MODE)
+            enemyColBucle = PEEK(Byte, enemyPtr + ENEMY_CURRENT_COL)
+            enemyLinBucle = PEEK(Byte, enemyPtr + ENEMY_CURRENT_LIN)
+            enemyColIniBucle = PEEK(Byte, enemyPtr + ENEMY_COL_INI)
+            enemyLinIniBucle = PEEK(Byte, enemyPtr + ENEMY_LIN_INI)
+            enemySpeedBucle = PEEK(Byte, enemyPtr + ENEMY_SPEED)
 
             #ifdef SPRITES_COLOR_ENABLED
                 #ifdef ENEMIES_COLOR_ENABLED
-                    if decompressedEnemiesScreen(enemyId, ENEMY_COLOR) then 
-                        colorBucle = decompressedEnemiesScreen(enemyId, ENEMY_COLOR)
+                    if PEEK(Byte, enemyPtr + ENEMY_COLOR) then 
+                        colorBucle = PEEK(Byte, enemyPtr + ENEMY_COLOR)
                     end if
                 #endif
             #endif
@@ -182,7 +240,7 @@ Sub moveEnemies()
 
                         if not enemyLiveBucle Then
                             enemySpeedBucle = enemySpeedBucle + 1
-                            decompressedEnemiesScreen(enemyId, ENEMY_SPEED) = enemySpeedBucle
+                            POKE Byte enemyPtr + ENEMY_SPEED, enemySpeedBucle
                             if enemySpeedBucle < 3 Then 
                                 enemyLiveBucle = -50
                             Else
@@ -190,7 +248,7 @@ Sub moveEnemies()
                             end if
                         end if
 
-                        decompressedEnemiesScreen(enemyId, ENEMY_ALIVE) = enemyLiveBucle
+                        POKE Byte enemyPtr + ENEMY_ALIVE, enemyLiveBucle
                     end if
 
                     ' siempre tiene que tener vida
@@ -198,7 +256,7 @@ Sub moveEnemies()
                 end if
 
                 #ifdef SHOOTING_ENABLED
-                    if bulletPositionX and enemyLiveBucle > 0  then
+                    if bulletPositionX and enemyLiveBucle > 0 then
                         checkEnemyBullet(enemyId)
                     End If
                 #endif
@@ -210,7 +268,7 @@ Sub moveEnemies()
                         if not enemyLiveBucle Then
                             enemyLiveBucle = enemiesInitialLife(enemyId)
                         end if
-                        decompressedEnemiesScreen(enemyId, ENEMY_ALIVE) = enemyLiveBucle
+                        POKE Byte enemyPtr + ENEMY_ALIVE, enemyLiveBucle
                         
                         if enemyModeBucle = ENEMY_MODE_PURSUIT Then
                             enemyColBucle = enemyColIniBucle
@@ -239,9 +297,9 @@ Sub moveEnemies()
                 #endif
             #endif
             
-            'Dim enemySpeedBucle As Byte = decompressedEnemiesScreen(enemyId, ENEMY_SPEED)
-            horizontalDirectionBucle = decompressedEnemiesScreen(enemyId, ENEMY_HORIZONTAL_DIRECTION)
-            verticalDirectionBucle = decompressedEnemiesScreen(enemyId, ENEMY_VERTICAL_DIRECTION)
+            'Dim enemySpeedBucle As Byte = PEEK(Byte, enemyPtr + ENEMY_SPEED)
+            horizontalDirectionBucle = PEEK(Byte, enemyPtr + ENEMY_HORIZONTAL_DIRECTION)
+            verticalDirectionBucle = PEEK(Byte, enemyPtr + ENEMY_VERTICAL_DIRECTION)
             
             #ifdef ENEMIES_SLOW_DOWN
                 If not enemySpeedBucle or (enemySpeedBucle = 1 and (enemiesFrame bAnd 3) <> 3) or (enemySpeedBucle = 2 and (enemiesFrame bAnd 1) = 1) Then
@@ -253,24 +311,15 @@ Sub moveEnemies()
                 End If
             #endif
             
-            enemyColEndBucle = decompressedEnemiesScreen(enemyId, ENEMY_COL_END)
-            enemyLinEndBucle = decompressedEnemiesScreen(enemyId, ENEMY_LIN_END)
+            enemyColEndBucle = PEEK(Byte, enemyPtr + ENEMY_COL_END)
+            enemyLinEndBucle = PEEK(Byte, enemyPtr + ENEMY_LIN_END)
             
             #ifdef ENEMIES_RANDOM_MOVEMENTS
                 #ifdef ENEMIES_PLATFORM_ENABLED
                     if not enemyPlatformBucle and not enemyChangeModeTimer then
-                        if enemyModeBucle < ENEMY_MODE_TRAP_ALL and enemyModeBucle <> ENEMY_MODE_ONEDIRECTION then
-                            If enemyColIniBucle <> enemyColBucle and enemyColEndBucle <> enemyColBucle Then
-                                horizontalDirectionBucle = horizontalDirectionBucle * -1
-                            End If
-
-                            If enemyLinIniBucle <> enemyLinBucle and enemyLinEndBucle <> enemyLinBucle Then
-                                verticalDirectionBucle = verticalDirectionBucle * -1
-                            End If
-                        end if
-                    end if
                 #else
-                    if tile > 16 and enemyModeBucle <> ENEMY_MODE_ONEDIRECTION and not enemyChangeModeTimer then
+                    if not enemyChangeModeTimer then
+                #endif
                         if enemyModeBucle < ENEMY_MODE_TRAP_ALL and enemyModeBucle <> ENEMY_MODE_ONEDIRECTION then
                             If enemyColIniBucle <> enemyColBucle and enemyColEndBucle <> enemyColBucle Then
                                 horizontalDirectionBucle = horizontalDirectionBucle * -1
@@ -281,7 +330,6 @@ Sub moveEnemies()
                             End If
                         end if
                     end if
-                #endif
             #endif
 
             if enemyModeBucle < ENEMY_MODE_PURSUIT Then
@@ -441,11 +489,8 @@ Sub moveEnemies()
             
             ' Is a platform Not an enemy, only 2 frames, 1 direction
             #ifdef SIDE_VIEW
-                #ifdef ENEMIES_PLATFORM_ENABLED
+            #ifdef ENEMIES_PLATFORM_ENABLED
                     If enemyPlatformBucle Then
-                #else
-                    If tileBucle < 17 Then
-                #endif
                     if jumpCurrentKey = jumpStopValue Then
                         If checkPlatformHasProtaOnTop(enemyColBucle, enemyLinBucle) Then
                             #ifdef PLATFORM_MOVEABLE
@@ -489,19 +534,20 @@ Sub moveEnemies()
                     End If
                 End if
             #endif
+            #endif
             
             
             ' se guarda el estado final del enemigo
             'if enemyModeBucle <> 2 And enemyModeBucle <> 3 Then
-            decompressedEnemiesScreen(enemyId, ENEMY_HORIZONTAL_DIRECTION) = horizontalDirectionBucle
-            decompressedEnemiesScreen(enemyId, ENEMY_VERTICAL_DIRECTION) = verticalDirectionBucle
+            POKE Byte enemyPtr + ENEMY_HORIZONTAL_DIRECTION, horizontalDirectionBucle
+            POKE Byte enemyPtr + ENEMY_VERTICAL_DIRECTION, verticalDirectionBucle
             'End if
-            decompressedEnemiesScreen(enemyId, ENEMY_MODE) = enemyModeBucle
+            POKE Byte enemyPtr + ENEMY_MODE, enemyModeBucle
             
             EnemiesFinal:
             
-            decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_COL) = enemyColBucle
-            decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_LIN) = enemyLinBucle
+            POKE Byte enemyPtr + ENEMY_CURRENT_COL, enemyColBucle
+            POKE Byte enemyPtr + ENEMY_CURRENT_LIN, enemyLinBucle
 
             #ifdef ENEMIES_TRAP_ENABLED
             #ifndef ENEMIES_TRAP_SHOW_STATIC
@@ -512,13 +558,12 @@ Sub moveEnemies()
             #endif
 
             #ifdef ENEMIES_SPRITES_ENABLED
-                if decompressedEnemiesScreen(enemyId, ENEMY_SPRITE) and horizontalDirectionBucle = -1 Then tileBucle = tileBucle + 16
+                if PEEK(Byte, enemyPtr + ENEMY_SPRITE) and horizontalDirectionBucle = -1 Then tileBucle = tileBucle + 16
             #else
-                'ENEMY_PLATFORM
                 #ifdef ENEMIES_PLATFORM_ENABLED
                     if not enemyPlatformBucle and horizontalDirectionBucle = -1 Then tileBucle = tileBucle + 16
                 #else
-                    if tileBucle > 16 and horizontalDirectionBucle = -1 Then tileBucle = tileBucle + 16
+                    if horizontalDirectionBucle = -1 Then tileBucle = tileBucle + 16
                 #endif
             #endif
             
@@ -530,9 +575,21 @@ Sub moveEnemies()
                         ' if tileBucle < 17 then Draw2x2Sprite(tileBucle, enemyColBucle, enemyLinBucle)
                         #ifndef BULLET_ENEMIES_LOOK_AT
                             #ifdef SPRITES_COLOR_ENABLED
-                                drawSpriteWithColor(tileBucle, enemyColBucle, enemyLinBucle, colorBucle)
+                                #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
+                                    if not bossInvincible or bossInvincible band 2 then
+                                        drawSpriteWithColor(tileBucle, enemyColBucle, enemyLinBucle, colorBucle)
+                                    end if
+                                #else
+                                    drawSpriteWithColor(tileBucle, enemyColBucle, enemyLinBucle, colorBucle)
+                                #endif
                             #else
-                                Draw2x2Sprite(tileBucle, enemyColBucle, enemyLinBucle)
+                                #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
+                                    if not bossInvincible or bossInvincible band 2 then
+                                        Draw2x2Sprite(tileBucle, enemyColBucle, enemyLinBucle)
+                                    end if
+                                #else
+                                    Draw2x2Sprite(tileBucle, enemyColBucle, enemyLinBucle)
+                                #endif
                             #endif
                         ' #Else
                         '     if tileBucle < 17 then drawSpriteWithColor(tileBucle, enemyColBucle, enemyLinBucle, 6)
@@ -552,17 +609,49 @@ Sub moveEnemies()
                     #endif
                 #endif
                 
-                 'ENEMY_PLATFORM
                 #ifdef ENEMIES_PLATFORM_ENABLED
                     if not enemyPlatformBucle Then
                 #else
-                    if tileBucle > 16 Then
+                    if 1 Then ' sin plataformas: todos son enemigos
                 #endif
                     ' if Not invincible then checkProtaCollision(enemyId, enemyColBucle, enemyLinBucle, enemyLiveBucle)
                     if Not invincible then checkProtaCollision(enemyId)
                     
                     #ifdef BULLET_ENEMIES
-                        if not enemyBullets(enemyId, 0) and decompressedEnemiesScreen(enemyId, ENEMY_SHOOT) then
+                        'if not enemyBulletsTime
+                        #ifdef BULLET_ENEMIES_COOLDOWN
+                        if not PEEK(Byte, enemyBulletPtr + 0) and not enemyShootCooldown(enemyId) and PEEK(Byte, enemyPtr + ENEMY_SHOOT) then
+                        #else
+                        if not PEEK(Byte, enemyBulletPtr + 0) and PEEK(Byte, enemyPtr + ENEMY_SHOOT) then
+                        #endif
+                            #ifdef BULLET_ENEMIES_DIRECTION_AIMED
+                                ' Apuntado: no hace falta estar alineado con el jugador
+                                #ifdef BULLET_ENEMIES_MUST_LOOK
+                                    ' solo si se mueve hacia el lado donde esta el jugador
+                                    if (enemyColBucle < protaX and horizontalDirectionBucle = 1) or (enemyColBucle > protaX and horizontalDirectionBucle = -1) or (enemyLinBucle < protaY and verticalDirectionBucle = 1) or (enemyLinBucle > protaY and verticalDirectionBucle = -1) Then
+                                        enemyShoot(enemyId, 0)
+                                        continue for
+                                    end if
+                                #else
+                                    enemyShoot(enemyId, 0)
+
+                                    #ifdef BULLET_ENEMIES_LOOK_AT
+                                        dim aimLookDirection as ubyte = PEEK(Byte, enemyPtr + ENEMY_TILE) + 1
+                                        
+                                        if enemyColBucle > protaX Then
+                                            aimLookDirection = aimLookDirection + 16
+                                        end if
+
+                                        #ifdef SPRITES_COLOR_ENABLED
+                                            drawSpriteWithColor(aimLookDirection, enemyColBucle, enemyLinBucle, colorBucle)
+                                        #else
+                                            Draw2x2Sprite(aimLookDirection, enemyColBucle, enemyLinBucle)
+                                        #endif
+                                    #endif
+
+                                    continue for
+                                #endif
+                            #endif
                             #ifdef BULLET_ENEMIES_DIRECTION_HORIZONTAL
                                 if enemyLinBucle > (protaY-2) and enemyLinBucle < (protaY+4) Then
                                     #ifndef BULLET_ENEMIES_MUST_LOOK
@@ -570,7 +659,7 @@ Sub moveEnemies()
                                         enemyShoot(enemyId, 1)
                                         
                                         #ifdef BULLET_ENEMIES_LOOK_AT
-                                            dim lookDirection as ubyte = decompressedEnemiesScreen(enemyId, ENEMY_TILE) + 1
+                                            dim lookDirection as ubyte = PEEK(Byte, enemyPtr + ENEMY_TILE) + 1
                                             
                                             if enemyColBucle > protaX Then
                                                 lookDirection = lookDirection + 16
@@ -670,6 +759,9 @@ End Sub
 ' Sub checkProtaCollision(enemyId As Ubyte, enemyX0 As Ubyte, enemyY0 As Ubyte, enemyLive As Ubyte)
 Sub checkProtaCollision(enemyId As Ubyte)
     'If invincible Then Return
+    #ifdef DEMO_MODE_ENABLED
+        if demoActive then return
+    #endif
     
     If (protaX + 2) < enemyColBucle Or protaX > (enemyColBucle + 2) Then Return
     

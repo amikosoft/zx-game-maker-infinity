@@ -43,6 +43,22 @@ def getSpritesBas(tiles, outFolder):
            
     #     f.write("\n")
 
+ULA_PALETTE_SIZE = 64
+
+
+def findUlaPalette(lines):
+    """Paleta ULAplus de un .zxp de ZX-Paintbrush: la linea de 64 valores hexadecimales (las de
+    atributos tienen 32). None si el fichero no la tiene."""
+    for line in lines:
+        values = line.split()
+        if len(values) == ULA_PALETTE_SIZE and all(len(v) == 2 for v in values):
+            try:
+                return [int(v, 16) for v in values]
+            except ValueError:
+                continue
+    return None
+
+
 def getTilesBas(inFile, outFolder, extra=False):
     with open(inFile, 'r') as f:
         lines = f.readlines()
@@ -78,25 +94,12 @@ def getTilesBas(inFile, outFolder, extra=False):
     
     # guardar en color_lineas de la linea 52 a la 57
     color_lines = lines[49:56]
-    ula_line = None
-
     if total_lines == 64:
         color_lines = lines[65:73]
 
-        if len(lines) > 73:
-            ula_line = lines[73]
-    else:
-        if len(lines) > 56:
-            ula_line = lines[56]
-    
-    if ula_line != None:
-        # print(ula_line)
-        ula_colors = []
-
-        for ulacolor in ula_line.strip().split(" "):
-            ula_colors.append(int(ulacolor, 16))
-
-        # print(ula_colors)
+    # paleta ULAplus: la de los tiles (la busca por contenido, no por posicion)
+    ula_colors = findUlaPalette(lines)
+    if ula_colors is not None:
         with open(str(Path(outFolder + "_ulacolors.bas")), "w") as f:
             f.write("OUT 48955,64: OUT 65339,0\n")
             f.write("PAUSE 1\n")

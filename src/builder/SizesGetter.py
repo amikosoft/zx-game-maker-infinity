@@ -16,7 +16,7 @@ class SizesGetter:
     def execute(self):
         sizes = Sizes()
 
-        sizes.BEEP_FX = self.__getFileSize(ASSETS_FOLDER + "fx/fx.tap")
+        sizes.BEEP_FX = self.__getFileSize(OUTPUT_FOLDER + "fx.tap")
         sizes.TITLE_SCREEN = self.__getOutputFileSize("title.scr.zx0")
         sizes.ENDING_SCREEN = self.__getOutputFileSize("ending.scr.zx0")
         sizes.HUD_SCREEN = self.__getOutputFileSize("hud.scr.zx0")
@@ -38,15 +38,20 @@ class SizesGetter:
         sizes.ENEMIES_INITIAL_LIFE_DATA = self.__getOutputFileSize("enemiesInitialLife.bin") if os.path.isfile(OUTPUT_FOLDER + "enemiesInitialLife.bin") else 0
         
         sizes.ENEMIES_SHOOT_DATA = self.__getOutputFileSize("enemyBullets.bin")
+        # modo arcade: posicion de inicio de cada pantalla (solo existe en modo arcade)
+        sizes.ARCADE_START_POSITIONS_DATA = self.__getOutputFileSize("arcadeStartPositions.bin")
         
         sizes.MAPS_DATA = self.__getOutputFileSize("map.bin.zx0")
+        sizes.SPRITES_DATA = self.__getOutputFileSize("sprites.bin")
         
         if self.adventureTexts:
             sizes.TEXTS_COORD_DATA = self.__getOutputFileSize("textsCoord.bin")
             sizes.TEXTS_DATA = self.__getOutputFileSize("texts.bin")
-        
-        if self.useBreakableTile:
-            sizes.BROKEN_TILES_DATA = self.__getOutputFileSize("brokenTiles.bin")
+
+        # titulos de pantalla (banco de textos, detras de los textos de aventura)
+        sizes.SCREEN_TITLES_DATA = self.__getOutputFileSize("screenTitles.bin")
+        # mensajes del HUD (mismo banco, detras de los titulos)
+        sizes.MESSAGES_DATA = self.__getOutputFileSize("messages.bin")
         
         # if self.screenAttrs:
         sizes.SCREEN_ATTRS_DATA = self.__getOutputFileSize("screenAttributes.bin")
@@ -70,6 +75,7 @@ class SizesGetter:
         sizes.CREDITS_SCREEN = self.__getOutputFileSize("credits.scr.zx0") if screenExists("credits") or screenExists("credits_" + self.gameLanguage) else 0
         sizes.REDEFINE_SCREEN = self.__getOutputFileSize("redefine.scr.zx0") if screenExists("redefine") or screenExists("redefine_" + self.gameLanguage) else 0
         sizes.INSTRUCTIONS_SCREEN = self.__getOutputFileSize("instructions.scr.zx0") if screenExists("instructions") or screenExists("instructions_" + self.gameLanguage) else 0
+        sizes.LEVELCOMPLETE_SCREEN = self.__getOutputFileSize("levelcomplete.scr.zx0")
         sizes.HUD2_SCREEN = self.__getOutputFileSize("hud2.scr.zx0") if screenExists("hud2") or screenExists("hud2_" + self.gameLanguage) else 0
         sizes.ADVENTURETEXTS_SCREEN = self.__getOutputFileSize("adventuretexts.scr.zx0") if screenExists("adventuretexts") or screenExists("adventuretexts_" + self.gameLanguage) else 0
             

@@ -16,3 +16,10 @@ src/bin/.Spectral/*
 **/__pycache__/*
 *.gif
 src/boriel/lib/Sprites.zxbas
+boriel_dist
+
+# proyectos: solo se sube el de plantilla (projects/default); el resto son de cada usuario
+projects/*
+!projects/default/
+# versiones cerradas de proyectos (copias locales)
+backups/

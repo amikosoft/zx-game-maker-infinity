@@ -63,24 +63,44 @@
 'Total number of 1x1 defined sprites
 'Total number of 1x1 defined sprites
 
+' balas del protagonista (2 con animacion, 4 sin ella) + 2 frames de la bala enemiga (enemyBullet.zxp)
+' + 4 de la espada (sword.zxp: derecha, izquierda, arriba y abajo)
 #ifdef BULLET_ANIMATION
     #ifdef BULLET_ENEMIES
-        #define TOTAL_1x1_SPRITES 3
+        #ifdef SWORD_ENABLED
+            #define TOTAL_1x1_SPRITES 8
+        #else
+            #define TOTAL_1x1_SPRITES 4
+        #endif
     #else
-        #define TOTAL_1x1_SPRITES 2
+        #ifdef SWORD_ENABLED
+            #define TOTAL_1x1_SPRITES 6
+        #else
+            #define TOTAL_1x1_SPRITES 2
+        #endif
     #endif
 #else
     #ifdef BULLET_ENEMIES
-        #define TOTAL_1x1_SPRITES 5
+        #ifdef SWORD_ENABLED
+            #define TOTAL_1x1_SPRITES 10
+        #else
+            #define TOTAL_1x1_SPRITES 6
+        #endif
     #else
-        #define TOTAL_1x1_SPRITES 4
+        #ifdef SWORD_ENABLED
+            #define TOTAL_1x1_SPRITES 8
+        #else
+            #define TOTAL_1x1_SPRITES 4
+        #endif
     #endif
 #endif
 
 'Total number of 1x2 defined sprites
 '#define TOTAL_1x2_SPRITES 4
 'Total number of 2x2 defined sprites
-#define TOTAL_2x2_SPRITES 48
+#ifndef TOTAL_2x2_SPRITES
+    #define TOTAL_2x2_SPRITES 48
+#endif
 
 'Maximum on-screen 1x1 sprites
 #ifdef BULLET_ENEMIES
@@ -99,7 +119,11 @@
 
 'If defined tiles are merged with OR instead of erased
 'Requires ENABLE_TILES
-#define MERGE_TILES
+' spritesDrawMode = clean_tiles (CLEAN_TILES): sin mezclar, cada celda con tile que pisa un sprite se
+' borra entera y el sprite se dibuja sobre fondo vacio (no hay tiles de primer plano ni mascaras)
+#ifndef CLEAN_TILES
+    #define MERGE_TILES
+#endif
 
 'If defined, this amount of tiles can be changed each gameloop to perform an animation
 'Requires ENABLE_TILES

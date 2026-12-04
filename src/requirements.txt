@@ -5,6 +5,6 @@ zxp2gus
 zxbasic
 skoolkit
 zxtaputils
-customtkinter
+PySide6-Essentials
 pyfiglet
 ffpyplayer

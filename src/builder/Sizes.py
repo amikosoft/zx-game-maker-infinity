@@ -2,6 +2,9 @@ from builder.helper import MEMORY_BANK_SIZE
 
 
 class Sizes:
+    # fx y sprites en el banco del juego (lo decide BinaryFilesToTapMerger). Es atributo de
+    # clase para que no salga en vars() de las instancias, que se usa para recorrer los tamanos.
+
     def __init__(self):
         self.BEEP_FX = 0
         self.TITLE_SCREEN = 0
@@ -24,6 +27,7 @@ class Sizes:
         
         self.ENEMIES_INITIAL_LIFE_DATA = 0
         self.ENEMIES_SHOOT_DATA = 0
+        self.ARCADE_START_POSITIONS_DATA = 0
         
         self.MAPS_DATA = 0
         self.BROKEN_TILES_DATA = 0
@@ -38,8 +42,11 @@ class Sizes:
         self.INSTRUCTIONS_SCREEN = 0
         self.HUD2_SCREEN = 0
         self.ADVENTURETEXTS_SCREEN = 0
+        self.LEVELCOMPLETE_SCREEN = 0
         self.TEXTS_COORD_DATA = 0
         self.TEXTS_DATA = 0
+        self.SCREEN_TITLES_DATA = 0
+        self.MESSAGES_DATA = 0
         self.SCREEN_MUSIC_DATA = 0
         self.SCREEN_ATTRS_DATA = 0
         self.MUSIC_TITLE = 0
@@ -48,6 +55,7 @@ class Sizes:
         self.MUSIC_3 = 0
         self.MUSIC_ENDING = 0
         self.MUSIC_GAMEOVER = 0
+        self.SPRITES_DATA = 0
         
         
     @staticmethod
@@ -139,6 +147,10 @@ class Sizes:
         return "ENEMIES_SHOOT_DATA"
 
     @staticmethod
+    def ARCADE_START_POSITIONS_DATA_STRING():
+        return "ARCADE_START_POSITIONS_DATA"
+
+    @staticmethod
     def DECOMPRESSED_MAP_DATA_STRING():
         return "DECOMPRESSED_MAP_DATA"
     
@@ -146,6 +158,14 @@ class Sizes:
     def TEXTS_DATA_STRING():
         return "TEXTS_DATA"
     
+    @staticmethod
+    def SCREEN_TITLES_DATA_STRING():
+        return "SCREEN_TITLES_DATA"
+
+    @staticmethod
+    def MESSAGES_DATA_STRING():
+        return "MESSAGES_DATA"
+
     @staticmethod
     def TEXTS_COORD_DATA_STRING():
         return "TEXTS_COORD_DATA"
@@ -203,6 +223,10 @@ class Sizes:
         return "ADVENTURETEXTS_SCREEN"
     
     @staticmethod
+    def LEVELCOMPLETE_SCREEN_STRING():
+        return "LEVELCOMPLETE_SCREEN"
+
+    @staticmethod
     def MUSIC_TITLE_STRING():
         return "MUSIC_TITLE"
 
@@ -225,10 +249,14 @@ class Sizes:
     @staticmethod
     def MUSIC_GAMEOVER_STRING():
         return "MUSIC_GAMEOVER"
+
+    @staticmethod
+    def SPRITES_DATA_STRING():
+        return "SPRITES_DATA"
     
     @staticmethod
     def getKeysToMemoryBank():
-        return ["MAPS_DATA", "DECOMPRESSED_MAP_DATA", "BEEP_FX", "TITLE_SCREEN", "ENDING_SCREEN", "HUD_SCREEN", "INTRO_SCREEN", "GAMEOVER_SCREEN", "GAMEMAP_SCREEN", "INSTRUCTIONS_SCREEN", "HUD2_SCREEN", "ADVENTURETEXTS_SCREEN", "CREDITS_SCREEN", "REDEFINE_SCREEN", "MUSIC", "BROKEN_TILES_DATA", "CUSTOM_FONT", "SCREEN_ATTRS", "TEXTS_DATA", "SCREEN_MUSIC", "MUSIC_TITLE", "MUSIC_2", "MUSIC_3", "MUSIC_ENDING", "MUSIC_GAMEOVER", "VTPLAYER"]
+        return ["MAPS_DATA", "DECOMPRESSED_MAP_DATA", "BEEP_FX", "TITLE_SCREEN", "ENDING_SCREEN", "HUD_SCREEN", "INTRO_SCREEN", "GAMEOVER_SCREEN", "GAMEMAP_SCREEN", "INSTRUCTIONS_SCREEN", "HUD2_SCREEN", "ADVENTURETEXTS_SCREEN", "LEVELCOMPLETE_SCREEN", "CREDITS_SCREEN", "REDEFINE_SCREEN", "MUSIC", "BROKEN_TILES_DATA", "CUSTOM_FONT", "SCREEN_ATTRS", "TEXTS_DATA", "SCREEN_TITLES_DATA", "MESSAGES_DATA", "SCREEN_MUSIC", "MUSIC_TITLE", "MUSIC_2", "MUSIC_3", "MUSIC_ENDING", "MUSIC_GAMEOVER", "VTPLAYER", "SPRITES_DATA"]
     
     def printAllSizesByMemoryBankFor128(self, musicEnabled):
 
@@ -243,6 +271,7 @@ class Sizes:
 
             self.ENEMIES_INITIAL_LIFE_DATA_STRING(),
             self.ENEMIES_SHOOT_DATA_STRING(),
+            self.ARCADE_START_POSITIONS_DATA_STRING(),
 
             # self.MAPS_DATA_STRING(),
             # self.DECOMPRESSED_MAP_DATA_STRING(),
@@ -257,52 +286,23 @@ class Sizes:
             self.SCREEN_MUSIC_DATA_STRING(),
             self.SCREEN_ATTRS_DATA_STRING(),
             self.BROKEN_TILES_DATA_STRING(),
-            self.CUSTOM_FONT_STRING()
-        ], "0")
+            self.CUSTOM_FONT_STRING(),
+            self.BEEP_FX_STRING()
+        ], "0 (+ fx)")
 
-        self.__printSizesArraySum([self.TEXTS_DATA_STRING()], "3")
+        self.__printSizesArraySum([self.TEXTS_DATA_STRING(), self.SCREEN_TITLES_DATA_STRING(), self.MESSAGES_DATA_STRING()], "3")
 
-        self.__printSizesArraySum([self.TITLE_SCREEN_STRING(), self.ENDING_SCREEN_STRING(), self.HUD_SCREEN_STRING(), self.GAMEOVER_SCREEN_STRING(), self.GAMEMAP_SCREEN_STRING(), self.CREDITS_SCREEN_STRING(), self.REDEFINE_SCREEN_STRING(), self.INSTRUCTIONS_SCREEN_STRING(), self.HUD2_SCREEN_STRING(), self.ADVENTURETEXTS_SCREEN_STRING(), self.INTRO_SCREEN_STRING()], "7")
+        self.__printSizesArraySum([self.TITLE_SCREEN_STRING(), self.ENDING_SCREEN_STRING(), self.HUD_SCREEN_STRING(), self.GAMEOVER_SCREEN_STRING(), self.GAMEMAP_SCREEN_STRING(), self.CREDITS_SCREEN_STRING(), self.REDEFINE_SCREEN_STRING(), self.INSTRUCTIONS_SCREEN_STRING(), self.LEVELCOMPLETE_SCREEN_STRING(), self.HUD2_SCREEN_STRING(), self.ADVENTURETEXTS_SCREEN_STRING(), self.INTRO_SCREEN_STRING()], "7")
         
         if musicEnabled:
             self.__printSizesArraySum([self.VTPLAYER_STRING(), self.MUSIC_TITLE_STRING(), self.MUSIC_STRING(), self.MUSIC_2_STRING(), self.MUSIC_3_STRING(), self.MUSIC_ENDING_STRING(), self.MUSIC_GAMEOVER_STRING()], "4")
         else:
             self.__printSizesArraySum([self.VTPLAYER_STRING(), self.MUSIC_TITLE_STRING(), self.MUSIC_STRING()], "4")
         
-        self.__printSizesArraySum([self.BEEP_FX_STRING(), self.TEXTS_DATA_STRING()], "6")
+        self.__printSizesArraySum([self.SPRITES_DATA_STRING()], "6 (sprites; 1 en Amstrad)")
 
+        self.__printSizesArraySum([self.MAPS_DATA_STRING()], "1 (mapas; 6 en Amstrad)")
 
-    def printAllSizesByMemoryBankFor48(self):
-        self.__printSizesArraySum([
-            self.SCREEN_OFFSETS_DATA_STRING(),
-            self.SCREEN_OBJECTS_DATA_STRING(),
-            self.SCREENS_WON_DATA_STRING(),
-            self.ENEMIES_DATA_STRING(),
-            self.ENEMIES_IN_SCREEN_OFFSETS_DATA_STRING(),
-            # self.ENEMIES_PER_SCREEN_DATA_STRING(),
-            self.ENEMIES_PER_SCREEN_INITIAL_DATA_STRING(),
-            self.DECOMPRESSED_ENEMIES_SCREEN_DATA_STRING(),
-
-            self.ENEMIES_INITIAL_LIFE_DATA_STRING(),
-            self.ENEMIES_SHOOT_DATA_STRING(),
-
-            self.MAPS_DATA_STRING(),
-            self.TEXTS_COORD_DATA_STRING(),
-            self.TEXTS_DATA_STRING(),
-            self.TILESET_DATA_STRING(),
-            self.ATTR_DATA_STRING(),
-            self.DARKTILESET_DATA_STRING(),
-            self.DARKATTR_DATA_STRING(),
-            self.SCREEN_OBJECTS_INITIAL_DATA_STRING(),
-            self.DAMAGE_TILES_DATA_STRING(),
-            self.ANIMATED_TILES_IN_SCREEN_DATA_STRING(),
-            self.BEEP_FX_STRING(),
-            self.TITLE_SCREEN_STRING(),
-            self.ENDING_SCREEN_STRING(),
-            self.HUD_SCREEN_STRING(),
-            self.SCREEN_ATTRS_DATA_STRING(),
-            self.BROKEN_TILES_DATA_STRING()
-        ], "0")
 
     def __printSizesArraySum(self, sizesArray, name):
         memoryBankSize = 0

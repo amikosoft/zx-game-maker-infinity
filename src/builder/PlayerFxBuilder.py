@@ -1,18 +1,21 @@
 from pathlib import Path
-from configuration.folders import FX_FOLDER, SRC_FOLDER
+import shutil
 import subprocess
 
+from configuration.folders import FX_FOLDER, SRC_FOLDER, OUTPUT_FOLDER
+from builder.BorielTools import findBorielTool
+
+
 class PlayerFxBuilder:
+    """Ensambla el player del beeper (boriel/player.asm) con los fx del proyecto (assets/fx/fx.asm)
+    en output/fx.tap. Se ejecuta en cada compilacion."""
+
     @classmethod
     def build(cls):
-        TAP_PATH = Path('..', FX_FOLDER, 'fx.tap')
         BORIEL_PATH = Path(SRC_FOLDER, 'boriel')
-        
-        try:
-            result = subprocess.run(
-                ["zxbasm", "-t", "-o", str(TAP_PATH), 'player.asm'],
-                cwd=str(BORIEL_PATH)
-            )
-            return result.returncode == 0
-        except Exception:
-            return False
+        TAP_PATH = Path('..', OUTPUT_FOLDER, 'fx.tap')   # relativo a boriel/
+        # player.asm incluye ../output/fx.asm: se copia el del proyecto activo
+        shutil.copy(Path(FX_FOLDER, 'fx.asm'), Path(SRC_FOLDER, OUTPUT_FOLDER, 'fx.asm'))
+        # -f tap: con la 1.x, -t no genera la cabecera TAP (sale un binario sin mas)
+        return subprocess.run([findBorielTool("zxbasm"), "-f", "tap", "-o", str(TAP_PATH), 'player.asm'],
+                              cwd=str(BORIEL_PATH), capture_output=True, text=True)

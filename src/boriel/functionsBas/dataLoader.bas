@@ -1,12 +1,8 @@
 ' Sub loadDataFromTape()
 
-    #ifndef ENABLED_128k
-        load "" CODE ' Load fx
-    #endif
     
     load "" CODE ' Load files
     
-    #ifdef ENABLED_128k
         #ifdef MUSIC_ENABLED
             SetBank(musicBank)
             load "" CODE ' Load vtplayer
@@ -56,6 +52,9 @@
         #ifdef INSTRUCTIONS_SCREEN_ENABLED
             load "" CODE INSTRUCTIONS_SCREEN_ADDRESS ' instructions Screen
         #endif
+        #ifdef LEVELCOMPLETE_SCREEN_ENABLED
+            load "" CODE LEVELCOMPLETE_SCREEN_ADDRESS ' level complete Screen
+        #endif
 
         #ifdef HUD2_SCREEN_ENABLED
             #ifdef SCREEN_HUD2_ENABLED
@@ -69,16 +68,33 @@
             #endif
         #endif
 
-        SetBank(fxBank)
-        
-        load "" CODE BEEP_FX_ADDRESS
+        #ifdef SPRITES_IN_BANK
+            SetBank(spritesBank)
+            load "" CODE SPRITES_DATA_ADDRESS ' sprites (GuSprites)
+        #endif
+
+        SetBank(mapsBank)
         load "" CODE MAPS_DATA_ADDRESS
         
         #ifdef IN_GAME_TEXT_ENABLED    
             SetBank(textsBank)
             load "" CODE TEXTS_DATA_ADDRESS ' texts
         #endif
+
+        #ifdef SCREEN_TITLES_ENABLED
+            #ifndef IN_GAME_TEXT_ENABLED    
+                SetBank(textsBank)
+            #endif
+
+            load "" CODE SCREEN_TITLES_DATA_ADDRESS ' titulos de pantalla
+        #endif
+
+        #ifdef MESSAGES_ENABLED
+            SetBank(textsBank)
+            load "" CODE MESSAGES_DATA_ADDRESS ' mensajes del HUD
+        #endif
         
-        SetBank(gameBank)
-    #endif
+        ' fx al final: el mismo SetBank deja puesto el banco del juego
+        SetBank(gameBank) ' fx al principio del banco del juego
+        load "" CODE BEEP_FX_ADDRESS
 ' End Sub

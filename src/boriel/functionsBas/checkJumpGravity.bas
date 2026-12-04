@@ -1,42 +1,44 @@
 #ifdef SIDE_VIEW
-    Function getNextFrameJumpingFalling() As Ubyte
-        If protaDirection Then
-            Return PROTA_FRAME_JUMP_RIGHT
-        Else
-            Return PROTA_FRAME_JUMP_LEFT
-        End If
-    End Function
+    #include "checkJumpGravityFunctions.bas"
     
-    Function isFalling() As Ubyte
-        If canMoveDown() Then
-            #ifdef JETPACK_FUEL
-                'If pressingUp() Then
-                if verticalAxisKeyPressed = 1 then 
-                    jumpCurrentKey = 0
-                End If
-            #endif
-            Return 1
-        Else
-            If not landed Then
-                landed = 1
-                jumpCurrentKey = jumpStopValue
-                #ifdef JETPACK_FUEL
-                    jumpEnergy = jumpStepsCount
-                    printHud()
-                #endif
-                If protaY bAND 1 Then
-                    protaY = protaY - 1
-                End If
+    ' Function getNextFrameJumpingFalling() As Ubyte
+    '     If protaDirection Then
+    '         Return PROTA_FRAME_JUMP_RIGHT
+    '     Else
+    '         Return PROTA_FRAME_JUMP_LEFT
+    '     End If
+    ' End Function
+    
+    ' Function isFalling() As Ubyte
+    '     If canMoveDown() Then
+    '         #ifdef JETPACK_FUEL
+    '             'If pressingUp() Then
+    '             if verticalAxisKeyPressed = 1 then 
+    '                 jumpCurrentKey = 0
+    '             End If
+    '         #endif
+    '         Return 1
+    '     Else
+    '         If not landed Then
+    '             landed = 1
+    '             jumpCurrentKey = jumpStopValue
+    '             #ifdef JETPACK_FUEL
+    '                 jumpEnergy = jumpStepsCount
+    '                 printHud()
+    '             #endif
+    '             If protaY bAND 1 Then
+    '                 protaY = protaY - 1
+    '             End If
 
-                if protaDirection then
-                    protaTile = FIRST_RUNNING_PROTA_SPRITE_RIGHT
-                else
-                    protaTile = FIRST_RUNNING_PROTA_SPRITE_LEFT
-                end if
-            End If
-            Return 0
-        End If
-    End Function
+    '             if protaDirection then
+    '                 protaTile = FIRST_RUNNING_PROTA_SPRITE_RIGHT
+    '             else
+    '                 protaTile = FIRST_RUNNING_PROTA_SPRITE_LEFT
+    '             end if
+    '         End If
+    '         Return 0
+    '     End If
+    ' End Function
 
     #ifndef JETPACK_FUEL
         #ifdef SCREEN_CENITAL_ENABLED
@@ -50,8 +52,12 @@
             #ifdef SCREEN_CENITAL_ENABLED
                 if screenIsTerrain then
                     ' jumpCurrentKey = jumpStopValue
-                    if protaY >= MAX_SCREEN_BOTTOM then 
-                        moveScreen = 2
+                    if protaY >= MAX_SCREEN_BOTTOM then
+                        #ifdef ARCADE_MODE
+                            protaY = PLAYER_BOUNDS_TOP
+                        #else
+                            moveScreen = 2
+                        #endif
                     end if
                     return
                 end if
@@ -68,14 +74,17 @@
                             jump()
                         #endif
                     #else
-                        moveScreen = 2
+                        #ifdef ARCADE_MODE
+                            ' arcade: al salir por abajo vuelve por arriba de la misma pantalla
+                            protaY = PLAYER_BOUNDS_TOP
+                        #else
+                            moveScreen = 2
+                        #endif
                     #endif
                 Else
                     protaTile = getNextFrameJumpingFalling()
                     
-                    #ifdef JUMP_FALLING_SPRITE
-                        protaTile = protaTile - 2
-                    #endif
+                    protaTile = protaTile + (PROTA_FRAME_FALL_RIGHT - PROTA_FRAME_JUMP_RIGHT) ' mismo frame en la animacion de caida
 
                     #ifndef JETPACK_FUEL
                         #ifndef LOW_GRAVITY
@@ -95,9 +104,9 @@
             End If
             Return
         End If
-        
+
         protaTile = getNextFrameJumpingFalling()
-        
+
         if not (checkProtaTop() or CheckCollision(protaX, protaY + jumpArray(jumpCurrentKey))) Then
             protaY = protaY + jumpArray(jumpCurrentKey)
         End if
@@ -113,8 +122,12 @@
             #ifdef SCREEN_CENITAL_ENABLED
                 if screenIsTerrain then
                     ' jumpCurrentKey = jumpStopValue
-                    if protaY >= MAX_SCREEN_BOTTOM then 
-                        moveScreen = 2
+                    if protaY >= MAX_SCREEN_BOTTOM then
+                        #ifdef ARCADE_MODE
+                            protaY = PLAYER_BOUNDS_TOP
+                        #else
+                            moveScreen = 2
+                        #endif
                     end if
                     return
                 end if
@@ -131,14 +144,17 @@
                             jump()
                         #endif
                     #else
-                        moveScreen = 2
+                        #ifdef ARCADE_MODE
+                            ' arcade: al salir por abajo vuelve por arriba de la misma pantalla
+                            protaY = PLAYER_BOUNDS_TOP
+                        #else
+                            moveScreen = 2
+                        #endif
                     #endif
                 Else
                     protaTile = getNextFrameJumpingFalling()
                     
-                    #ifdef JUMP_FALLING_SPRITE
-                        protaTile = protaTile - 2
-                    #endif
+                    protaTile = protaTile + (PROTA_FRAME_FALL_RIGHT - PROTA_FRAME_JUMP_RIGHT) ' mismo frame en la animacion de caida
                     
                     #ifndef JETPACK_FUEL
                         #ifndef LOW_GRAVITY
@@ -167,12 +183,13 @@
         If verticalAxisKeyPressed = 1 And jumpEnergy > 0 Then
             If Not CheckCollision(protaX, protaY - 1) Then
                 protaY = protaY - 1
-                protaTile = getNextFrameJumpingFalling()
             End If
+
+            protaTile = getNextFrameJumpingFalling()
             jumpCurrentKey = jumpCurrentKey + 1
             jumpEnergy = jumpEnergy - 1
-            PRINT AT 23, 5; TEXT_3_SPACES
-            PRINT AT 23, 5; jumpEnergy
+            PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; TEXT_3_SPACES
+            PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; jumpEnergy
             Return
         End If
         

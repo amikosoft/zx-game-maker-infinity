@@ -1,21 +1,12 @@
 from pathlib import Path
 from builder import helper
-from builder.GenerateShiftedData import GenerateShiftedData
 from builder.GenerateUnshiftedData import GenerateUnshiftedData
 from builder.Charset import CharSet
 from builder.ZXPToSpritesConversor import ZXPToSpritesConversor
 from builder.PreshiftedSpritesWriter import PreshiftedSpritesWriter
+from builder.SpriteMaskGenerator import SpriteMaskGenerator
 
 class ConvertZXPToGuSprites:
-    @staticmethod
-    def preshiftSprites(sprites):
-        preshiftedSprites = []
-        for sprite in sprites:
-            charset = CharSet.createFromSprite(sprite.data, sprite.width // 8, sprite.height // 8)
-            preshiftedSprites.append(GenerateShiftedData.generate(charset))
-        
-        return preshiftedSprites
-    
     @staticmethod
     def unshiftSprites(sprites):
         unshiftedSprites = []
@@ -26,36 +17,109 @@ class ConvertZXPToGuSprites:
         return unshiftedSprites
     
     @staticmethod
-    def convert():
-        output_file = "boriel/lib/Sprites.zxbas"
+    def loadSprites(zxpName):
+        """Sprites de una hoja .zxp del mapa mas las balas (siempre al final)."""
+        sprites = ZXPToSpritesConversor.convert(str(Path(helper.MAP_FOLDER, zxpName)))
 
-        sprites = ZXPToSpritesConversor.convert(str(Path("../assets/map/sprites.zxp")))
-
-        # bulletFile = "../assets/map/bullet.zxp"
-        bulletFile = "../assets/map/bulletOverhead.zxp"
+        # balas del protagonista: 2 (bullet.zxp, con animacion o boomerang) o 4 (bulletOverhead.zxp)
+        bulletFile = str(Path(helper.MAP_FOLDER, "bulletOverhead.zxp"))
         bulletCount = 4
-        
         if helper.getBulletAnimation() == True or helper.getBoomerangEnabled() == True:
             bulletCount = 2
-            bulletFile = "../assets/map/bullet.zxp"
-            if helper.getEnemiesShoot() > 0:
-                bulletCount = 3
-        else:
-            if helper.getEnemiesShoot() > 0:
-                bulletCount = 5
-    
+            bulletFile = str(Path(helper.MAP_FOLDER, "bullet.zxp"))
+        sprites.extend(ZXPToSpritesConversor.convert(bulletFile, bulletCount, 8, 8))
 
-           
-        sprites.extend(ZXPToSpritesConversor.convert(str(Path(bulletFile)), bulletCount, 8, 8))  # Use extend instead of append
+        # bala enemiga: 2 frames de enemyBullet.zxp (alternan al moverse)
+        if helper.getEnemiesShoot() > 0:
+            sprites.extend(ConvertZXPToGuSprites.enemyBulletSprites(bulletFile, bulletCount))
 
-        # ConvertZXPToGuSprites.writeSimple(sprites)
+        # espada: 4 sprites de sword.zxp (derecha, izquierda, arriba y abajo), detras de las balas enemigas
+        if helper.getSwordEnabled():
+            sprites.extend(ConvertZXPToGuSprites.swordSprites())
 
-        preshiftedSprites = ConvertZXPToGuSprites.preshiftSprites(sprites)
+        # GuSprites calcula la entrada del indice de sprites con 8 bits
+        from builder.SpriteSheet import MAX_SPRITES
+        if len(sprites) > MAX_SPRITES:
+            raise ValueError(f"Demasiados sprites: {len(sprites)} (sprites + balas); el maximo es {MAX_SPRITES}")
+        return sprites
+
+    @staticmethod
+    def swordSprites():
+        """Los 4 sprites de la espada (sword.zxp). Si el proyecto no lo tiene, los de bulletOverhead.zxp."""
+        swordFile = Path(helper.MAP_FOLDER, "sword.zxp")
+        if not swordFile.is_file():
+            print("WARNING: sword.zxp not found: using the sprites of bulletOverhead.zxp for the sword")
+            swordFile = Path(helper.MAP_FOLDER, "bulletOverhead.zxp")
+        if ConvertZXPToGuSprites.frames8x8(str(swordFile)) < 4:
+            raise ValueError(swordFile.name + " necesita 4 sprites de 8x8 para la espada (derecha, izquierda, arriba y abajo)")
+        return ZXPToSpritesConversor.convert(str(swordFile), 4, 8, 8)
+
+    @staticmethod
+    def enemyBulletSprites(bulletFile, bulletCount):
+        """Los 2 frames de la bala enemiga. Los proyectos antiguos sin enemyBullet.zxp la tenian detras de
+        las balas del protagonista (un solo frame): se usa ese dos veces."""
+        enemyFile = Path(helper.MAP_FOLDER, "enemyBullet.zxp")
+        if enemyFile.is_file():
+            available = ConvertZXPToGuSprites.frames8x8(str(enemyFile))
+            if available == 0:
+                raise ValueError("enemyBullet.zxp no tiene ningun sprite de 8x8")
+            frames = ZXPToSpritesConversor.convert(str(enemyFile), min(2, available), 8, 8)
+            return (frames * 2)[:2]      # con un solo frame, se repite
+        print("WARNING: enemyBullet.zxp not found: using the enemy bullet of " + Path(bulletFile).name)
+        available = ConvertZXPToGuSprites.frames8x8(bulletFile)
+        if available <= bulletCount:
+            raise ValueError("Falta enemyBullet.zxp (2 sprites de 8x8 para la bala enemiga)")
+        frame = ZXPToSpritesConversor.convert(bulletFile, bulletCount + 1, 8, 8)[-1]
+        return [frame, frame]
+
+    @staticmethod
+    def frames8x8(zxpFile):
+        """Sprites de 8x8 que hay en la primera fila de un .zxp (ancho de las lineas de bits / 8)."""
+        with open(zxpFile, "r") as f:
+            widths = [len(l.strip()) for l in f if l.strip() and set(l.strip()) <= {"0", "1"}]
+        return widths[0] // 8 if widths else 0
+
+    @staticmethod
+    def masksFor(sprites):
+        """Mascaras automaticas (silueta + contorno), mismo formato que los graficos, o None."""
+        if not helper.getSpriteMasks():
+            return None
+        maskSprites = [SpriteMaskGenerator.generate(sprite, outline=True) for sprite in sprites]
+        return ConvertZXPToGuSprites.unshiftSprites(maskSprites)
+
+    @staticmethod
+    def appendAltSprites(sprites_bin, mainSize):
+        """Segundo juego de sprites (sprites_alt.zxp) detras del principal en el banco. Tiene que
+        ocupar lo mismo: el sprite N alternativo esta en la direccion del N + mainSize
+        (SPRITE_BUFFER_BANKED_SIZE), que es lo que suma GuSprites cuando spritesAlt = 1
+        (lo ponen swapScreen y el switcher segun spritesAlternativeMode)."""
+        altFile = Path(helper.MAP_FOLDER, "sprites_alt.zxp")
+        if not altFile.is_file():
+            raise ValueError("Se usan los sprites alternativos (spritesAlternativeMode) pero no existe " + str(altFile))
+        sprites = ConvertZXPToGuSprites.loadSprites("sprites_alt.zxp")
+        graphics = ConvertZXPToGuSprites.unshiftSprites(sprites)
+        data, _offsets = PreshiftedSpritesWriter.bankedData(graphics, ConvertZXPToGuSprites.masksFor(sprites))
+        if len(data) != mainSize:
+            raise ValueError("sprites_alt.zxp tiene que ocupar lo mismo que sprites.zxp (" + str(len(data)) + " bytes frente a " + str(mainSize) + ")")
+        if mainSize + len(data) > helper.MEMORY_BANK_SIZE:
+            raise ValueError("Los dos juegos de sprites no caben en el banco de sprites: " + str(mainSize + len(data)) + " bytes de " + str(helper.MEMORY_BANK_SIZE))
+        with open(sprites_bin, "ab") as f:
+            f.write(data)
+
+    @staticmethod
+    def convert():
+        sprites = ConvertZXPToGuSprites.loadSprites("sprites.zxp")
+
+        # Los sprites se guardan siempre sin prerrotar (STORE_UNSHIFTED_SPRITES, lo pone tiled-build.py).
+        # Los datos van al banco de sprites (ver spritesBank en definitions.bas) y sprites.bas
+        # solo lleva el indice.
+        sprites_bin = helper.OUTPUT_FOLDER + "sprites.bin"
         unshiftedSprites = ConvertZXPToGuSprites.unshiftSprites(sprites)
+        mainSize = PreshiftedSpritesWriter.writeBanked(unshiftedSprites, "boriel/lib/sprites.bas", sprites_bin, masks=ConvertZXPToGuSprites.masksFor(sprites))
 
-        PreshiftedSpritesWriter.write(preshiftedSprites, output_file)
-        PreshiftedSpritesWriter.write(unshiftedSprites, "boriel/lib/sprites.bas")
-    
+        if helper.getSpritesAlt():
+            ConvertZXPToGuSprites.appendAltSprites(sprites_bin, mainSize)
+
     @staticmethod
     def writeSimple(sprites):
         if not sprites or not isinstance(sprites, list):
