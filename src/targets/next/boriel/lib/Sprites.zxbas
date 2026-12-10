@@ -1,0 +1,2054 @@
+'REM --SPRITE SECTION--
+
+asm
+
+SPRITE_BUFFER:
+S00_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 036h, 076h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 001h, 001h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0F4h, 0B4h, 0BCh, 01Ah, 002h, 082h, 004h, 078h
+    DEFB 0C0h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 06Fh, 06Bh, 07Bh, 031h, 080h, 078h, 000h, 0F7h
+    DEFB 01Ch, 014h, 022h, 033h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 040h, 040h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S01_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 007h, 008h, 003h
+    DEFB 01Fh, 036h, 076h, 047h, 063h, 068h, 027h, 010h
+    DEFB 00Fh, 001h, 00Eh, 008h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 038h, 040h, 018h
+    DEFB 0BCh, 0F4h, 0B4h, 0BCh, 01Ah, 002h, 002h, 004h
+    DEFB 078h, 0C0h, 020h, 018h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 001h, 003h, 007h, 004h, 006h, 006h, 002h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 073h, 084h, 031h
+    DEFB 0FBh, 06Fh, 06Bh, 07Bh, 031h, 080h, 070h, 000h
+    DEFB 0F7h, 01Ch, 0E2h, 081h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 080h, 000h, 080h
+    DEFB 0C0h, 040h, 040h, 0C0h, 0A0h, 020h, 020h, 040h
+    DEFB 080h, 000h, 000h, 080h, 000h, 000h, 000h, 000h
+
+S02_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 036h, 076h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 001h, 00Eh, 008h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0F4h, 0B4h, 0BCh, 01Ah, 002h, 082h, 004h, 078h
+    DEFB 0C0h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 06Fh, 06Bh, 07Bh, 031h, 080h, 078h, 000h, 0F7h
+    DEFB 01Ch, 0E4h, 082h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 040h, 040h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S03_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 007h, 008h, 003h
+    DEFB 01Fh, 036h, 076h, 047h, 063h, 068h, 027h, 010h
+    DEFB 00Fh, 001h, 00Eh, 008h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 038h, 040h, 018h
+    DEFB 0BCh, 0F4h, 0B4h, 0BCh, 01Ah, 002h, 002h, 004h
+    DEFB 078h, 0C0h, 020h, 018h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 001h, 003h, 007h, 004h, 006h, 006h, 002h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 073h, 084h, 031h
+    DEFB 0FBh, 06Fh, 06Bh, 07Bh, 031h, 080h, 070h, 000h
+    DEFB 0F7h, 01Ch, 0E2h, 081h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 080h, 000h, 080h
+    DEFB 0C0h, 040h, 040h, 0C0h, 0A0h, 020h, 020h, 040h
+    DEFB 080h, 000h, 000h, 080h, 000h, 000h, 000h, 000h
+
+S04_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 01Ch, 002h, 018h, 03Dh
+    DEFB 02Fh, 02Dh, 03Dh, 058h, 040h, 041h, 020h, 01Eh
+    DEFB 003h, 002h, 004h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 06Ch, 06Eh, 0E2h, 0C6h, 016h, 0E4h, 008h, 0F0h
+    DEFB 080h, 080h, 040h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 000h, 001h, 003h
+    DEFB 002h, 002h, 003h, 005h, 004h, 004h, 002h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0F6h, 0D6h, 0DEh, 08Ch, 001h, 01Eh, 000h, 0EFh
+    DEFB 038h, 028h, 044h, 0CCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S05_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 01Ch, 002h, 018h
+    DEFB 03Dh, 02Fh, 02Dh, 03Dh, 058h, 040h, 040h, 020h
+    DEFB 01Eh, 003h, 004h, 018h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h
+    DEFB 0F8h, 06Ch, 06Eh, 0E2h, 0C6h, 016h, 0E4h, 008h
+    DEFB 0F0h, 080h, 070h, 010h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 001h, 000h, 001h
+    DEFB 003h, 002h, 002h, 003h, 005h, 004h, 004h, 002h
+    DEFB 001h, 000h, 000h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch
+    DEFB 0DFh, 0F6h, 0D6h, 0DEh, 08Ch, 001h, 00Eh, 000h
+    DEFB 0EFh, 038h, 047h, 081h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 080h, 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S06_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 01Ch, 002h, 018h, 03Dh
+    DEFB 02Fh, 02Dh, 03Dh, 058h, 040h, 041h, 020h, 01Eh
+    DEFB 003h, 002h, 004h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 06Ch, 06Eh, 0E2h, 0C6h, 016h, 0E4h, 008h, 0F0h
+    DEFB 080h, 080h, 040h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 000h, 001h, 003h
+    DEFB 002h, 002h, 003h, 005h, 004h, 004h, 002h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0F6h, 0D6h, 0DEh, 08Ch, 001h, 01Eh, 000h, 0EFh
+    DEFB 038h, 028h, 044h, 0CCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S07_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 01Ch, 002h, 018h
+    DEFB 03Dh, 02Fh, 02Dh, 03Dh, 058h, 040h, 040h, 020h
+    DEFB 01Eh, 003h, 004h, 018h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h
+    DEFB 0F8h, 06Ch, 06Eh, 0E2h, 0C6h, 016h, 0E4h, 008h
+    DEFB 0F0h, 080h, 070h, 010h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 001h, 000h, 001h
+    DEFB 003h, 002h, 002h, 003h, 005h, 004h, 004h, 002h
+    DEFB 001h, 000h, 000h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch
+    DEFB 0DFh, 0F6h, 0D6h, 0DEh, 08Ch, 001h, 00Eh, 000h
+    DEFB 0EFh, 038h, 047h, 081h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 080h, 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S08_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 01Ch, 002h, 018h, 03Dh
+    DEFB 03Fh, 03Fh, 03Fh, 07Fh, 07Fh, 07Fh, 03Fh, 01Fh
+    DEFB 002h, 006h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 0FCh, 0FEh, 0FEh, 0FEh, 0FEh, 0FCh, 0F8h, 0F0h
+    DEFB 040h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 000h, 001h, 003h
+    DEFB 003h, 003h, 003h, 007h, 007h, 007h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh
+    DEFB 024h, 064h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 0E0h, 0E0h, 0E0h, 0C0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S09_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 01Ch, 002h, 018h, 03Dh
+    DEFB 03Fh, 03Fh, 03Fh, 07Fh, 07Fh, 07Fh, 03Fh, 01Fh
+    DEFB 002h, 002h, 004h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 0FCh, 0FEh, 0FEh, 0FEh, 0FEh, 0FCh, 0F8h, 0F0h
+    DEFB 040h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 000h, 001h, 003h
+    DEFB 003h, 003h, 003h, 007h, 007h, 007h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh
+    DEFB 024h, 024h, 042h, 0C3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 0E0h, 0E0h, 0E0h, 0C0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S10_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 01Ch, 002h, 018h, 03Dh
+    DEFB 03Fh, 03Fh, 03Fh, 07Fh, 07Fh, 07Fh, 03Fh, 01Fh
+    DEFB 002h, 006h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 0FCh, 0FEh, 0FEh, 0FEh, 0FEh, 0FCh, 0F8h, 0F0h
+    DEFB 040h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 000h, 001h, 003h
+    DEFB 003h, 003h, 003h, 007h, 007h, 007h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh
+    DEFB 024h, 064h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 0E0h, 0E0h, 0E0h, 0C0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S11_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 01Ch, 002h, 018h, 03Dh
+    DEFB 03Fh, 03Fh, 03Fh, 07Fh, 07Fh, 07Fh, 03Fh, 01Fh
+    DEFB 002h, 002h, 004h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 0FCh, 0FEh, 0FEh, 0FEh, 0FEh, 0FCh, 0F8h, 0F0h
+    DEFB 040h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 000h, 001h, 003h
+    DEFB 003h, 003h, 003h, 007h, 007h, 007h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh
+    DEFB 024h, 024h, 042h, 0C3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 0E0h, 0E0h, 0E0h, 0C0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S12_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 035h, 075h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 002h, 006h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0ECh, 0ACh, 0BCh, 01Ah, 002h, 082h, 004h, 0F8h
+    DEFB 040h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 05Eh, 05Ah, 07Bh, 031h, 080h, 078h, 000h, 0FFh
+    DEFB 024h, 064h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 0C0h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S13_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 035h, 075h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 002h, 002h, 004h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0ECh, 0ACh, 0BCh, 01Ah, 002h, 082h, 004h, 0F8h
+    DEFB 040h, 060h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 05Eh, 05Ah, 07Bh, 031h, 080h, 078h, 000h, 0FFh
+    DEFB 024h, 026h, 040h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 0C0h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S14_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 035h, 075h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 002h, 006h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0ECh, 0ACh, 0BCh, 01Ah, 002h, 082h, 004h, 0F8h
+    DEFB 040h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 05Eh, 05Ah, 07Bh, 031h, 080h, 078h, 000h, 0FFh
+    DEFB 024h, 064h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 0C0h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S15_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 035h, 075h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 002h, 002h, 004h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0ECh, 0ACh, 0BCh, 01Ah, 002h, 082h, 004h, 0F8h
+    DEFB 040h, 060h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 05Eh, 05Ah, 07Bh, 031h, 080h, 078h, 000h, 0FFh
+    DEFB 024h, 026h, 040h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 0C0h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S16_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 000h, 003h, 01Fh
+    DEFB 034h, 077h, 047h, 063h, 060h, 020h, 010h, 00Fh
+    DEFB 001h, 002h, 006h, 004h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 0BCh
+    DEFB 0E4h, 0BCh, 0BCh, 01Ah, 042h, 0A2h, 044h, 078h
+    DEFB 0C0h, 040h, 0C0h, 080h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F3h, 000h, 031h, 0FBh
+    DEFB 04Eh, 07Bh, 07Bh, 031h, 004h, 00Ah, 004h, 0F7h
+    DEFB 01Ch, 024h, 06Ch, 048h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 000h, 080h, 0C0h
+    DEFB 040h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S17_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 000h, 003h, 01Fh
+    DEFB 036h, 077h, 047h, 063h, 060h, 021h, 010h, 00Fh
+    DEFB 001h, 002h, 00Ch, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 0BCh
+    DEFB 070h, 0BCh, 0BCh, 01Ah, 002h, 0E2h, 004h, 078h
+    DEFB 0C0h, 040h, 040h, 080h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F3h, 000h, 031h, 0FBh
+    DEFB 067h, 07Bh, 07Bh, 031h, 000h, 01Eh, 000h, 0F7h
+    DEFB 01Ch, 024h, 0C4h, 008h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 000h, 080h, 0C0h
+    DEFB 000h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S18_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 03Dh
+    DEFB 027h, 03Dh, 03Dh, 058h, 042h, 045h, 022h, 01Eh
+    DEFB 003h, 002h, 003h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 000h, 0C0h, 0F8h
+    DEFB 02Ch, 0EEh, 0E2h, 0C6h, 006h, 004h, 008h, 0F0h
+    DEFB 080h, 040h, 060h, 020h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 000h, 001h, 003h
+    DEFB 002h, 003h, 003h, 005h, 004h, 004h, 002h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CFh, 000h, 08Ch, 0DFh
+    DEFB 072h, 0DEh, 0DEh, 08Ch, 020h, 050h, 020h, 0EFh
+    DEFB 038h, 024h, 036h, 012h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S19_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 03Dh
+    DEFB 00Eh, 03Dh, 03Dh, 058h, 040h, 047h, 020h, 01Eh
+    DEFB 003h, 002h, 002h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 000h, 0C0h, 0F8h
+    DEFB 06Ch, 0EEh, 0E2h, 0C6h, 006h, 084h, 008h, 0F0h
+    DEFB 080h, 040h, 030h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 000h, 001h, 003h
+    DEFB 000h, 003h, 003h, 005h, 004h, 004h, 002h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CFh, 000h, 08Ch, 0DFh
+    DEFB 0E6h, 0DEh, 0DEh, 08Ch, 000h, 078h, 000h, 0EFh
+    DEFB 038h, 024h, 023h, 010h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S20_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 000h, 003h, 01Fh
+    DEFB 037h, 076h, 046h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 001h, 001h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 0BCh
+    DEFB 0FCh, 0B4h, 0B4h, 01Ah, 002h, 082h, 004h, 078h
+    DEFB 0C0h, 020h, 090h, 0D8h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F3h, 000h, 031h, 0FBh
+    DEFB 07Fh, 06Bh, 06Bh, 031h, 080h, 078h, 000h, 0F7h
+    DEFB 01Ch, 012h, 009h, 00Dh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 000h, 080h, 0C0h
+    DEFB 0C0h, 040h, 040h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 080h, 000h, 000h, 000h, 000h
+
+S21_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 000h, 003h, 01Fh
+    DEFB 034h, 074h, 044h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 001h, 001h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 0BCh
+    DEFB 0E4h, 0A4h, 0A4h, 01Ah, 002h, 082h, 004h, 078h
+    DEFB 0C0h, 020h, 090h, 0D8h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F3h, 000h, 031h, 0FBh
+    DEFB 04Eh, 04Ah, 04Ah, 031h, 080h, 078h, 000h, 0F7h
+    DEFB 01Ch, 012h, 009h, 00Dh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 000h, 080h, 0C0h
+    DEFB 040h, 040h, 040h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 080h, 000h, 000h, 000h, 000h
+
+S22_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 03Dh
+    DEFB 03Fh, 02Dh, 02Dh, 058h, 040h, 041h, 020h, 01Eh
+    DEFB 003h, 004h, 009h, 01Bh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 000h, 0C0h, 0F8h
+    DEFB 0ECh, 06Eh, 062h, 0C6h, 016h, 0E4h, 008h, 0F0h
+    DEFB 080h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 000h, 001h, 003h
+    DEFB 003h, 002h, 002h, 005h, 004h, 004h, 002h, 001h
+    DEFB 000h, 000h, 000h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CFh, 000h, 08Ch, 0DFh
+    DEFB 0FEh, 0D6h, 0D6h, 08Ch, 001h, 01Eh, 000h, 0EFh
+    DEFB 038h, 048h, 090h, 0B0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S23_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 000h, 018h, 03Dh
+    DEFB 027h, 025h, 025h, 058h, 040h, 041h, 020h, 01Eh
+    DEFB 003h, 004h, 009h, 01Bh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 000h, 0C0h, 0F8h
+    DEFB 02Ch, 02Eh, 022h, 0C6h, 016h, 0E4h, 008h, 0F0h
+    DEFB 080h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 000h, 001h, 003h
+    DEFB 002h, 002h, 002h, 005h, 004h, 004h, 002h, 001h
+    DEFB 000h, 000h, 000h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CFh, 000h, 08Ch, 0DFh
+    DEFB 072h, 052h, 052h, 08Ch, 001h, 01Eh, 000h, 0EFh
+    DEFB 038h, 048h, 090h, 0B0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S24_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 036h, 076h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 001h, 001h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0F4h, 0B4h, 0BCh, 01Ah, 002h, 082h, 004h, 078h
+    DEFB 0C0h, 05Eh, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 06Fh, 06Bh, 07Bh, 031h, 080h, 078h, 000h, 0F7h
+    DEFB 01Ch, 015h, 022h, 033h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 040h, 040h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 0E0h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S25_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 01Ch, 002h, 018h, 03Dh
+    DEFB 02Fh, 02Dh, 03Dh, 058h, 040h, 041h, 020h, 01Eh
+    DEFB 003h, 07Ah, 004h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 06Ch, 06Eh, 0E2h, 0C6h, 016h, 0E4h, 008h, 0F0h
+    DEFB 080h, 080h, 040h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 000h, 001h, 003h
+    DEFB 002h, 002h, 003h, 005h, 004h, 004h, 002h, 001h
+    DEFB 000h, 007h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0F6h, 0D6h, 0DEh, 08Ch, 001h, 01Eh, 000h, 0EFh
+    DEFB 038h, 0A8h, 044h, 0CCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 020h, 060h, 060h, 040h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S26_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 09Ch, 082h, 098h, 0BDh
+    DEFB 0BFh, 0BFh, 03Fh, 07Fh, 07Fh, 07Fh, 03Fh, 01Fh
+    DEFB 002h, 006h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 010h, 0C0h, 0F8h
+    DEFB 0FCh, 0FEh, 0FEh, 0FEh, 0FEh, 0FCh, 0F8h, 0F0h
+    DEFB 040h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 009h, 008h, 009h, 00Bh
+    DEFB 00Bh, 00Bh, 003h, 007h, 007h, 007h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0CEh, 021h, 08Ch, 0DFh
+    DEFB 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh, 0FFh
+    DEFB 024h, 064h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 0E0h, 0E0h, 0E0h, 0E0h, 0C0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S27_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 035h, 075h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 002h, 006h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0ECh, 0ACh, 0BCh, 01Ah, 002h, 082h, 004h, 0F8h
+    DEFB 042h, 042h, 022h, 032h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 05Eh, 05Ah, 07Bh, 031h, 080h, 078h, 000h, 0FFh
+    DEFB 024h, 064h, 002h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 0C0h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 020h, 020h, 020h, 020h, 000h, 000h, 000h, 000h
+
+S28_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 003h, 01Fh
+    DEFB 035h, 075h, 047h, 063h, 068h, 027h, 010h, 00Fh
+    DEFB 001h, 001h, 002h, 006h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 018h, 0BCh
+    DEFB 0ECh, 0ACh, 0BCh, 01Ah, 002h, 082h, 004h, 078h
+    DEFB 0C0h, 040h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 007h, 004h, 006h, 006h, 002h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 031h, 0FBh
+    DEFB 05Eh, 05Ah, 07Bh, 031h, 080h, 078h, 000h, 0F7h
+    DEFB 01Ch, 014h, 022h, 063h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 080h, 0C0h
+    DEFB 0C0h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S29_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 007h, 008h, 000h, 003h
+    DEFB 01Fh, 035h, 075h, 047h, 063h, 068h, 027h, 010h
+    DEFB 00Fh, 001h, 002h, 006h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 040h, 000h, 018h
+    DEFB 0BCh, 0ECh, 0ACh, 0BCh, 01Ah, 002h, 002h, 004h
+    DEFB 078h, 0C0h, 020h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 001h, 003h, 007h, 004h, 006h, 006h, 002h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 073h, 084h, 000h, 031h
+    DEFB 0FBh, 05Eh, 05Ah, 07Bh, 031h, 080h, 070h, 000h
+    DEFB 0F7h, 01Ch, 022h, 063h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 000h, 000h, 080h
+    DEFB 0C0h, 0C0h, 0C0h, 0C0h, 0A0h, 020h, 020h, 040h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S30_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 003h, 00Ch
+    DEFB 010h, 010h, 013h, 010h, 008h, 008h, 0A9h, 048h
+    DEFB 044h, 024h, 026h, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 080h, 060h
+    DEFB 010h, 010h, 090h, 010h, 008h, 008h, 048h, 008h
+    DEFB 004h, 004h, 004h, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 001h, 001h, 001h, 001h, 000h, 000h, 00Ah, 004h
+    DEFB 004h, 002h, 002h, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 038h, 0C6h
+    DEFB 001h, 001h, 039h, 001h, 080h, 080h, 094h, 080h
+    DEFB 040h, 040h, 060h, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 080h, 080h, 080h
+    DEFB 040h, 040h, 040h, 0F0h, 000h, 000h, 000h, 000h
+
+S31_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 000h, 000h, 000h
+    DEFB 000h, 070h, 0D0h, 0B1h, 0E7h, 084h, 047h, 020h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 00Ch, 094h, 09Ch, 0A0h, 046h
+    DEFB 00Ch, 008h, 020h, 020h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 000h, 000h, 000h
+    DEFB 000h, 007h, 00Dh, 00Bh, 00Eh, 008h, 004h, 002h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 010h, 079h, 049h, 07Ah, 004h
+    DEFB 000h, 000h, 002h, 002h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 0C0h, 040h, 0C0h, 000h, 060h
+    DEFB 0C0h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S32_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0C9h, 089h, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FEh, 0FEh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 00Bh, 04Bh, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 087h
+    DEFB 03Fh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 090h, 094h, 084h, 0CEh, 07Fh, 087h, 0FFh, 008h
+    DEFB 0E3h, 0EBh, 0DDh, 0CCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 0B0h, 0B0h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S33_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0F8h, 0F7h, 0FCh
+    DEFB 0E0h, 0C9h, 089h, 0B8h, 09Ch, 097h, 0D8h, 0EFh
+    DEFB 0F0h, 0FEh, 0F1h, 0F7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0C7h, 0BFh, 0E7h
+    DEFB 043h, 00Bh, 04Bh, 043h, 0E5h, 0FDh, 0FDh, 0FBh
+    DEFB 087h, 03Fh, 0DFh, 0E7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Fh
+    DEFB 00Eh, 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 08Ch, 07Bh, 0CEh
+    DEFB 004h, 090h, 094h, 084h, 0CEh, 07Fh, 08Fh, 0FFh
+    DEFB 008h, 0E3h, 01Dh, 07Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 070h, 0F0h, 070h
+    DEFB 030h, 0B0h, 0B0h, 030h, 050h, 0D0h, 0D0h, 0B0h
+    DEFB 070h, 0F0h, 0F0h, 070h, 000h, 000h, 000h, 000h
+
+S34_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0C9h, 089h, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FEh, 0FEh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 00Bh, 04Bh, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 087h
+    DEFB 03Fh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 090h, 094h, 084h, 0CEh, 07Fh, 087h, 0FFh, 008h
+    DEFB 0E3h, 0EBh, 0DDh, 0CCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 0B0h, 0B0h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S35_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0F8h, 0F7h, 0FCh
+    DEFB 0E0h, 0C9h, 089h, 0B8h, 09Ch, 097h, 0D8h, 0EFh
+    DEFB 0F0h, 0FEh, 0F1h, 0F7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0C7h, 0BFh, 0E7h
+    DEFB 043h, 00Bh, 04Bh, 043h, 0E5h, 0FDh, 0FDh, 0FBh
+    DEFB 087h, 03Fh, 0DFh, 0E7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Fh
+    DEFB 00Eh, 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 08Ch, 07Bh, 0CEh
+    DEFB 004h, 090h, 094h, 084h, 0CEh, 07Fh, 08Fh, 0FFh
+    DEFB 008h, 0E3h, 01Dh, 07Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 070h, 0F0h, 070h
+    DEFB 030h, 0B0h, 0B0h, 030h, 050h, 0D0h, 0D0h, 0B0h
+    DEFB 070h, 0F0h, 0F0h, 070h, 000h, 000h, 000h, 000h
+
+S36_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0D0h, 0D2h, 0C2h, 0A7h, 0BFh, 0BEh, 0DFh, 0E1h
+    DEFB 0FCh, 0FDh, 0FBh, 0F3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 093h, 091h, 01Dh, 039h, 0E9h, 01Bh, 0F7h, 00Fh
+    DEFB 07Fh, 07Fh, 0BFh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Dh, 00Dh, 00Ch, 00Ah, 00Bh, 00Bh, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 009h, 029h, 021h, 073h, 0FEh, 0E1h, 0FFh, 010h
+    DEFB 0C7h, 0D7h, 0BBh, 033h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S37_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0E3h, 0FDh, 0E7h
+    DEFB 0C2h, 0D0h, 0D2h, 0C2h, 0A7h, 0BFh, 0BFh, 0DFh
+    DEFB 0E1h, 0FCh, 0FBh, 0E7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 01Fh, 0EFh, 03Fh
+    DEFB 007h, 093h, 091h, 01Dh, 039h, 0E9h, 01Bh, 0F7h
+    DEFB 00Fh, 07Fh, 08Fh, 0EFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Eh, 00Fh, 00Eh
+    DEFB 00Ch, 00Dh, 00Dh, 00Ch, 00Ah, 00Bh, 00Bh, 00Dh
+    DEFB 00Eh, 00Fh, 00Fh, 00Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 031h, 0DEh, 073h
+    DEFB 020h, 009h, 029h, 021h, 073h, 0FEh, 0F1h, 0FFh
+    DEFB 010h, 0C7h, 0B8h, 07Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 0F0h
+    DEFB 070h, 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S38_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0D0h, 0D2h, 0C2h, 0A7h, 0BFh, 0BEh, 0DFh, 0E1h
+    DEFB 0FCh, 0FDh, 0FBh, 0F3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 093h, 091h, 01Dh, 039h, 0E9h, 01Bh, 0F7h, 00Fh
+    DEFB 07Fh, 07Fh, 0BFh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Dh, 00Dh, 00Ch, 00Ah, 00Bh, 00Bh, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 009h, 029h, 021h, 073h, 0FEh, 0E1h, 0FFh, 010h
+    DEFB 0C7h, 0D7h, 0BBh, 033h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S39_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0E3h, 0FDh, 0E7h
+    DEFB 0C2h, 0D0h, 0D2h, 0C2h, 0A7h, 0BFh, 0BFh, 0DFh
+    DEFB 0E1h, 0FCh, 0FBh, 0E7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 01Fh, 0EFh, 03Fh
+    DEFB 007h, 093h, 091h, 01Dh, 039h, 0E9h, 01Bh, 0F7h
+    DEFB 00Fh, 07Fh, 08Fh, 0EFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Eh, 00Fh, 00Eh
+    DEFB 00Ch, 00Dh, 00Dh, 00Ch, 00Ah, 00Bh, 00Bh, 00Dh
+    DEFB 00Eh, 00Fh, 00Fh, 00Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 031h, 0DEh, 073h
+    DEFB 020h, 009h, 029h, 021h, 073h, 0FEh, 0F1h, 0FFh
+    DEFB 010h, 0C7h, 0B8h, 07Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 0F0h
+    DEFB 070h, 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S40_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0C0h, 0C0h, 0C0h, 080h, 080h, 080h, 0C0h, 0E0h
+    DEFB 0FDh, 0F9h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 003h, 001h, 001h, 001h, 001h, 003h, 007h, 00Fh
+    DEFB 0BFh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Ch, 00Ch, 00Ch, 008h, 008h, 008h, 00Ch, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0DBh, 09Bh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 010h, 010h, 010h, 030h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S41_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0C0h, 0C0h, 0C0h, 080h, 080h, 080h, 0C0h, 0E0h
+    DEFB 0FDh, 0FDh, 0FBh, 0F3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 003h, 001h, 001h, 001h, 001h, 003h, 007h, 00Fh
+    DEFB 0BFh, 09Fh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Ch, 00Ch, 00Ch, 008h, 008h, 008h, 00Ch, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0DBh, 0D9h, 0BFh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 010h, 010h, 010h, 030h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S42_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0C0h, 0C0h, 0C0h, 080h, 080h, 080h, 0C0h, 0E0h
+    DEFB 0FDh, 0F9h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 003h, 001h, 001h, 001h, 001h, 003h, 007h, 00Fh
+    DEFB 0BFh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Ch, 00Ch, 00Ch, 008h, 008h, 008h, 00Ch, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0DBh, 09Bh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 010h, 010h, 010h, 030h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S43_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0C0h, 0C0h, 0C0h, 080h, 080h, 080h, 0C0h, 0E0h
+    DEFB 0FDh, 0FDh, 0FBh, 0F3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 003h, 001h, 001h, 001h, 001h, 003h, 007h, 00Fh
+    DEFB 0BFh, 09Fh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Ch, 00Ch, 00Ch, 008h, 008h, 008h, 00Ch, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0DBh, 0D9h, 0BFh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 010h, 010h, 010h, 030h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S44_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0CAh, 08Ah, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FDh, 0F9h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 013h, 053h, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 007h
+    DEFB 0BFh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 0A1h, 0A5h, 084h, 0CEh, 07Fh, 087h, 0FFh, 000h
+    DEFB 0DBh, 09Bh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 030h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S45_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0CAh, 08Ah, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FDh, 0FDh, 0FBh, 0F3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 013h, 053h, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 007h
+    DEFB 0BFh, 09Fh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 0A1h, 0A5h, 084h, 0CEh, 07Fh, 087h, 0FFh, 000h
+    DEFB 0DBh, 0D9h, 0BFh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 030h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S46_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0CAh, 08Ah, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FDh, 0F9h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 013h, 053h, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 007h
+    DEFB 0BFh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 0A1h, 0A5h, 084h, 0CEh, 07Fh, 087h, 0FFh, 000h
+    DEFB 0DBh, 09Bh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 030h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S47_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0CAh, 08Ah, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FDh, 0FDh, 0FBh, 0F3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 013h, 053h, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 007h
+    DEFB 0BFh, 09Fh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 0A1h, 0A5h, 084h, 0CEh, 07Fh, 087h, 0FFh, 000h
+    DEFB 0DBh, 0D9h, 0BFh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 030h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S48_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0FFh, 0FCh, 0E0h
+    DEFB 0CBh, 088h, 0B8h, 09Ch, 09Fh, 0DFh, 0EFh, 0F0h
+    DEFB 0FEh, 0FDh, 0F9h, 0FBh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 043h
+    DEFB 01Bh, 043h, 043h, 0E5h, 0BDh, 05Dh, 0BBh, 087h
+    DEFB 03Fh, 0BFh, 03Fh, 07Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 0FFh, 0CEh, 004h
+    DEFB 0B1h, 084h, 084h, 0CEh, 0FBh, 0F5h, 0FBh, 008h
+    DEFB 0E3h, 0DBh, 093h, 0B7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0F0h, 070h, 030h
+    DEFB 0B0h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S49_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0FFh, 0FCh, 0E0h
+    DEFB 0CBh, 088h, 0B8h, 09Ch, 09Fh, 0DFh, 0EFh, 0F0h
+    DEFB 0FEh, 0FDh, 0F9h, 0FBh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 043h
+    DEFB 01Bh, 043h, 043h, 0E5h, 0BDh, 05Dh, 0BBh, 087h
+    DEFB 03Fh, 0BFh, 03Fh, 07Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 0FFh, 0CEh, 004h
+    DEFB 0B1h, 084h, 084h, 0CEh, 0FBh, 0F5h, 0FBh, 008h
+    DEFB 0E3h, 0DBh, 093h, 0B7h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0F0h, 070h, 030h
+    DEFB 0B0h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S50_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 0C2h
+    DEFB 0D8h, 0C2h, 0C2h, 0A7h, 0BDh, 0BAh, 0DDh, 0E1h
+    DEFB 0FCh, 0FDh, 0FCh, 0FEh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 0FFh, 03Fh, 007h
+    DEFB 0D3h, 011h, 01Dh, 039h, 0F9h, 0FBh, 0F7h, 00Fh
+    DEFB 07Fh, 0BFh, 09Fh, 0DFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 00Fh, 00Eh, 00Ch
+    DEFB 00Dh, 00Ch, 00Ch, 00Ah, 00Bh, 00Bh, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0FFh, 073h, 020h
+    DEFB 08Dh, 021h, 021h, 073h, 0DFh, 0AFh, 0DFh, 010h
+    DEFB 0C7h, 0DBh, 0C9h, 0EDh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S51_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 0C2h
+    DEFB 0D8h, 0C2h, 0C2h, 0A7h, 0BDh, 0BAh, 0DDh, 0E1h
+    DEFB 0FCh, 0FDh, 0FCh, 0FEh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 0FFh, 03Fh, 007h
+    DEFB 0D3h, 011h, 01Dh, 039h, 0F9h, 0FBh, 0F7h, 00Fh
+    DEFB 07Fh, 0BFh, 09Fh, 0DFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 00Fh, 00Eh, 00Ch
+    DEFB 00Dh, 00Ch, 00Ch, 00Ah, 00Bh, 00Bh, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0FFh, 073h, 020h
+    DEFB 08Dh, 021h, 021h, 073h, 0DFh, 0AFh, 0DFh, 010h
+    DEFB 0C7h, 0DBh, 0C9h, 0EDh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S52_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0FFh, 0FCh, 0E0h
+    DEFB 0C8h, 089h, 0B9h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FEh, 0FEh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 043h
+    DEFB 003h, 04Bh, 04Bh, 0E5h, 0FDh, 07Dh, 0FBh, 087h
+    DEFB 03Fh, 0DFh, 06Fh, 027h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 0FFh, 0CEh, 004h
+    DEFB 080h, 094h, 094h, 0CEh, 07Fh, 087h, 0FFh, 008h
+    DEFB 0E3h, 0EDh, 0F6h, 0F2h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0F0h, 070h, 030h
+    DEFB 030h, 0B0h, 0B0h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 070h, 000h, 000h, 000h, 000h
+
+S53_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0FFh, 0FCh, 0E0h
+    DEFB 0C8h, 089h, 0B9h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FEh, 0FEh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 043h
+    DEFB 003h, 04Bh, 04Bh, 0E5h, 0FDh, 07Dh, 0FBh, 087h
+    DEFB 03Fh, 0DFh, 06Fh, 027h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 0FFh, 0CEh, 004h
+    DEFB 080h, 094h, 094h, 0CEh, 07Fh, 087h, 0FFh, 008h
+    DEFB 0E3h, 0EDh, 0F6h, 0F2h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0F0h, 070h, 030h
+    DEFB 030h, 0B0h, 0B0h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 070h, 000h, 000h, 000h, 000h
+
+S54_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 0C2h
+    DEFB 0C0h, 0D2h, 0D2h, 0A7h, 0BFh, 0BEh, 0DFh, 0E1h
+    DEFB 0FCh, 0FBh, 0F6h, 0E4h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 0FFh, 03Fh, 007h
+    DEFB 013h, 091h, 09Dh, 039h, 0E9h, 01Bh, 0F7h, 00Fh
+    DEFB 07Fh, 07Fh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 00Fh, 00Eh, 00Ch
+    DEFB 00Ch, 00Dh, 00Dh, 00Ah, 00Bh, 00Bh, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0FFh, 073h, 020h
+    DEFB 001h, 029h, 029h, 073h, 0FEh, 0E1h, 0FFh, 010h
+    DEFB 0C7h, 0B7h, 06Fh, 04Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S55_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0C3h, 0FFh, 0E7h, 0C2h
+    DEFB 0C0h, 0D2h, 0D2h, 0A7h, 0BFh, 0BEh, 0DFh, 0E1h
+    DEFB 0FCh, 0FBh, 0F6h, 0E4h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 0FFh, 03Fh, 007h
+    DEFB 013h, 091h, 09Dh, 039h, 0E9h, 01Bh, 0F7h, 00Fh
+    DEFB 07Fh, 07Fh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 00Fh, 00Eh, 00Ch
+    DEFB 00Ch, 00Dh, 00Dh, 00Ah, 00Bh, 00Bh, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Eh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0FFh, 073h, 020h
+    DEFB 001h, 029h, 029h, 073h, 0FEh, 0E1h, 0FFh, 010h
+    DEFB 0C7h, 0B7h, 06Fh, 04Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S56_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0C9h, 089h, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FEh, 0FEh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 00Bh, 04Bh, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 087h
+    DEFB 03Fh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 090h, 094h, 084h, 0CEh, 07Fh, 087h, 0FFh, 008h
+    DEFB 0E3h, 0EBh, 0DDh, 0CCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 0B0h, 0B0h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S57_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0D0h, 0D2h, 0C2h, 0A7h, 0BFh, 0BEh, 0DFh, 0E1h
+    DEFB 0FCh, 0FDh, 0FBh, 0F3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 093h, 091h, 01Dh, 039h, 0E9h, 01Bh, 0F7h, 00Fh
+    DEFB 07Fh, 07Fh, 0BFh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Dh, 00Dh, 00Ch, 00Ah, 00Bh, 00Bh, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 009h, 029h, 021h, 073h, 0FEh, 0E1h, 0FFh, 010h
+    DEFB 0C7h, 0D7h, 0BBh, 033h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 0D0h, 090h, 090h, 0B0h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S58_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0E3h, 0FDh, 0E7h, 0C2h
+    DEFB 0C0h, 0C0h, 0C0h, 080h, 080h, 080h, 0C0h, 0E0h
+    DEFB 0FDh, 0F9h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 0EFh, 03Fh, 007h
+    DEFB 003h, 001h, 001h, 001h, 001h, 003h, 007h, 00Fh
+    DEFB 0BFh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Eh, 00Fh, 00Eh, 00Ch
+    DEFB 00Ch, 00Ch, 00Ch, 008h, 008h, 008h, 00Ch, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 031h, 0DEh, 073h, 020h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0DBh, 09Bh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 070h
+    DEFB 030h, 010h, 010h, 010h, 010h, 030h, 070h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S59_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0CAh, 08Ah, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FDh, 0F9h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 013h, 053h, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 007h
+    DEFB 0BFh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 0A1h, 0A5h, 084h, 0CEh, 07Fh, 087h, 0FFh, 000h
+    DEFB 0DBh, 09Bh, 0FDh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 030h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S60_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FCh, 0E0h
+    DEFB 0CAh, 08Ah, 0B8h, 09Ch, 097h, 0D8h, 0EFh, 0F0h
+    DEFB 0FEh, 0FEh, 0FDh, 0F9h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0E7h, 043h
+    DEFB 013h, 053h, 043h, 0E5h, 0FDh, 07Dh, 0FBh, 087h
+    DEFB 03Fh, 0BFh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Eh
+    DEFB 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh, 00Fh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0CEh, 004h
+    DEFB 0A1h, 0A5h, 084h, 0CEh, 07Fh, 087h, 0FFh, 008h
+    DEFB 0E3h, 0EBh, 0DDh, 09Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 070h, 030h
+    DEFB 030h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h, 070h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S61_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 0F7h, 0FFh, 0FCh
+    DEFB 0E0h, 0CAh, 08Ah, 0B8h, 09Ch, 097h, 0D8h, 0EFh
+    DEFB 0F0h, 0FEh, 0FDh, 0F9h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C7h, 0BFh, 0FFh, 0E7h
+    DEFB 043h, 013h, 053h, 043h, 0E5h, 0FDh, 0FDh, 0FBh
+    DEFB 087h, 03Fh, 0DFh, 0CFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Fh
+    DEFB 00Eh, 00Ch, 008h, 00Bh, 009h, 009h, 00Dh, 00Eh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 08Ch, 07Bh, 0FFh, 0CEh
+    DEFB 004h, 0A1h, 0A5h, 084h, 0CEh, 07Fh, 08Fh, 0FFh
+    DEFB 008h, 0E3h, 0DDh, 09Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 070h, 0F0h, 0F0h, 070h
+    DEFB 030h, 030h, 030h, 030h, 050h, 0D0h, 0D0h, 0B0h
+    DEFB 070h, 0F0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S62_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0FFh, 0FCh, 0F3h
+    DEFB 0EFh, 0EFh, 0ECh, 0EFh, 0F7h, 0F7h, 056h, 0B7h
+    DEFB 0BBh, 0DBh, 0D9h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0FFh, 07Fh, 09Fh
+    DEFB 0EFh, 0EFh, 06Fh, 0EFh, 0F7h, 0F7h, 0B7h, 0F7h
+    DEFB 0FBh, 0FBh, 0FBh, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh, 00Fh
+    DEFB 00Eh, 00Eh, 00Eh, 00Eh, 00Fh, 00Fh, 005h, 00Bh
+    DEFB 00Bh, 00Dh, 00Dh, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0FFh, 0C7h, 039h
+    DEFB 0FEh, 0FEh, 0C6h, 0FEh, 07Fh, 07Fh, 06Bh, 07Fh
+    DEFB 0BFh, 0BFh, 09Fh, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 0F0h, 070h, 070h, 070h, 070h
+    DEFB 0B0h, 0B0h, 0B0h, 000h, 000h, 000h, 000h, 000h
+
+S63_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 0FFh, 0FFh, 0FFh
+    DEFB 0FFh, 08Fh, 02Fh, 04Eh, 018h, 07Bh, 0B8h, 0DFh
+    DEFB 0FFh, 0FFh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0FFh, 0FFh, 0FFh
+    DEFB 0FFh, 0FFh, 0FFh, 0F3h, 06Bh, 063h, 05Fh, 0B9h
+    DEFB 0F3h, 0F7h, 0DFh, 0DFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 00Fh, 00Fh, 00Fh
+    DEFB 00Fh, 008h, 002h, 004h, 001h, 007h, 00Bh, 00Dh
+    DEFB 00Fh, 00Fh, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0FFh, 0FFh, 0FFh
+    DEFB 0FFh, 0FFh, 0FFh, 0EFh, 086h, 0B6h, 085h, 0FBh
+    DEFB 0FFh, 0FFh, 0FDh, 0FDh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0F0h, 0F0h, 0F0h
+    DEFB 0F0h, 0F0h, 0F0h, 030h, 0B0h, 030h, 0F0h, 090h
+    DEFB 030h, 070h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S64_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 070h, 07Ch, 03Fh
+    DEFB 01Fh, 01Eh, 00Ch, 00Ch, 00Eh, 00Fh, 01Ch, 01Bh
+    DEFB 03Eh, 038h, 060h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 007h, 01Eh, 07Ch
+    DEFB 0FCh, 018h, 0B8h, 0B8h, 018h, 0F8h, 018h, 0ECh
+    DEFB 03Ch, 00Eh, 006h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 007h, 007h, 003h
+    DEFB 001h, 001h, 000h, 000h, 000h, 000h, 001h, 001h
+    DEFB 003h, 003h, 006h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 0C1h, 0F7h
+    DEFB 0FFh, 0E1h, 0CBh, 0CBh, 0E1h, 0FFh, 0C1h, 0BEh
+    DEFB 0E3h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 010h, 070h, 0E0h, 0C0h
+    DEFB 0C0h, 080h, 080h, 080h, 080h, 080h, 080h, 0C0h
+    DEFB 0C0h, 0E0h, 060h, 010h, 000h, 000h, 000h, 000h
+
+S65_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 070h, 0FCh, 0BFh
+    DEFB 09Fh, 01Eh, 00Ch, 00Ch, 00Eh, 00Fh, 01Ch, 018h
+    DEFB 0BCh, 0FEh, 063h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 006h, 01Fh, 07Dh
+    DEFB 0FDh, 018h, 0B8h, 0B8h, 018h, 0F8h, 018h, 00Ch
+    DEFB 00Dh, 01Fh, 0F6h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 007h, 00Fh, 00Bh
+    DEFB 009h, 001h, 000h, 000h, 000h, 000h, 001h, 001h
+    DEFB 00Bh, 00Fh, 006h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 0C1h, 0F7h
+    DEFB 0FFh, 0E1h, 0CBh, 0CBh, 0E1h, 0FFh, 0C1h, 080h
+    DEFB 0C0h, 0E1h, 03Fh, 01Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 060h, 0F0h, 0D0h
+    DEFB 0D0h, 080h, 080h, 080h, 080h, 080h, 080h, 0C0h
+    DEFB 0D0h, 0F0h, 060h, 000h, 000h, 000h, 000h, 000h
+
+S66_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 048h, 025h, 025h
+    DEFB 013h, 00Bh, 007h, 003h, 001h, 000h, 001h, 002h
+    DEFB 00Ch, 001h, 002h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 012h, 0A2h, 0A4h
+    DEFB 0E8h, 028h, 070h, 020h, 0C0h, 098h, 0F0h, 080h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 004h, 002h, 002h
+    DEFB 001h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 081h, 081h, 05Ah, 05Ah
+    DEFB 03Eh, 0B2h, 077h, 032h, 01Ch, 009h, 01Fh, 028h
+    DEFB 0C8h, 010h, 020h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 020h, 020h, 040h
+    DEFB 080h, 080h, 000h, 000h, 000h, 080h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S67_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 002h, 001h
+    DEFB 0FFh, 083h, 087h, 08Bh, 0B1h, 0C0h, 081h, 002h
+    DEFB 00Ch, 001h, 002h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 020h, 040h
+    DEFB 0FFh, 021h, 071h, 029h, 0C5h, 083h, 0C1h, 0A0h
+    DEFB 098h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 00Fh, 008h, 008h, 008h, 00Bh, 00Ch, 008h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 022h, 014h
+    DEFB 0FFh, 032h, 077h, 0B2h, 01Ch, 008h, 01Ch, 02Ah
+    DEFB 0C9h, 010h, 020h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0F0h, 010h, 010h, 090h, 050h, 030h, 010h, 000h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S68_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 003h, 00Fh, 003h, 039h
+    DEFB 07Fh, 07Fh, 07Dh, 073h, 00Fh, 07Eh, 03Eh, 01Fh
+    DEFB 00Fh, 003h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 090h, 0B8h, 0FCh
+    DEFB 0E6h, 0C2h, 0CAh, 0CAh, 0C2h, 0C6h, 06Ch, 038h
+    DEFB 0B0h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 003h
+    DEFB 007h, 007h, 007h, 007h, 000h, 007h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 0F9h, 03Bh, 09Fh
+    DEFB 0FEh, 0FCh, 0DCh, 03Ch, 0FCh, 0ECh, 0E6h, 0F3h
+    DEFB 0FBh, 038h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 080h, 0C0h
+    DEFB 060h, 020h, 0A0h, 0A0h, 020h, 060h, 0C0h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S69_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 003h, 00Fh, 00Fh
+    DEFB 027h, 076h, 077h, 077h, 07Eh, 006h, 073h, 03Fh
+    DEFB 01Fh, 00Fh, 003h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0C0h, 0D0h, 098h
+    DEFB 03Ch, 066h, 0C2h, 0D2h, 0D2h, 042h, 046h, 06Ch
+    DEFB 038h, 0B0h, 080h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 002h, 007h, 007h, 007h, 007h, 000h, 007h, 003h
+    DEFB 001h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 03Ch, 0FDh, 0F9h
+    DEFB 073h, 066h, 07Ch, 07Dh, 0EDh, 064h, 034h, 0F6h
+    DEFB 0F3h, 0FBh, 038h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 060h, 020h, 020h, 020h, 020h, 060h, 0C0h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S70_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 008h, 008h, 00Ch
+    DEFB 00Ch, 01Ch, 014h, 03Eh, 03Ah, 02Eh, 036h, 01Ch
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 010h, 010h, 018h, 018h, 038h, 028h, 07Ch
+    DEFB 074h, 05Ch, 06Ch, 038h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 001h, 001h, 003h, 003h, 002h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 080h, 080h, 0C0h
+    DEFB 0C0h, 0C1h, 041h, 0E1h, 0A1h, 0E3h, 062h, 0C7h
+    DEFB 007h, 005h, 006h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 080h, 080h, 080h, 080h, 0C0h
+    DEFB 040h, 0C0h, 0C0h, 080h, 000h, 000h, 000h, 000h
+
+S71_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 010h, 010h, 018h, 018h, 038h, 028h, 07Ch, 074h
+    DEFB 05Ch, 06Ch, 038h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 008h
+    DEFB 008h, 00Ch, 00Ch, 01Ch, 014h, 03Eh, 03Ah, 02Eh
+    DEFB 036h, 01Ch, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 001h, 001h, 001h, 001h, 003h, 002h, 007h, 007h
+    DEFB 005h, 006h, 003h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 080h, 081h, 081h, 083h, 0C3h, 042h
+    DEFB 0C3h, 0C1h, 080h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 080h, 0C0h, 0C0h, 0C0h, 040h, 0E0h, 0A0h, 0E0h
+    DEFB 060h, 0C0h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S72_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 001h, 001h, 003h, 003h
+    DEFB 007h, 007h, 00Dh, 00Eh, 01Fh, 01Ch, 038h, 038h
+    DEFB 078h, 07Ch, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0E0h, 0D0h, 0B0h, 0F8h, 018h, 0CCh, 0CCh
+    DEFB 0CEh, 01Eh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 001h, 003h, 003h
+    DEFB 007h, 007h, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 018h, 018h, 03Ch, 03Ch
+    DEFB 07Eh, 07Eh, 0DDh, 0EBh, 0FFh, 0C1h, 08Ch, 08Ch
+    DEFB 08Ch, 0C1h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0E0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S73_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 004h, 044h, 022h, 022h
+    DEFB 017h, 00Fh, 08Dh, 04Eh, 03Fh, 01Eh, 03Ch, 03Ch
+    DEFB 07Ch, 0FEh, 07Fh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 020h, 020h, 043h, 04Ch
+    DEFB 0F0h, 0E0h, 0D1h, 0B2h, 0FCh, 018h, 06Ch, 06Ch
+    DEFB 06Eh, 01Fh, 0FEh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 004h, 002h, 002h
+    DEFB 001h, 000h, 008h, 004h, 003h, 001h, 003h, 003h
+    DEFB 007h, 00Fh, 007h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 042h, 042h, 024h, 024h
+    DEFB 07Fh, 0FEh, 0DDh, 0EBh, 0FFh, 0E1h, 0C6h, 0C6h
+    DEFB 0C6h, 0E1h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 030h, 0C0h
+    DEFB 000h, 000h, 010h, 020h, 0C0h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0F0h, 0E0h, 0C0h, 000h, 000h, 000h, 000h
+
+S74_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 020h, 002h, 088h, 000h
+    DEFB 027h, 004h, 00Dh, 00Ch, 00Fh, 046h, 003h, 000h
+    DEFB 008h, 002h, 040h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 006h, 040h, 004h, 000h
+    DEFB 0E2h, 090h, 0B2h, 090h, 0E2h, 020h, 0E4h, 005h
+    DEFB 010h, 042h, 000h, 0C5h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 002h, 000h, 008h, 000h
+    DEFB 002h, 000h, 000h, 000h, 000h, 004h, 000h, 000h
+    DEFB 000h, 000h, 004h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 024h, 080h, 000h
+    DEFB 07Eh, 049h, 0DBh, 0C9h, 0FEh, 062h, 03Eh, 000h
+    DEFB 081h, 024h, 000h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 060h, 000h, 040h, 000h
+    DEFB 020h, 000h, 020h, 000h, 020h, 000h, 040h, 050h
+    DEFB 000h, 020h, 000h, 050h, 000h, 000h, 000h, 000h
+
+S75_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 00Ah, 030h, 000h, 040h
+    DEFB 017h, 085h, 00Ch, 00Ch, 00Fh, 046h, 003h, 001h
+    DEFB 085h, 001h, 050h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 008h, 041h, 010h, 002h
+    DEFB 0E0h, 0B0h, 094h, 091h, 0E0h, 020h, 022h, 028h
+    DEFB 020h, 0E2h, 0C0h, 004h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 003h, 000h, 004h
+    DEFB 001h, 008h, 000h, 000h, 000h, 004h, 000h, 000h
+    DEFB 008h, 000h, 005h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0A0h, 004h, 001h, 000h
+    DEFB 07Eh, 05Bh, 0C9h, 0C9h, 0FEh, 062h, 032h, 012h
+    DEFB 052h, 01Eh, 00Ch, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 010h, 000h, 020h
+    DEFB 000h, 000h, 040h, 010h, 000h, 000h, 020h, 080h
+    DEFB 000h, 020h, 000h, 040h, 000h, 000h, 000h, 000h
+
+S76_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 001h, 00Fh, 03Dh, 078h, 0E4h, 086h, 043h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 04Ch, 01Ch, 01Ch
+    DEFB 038h, 0F8h, 0F0h, 020h, 060h, 030h, 0B0h, 0F0h
+    DEFB 078h, 038h, 00Dh, 006h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 003h, 007h, 00Eh, 008h, 004h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 004h, 001h, 001h
+    DEFB 003h, 01Fh, 0FFh, 0D2h, 086h, 043h, 06Bh, 03Fh
+    DEFB 007h, 003h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 0C0h, 0C0h, 0C0h
+    DEFB 080h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 080h, 080h, 0D0h, 060h, 000h, 000h, 000h, 000h
+
+S77_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 060h, 0B0h, 01Ch, 01Eh
+    DEFB 00Fh, 00Dh, 00Ch, 006h, 004h, 00Fh, 01Fh, 01Ch
+    DEFB 038h, 030h, 032h, 01Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0C2h, 061h, 03Fh, 01Eh, 0BCh, 0F0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 006h, 00Bh, 001h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 001h, 001h
+    DEFB 003h, 003h, 003h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 0C0h, 0E0h
+    DEFB 0FCh, 0D6h, 0C3h, 061h, 04Bh, 0FFh, 0F8h, 0C0h
+    DEFB 080h, 000h, 020h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 020h, 010h, 0F0h, 0E0h, 0C0h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S78_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 07Fh, 0FFh, 087h, 0FFh
+    DEFB 087h, 097h, 083h, 0DFh, 07Fh, 000h, 01Fh, 000h
+    DEFB 007h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FEh, 0DFh, 06Fh, 003h
+    DEFB 081h, 0EFh, 0DFh, 0FFh, 0FEh, 000h, 0F8h, 000h
+    DEFB 0E0h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 007h, 00Fh, 008h, 00Fh
+    DEFB 008h, 009h, 008h, 00Dh, 007h, 000h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0FDh, 076h, 0F0h
+    DEFB 078h, 07Eh, 03Dh, 0FFh, 0FFh, 000h, 0FFh, 000h
+    DEFB 07Eh, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 0F0h, 0F0h, 030h
+    DEFB 010h, 0F0h, 0F0h, 0F0h, 0E0h, 000h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S79_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 07Fh, 0FFh, 087h, 0FFh
+    DEFB 087h, 097h, 083h, 0DFh, 07Fh, 000h, 000h, 000h
+    DEFB 007h, 000h, 001h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FEh, 0DFh, 06Fh, 003h
+    DEFB 081h, 0EFh, 0DFh, 0FFh, 0FEh, 000h, 000h, 000h
+    DEFB 0E0h, 000h, 080h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 007h, 00Fh, 008h, 00Fh
+    DEFB 008h, 009h, 008h, 00Dh, 007h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0FDh, 076h, 0F0h
+    DEFB 078h, 07Eh, 03Dh, 0FFh, 0FFh, 000h, 000h, 000h
+    DEFB 07Eh, 000h, 018h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 0F0h, 0F0h, 030h
+    DEFB 010h, 0F0h, 0F0h, 0F0h, 0E0h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S80_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 060h, 0F8h, 0BEh
+    DEFB 0BFh, 018h, 01Dh, 01Dh, 018h, 01Fh, 018h, 030h
+    DEFB 0B0h, 0F8h, 06Fh, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 00Eh, 03Fh, 0FDh
+    DEFB 0F9h, 078h, 030h, 030h, 070h, 0F0h, 038h, 018h
+    DEFB 03Dh, 07Fh, 0C6h, 080h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 006h, 00Fh, 00Bh
+    DEFB 00Bh, 001h, 001h, 001h, 001h, 001h, 001h, 003h
+    DEFB 00Bh, 00Fh, 006h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 083h, 0EFh
+    DEFB 0FFh, 087h, 0D3h, 0D3h, 087h, 0FFh, 083h, 001h
+    DEFB 003h, 087h, 0FCh, 038h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0E0h, 0F0h, 0D0h
+    DEFB 090h, 080h, 000h, 000h, 000h, 000h, 080h, 080h
+    DEFB 0D0h, 0F0h, 060h, 000h, 000h, 000h, 000h, 000h
+
+S81_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 080h, 0E0h, 078h, 03Eh
+    DEFB 03Fh, 018h, 01Dh, 01Dh, 018h, 01Fh, 018h, 037h
+    DEFB 03Ch, 070h, 060h, 080h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 00Eh, 03Eh, 0FCh
+    DEFB 0F8h, 078h, 030h, 030h, 070h, 0F0h, 038h, 0D8h
+    DEFB 07Ch, 01Ch, 006h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 008h, 00Eh, 007h, 003h
+    DEFB 003h, 001h, 001h, 001h, 001h, 001h, 001h, 003h
+    DEFB 003h, 007h, 006h, 008h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 083h, 0EFh
+    DEFB 0FFh, 087h, 0D3h, 0D3h, 087h, 0FFh, 083h, 07Dh
+    DEFB 0C7h, 001h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 030h, 0E0h, 0E0h, 0C0h
+    DEFB 080h, 080h, 000h, 000h, 000h, 000h, 080h, 080h
+    DEFB 0C0h, 0C0h, 060h, 030h, 000h, 000h, 000h, 000h
+
+S82_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 004h, 002h
+    DEFB 0FFh, 084h, 08Eh, 094h, 0A3h, 0C1h, 083h, 005h
+    DEFB 019h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 040h, 080h
+    DEFB 0FFh, 0C1h, 0E1h, 0D1h, 08Dh, 003h, 081h, 040h
+    DEFB 030h, 080h, 040h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 00Fh, 008h, 008h, 009h, 00Ah, 00Ch, 008h, 000h
+    DEFB 001h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 044h, 028h
+    DEFB 0FFh, 04Ch, 0EEh, 04Dh, 038h, 010h, 038h, 054h
+    DEFB 093h, 008h, 004h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0F0h, 010h, 010h, 010h, 0D0h, 030h, 010h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S83_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 048h, 045h, 025h
+    DEFB 017h, 014h, 00Eh, 004h, 003h, 019h, 00Fh, 001h
+    DEFB 001h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 012h, 0A4h, 0A4h
+    DEFB 0C8h, 0D0h, 0E0h, 0C0h, 080h, 000h, 080h, 040h
+    DEFB 030h, 080h, 040h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 004h, 004h, 002h
+    DEFB 001h, 001h, 000h, 000h, 000h, 001h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 081h, 081h, 05Ah, 05Ah
+    DEFB 07Ch, 04Dh, 0EEh, 04Ch, 038h, 090h, 0F8h, 014h
+    DEFB 013h, 008h, 004h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 020h, 040h, 040h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S84_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 003h, 00Bh, 019h
+    DEFB 03Ch, 066h, 043h, 04Bh, 04Bh, 042h, 062h, 036h
+    DEFB 01Ch, 00Dh, 001h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0C0h, 0F0h, 0F0h
+    DEFB 0E4h, 06Eh, 0EEh, 0EEh, 07Eh, 060h, 0CEh, 0FCh
+    DEFB 0F8h, 0F0h, 0C0h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 003h, 006h, 004h, 004h, 004h, 004h, 006h, 003h
+    DEFB 001h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 03Ch, 0BFh, 09Fh
+    DEFB 0CEh, 066h, 03Eh, 0BEh, 0B7h, 026h, 02Ch, 06Fh
+    DEFB 0CFh, 0DFh, 01Ch, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 040h, 0E0h, 0E0h, 0E0h, 0E0h, 000h, 0E0h, 0C0h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S85_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 003h, 009h, 01Dh, 03Fh
+    DEFB 067h, 043h, 053h, 053h, 043h, 063h, 036h, 01Ch
+    DEFB 00Dh, 001h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 0F0h, 0C0h, 09Ch
+    DEFB 0FEh, 0FEh, 0BEh, 0CEh, 0F0h, 07Eh, 07Ch, 0F8h
+    DEFB 0F0h, 0C0h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 001h, 003h
+    DEFB 006h, 004h, 005h, 005h, 004h, 006h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 09Fh, 0DCh, 0F9h
+    DEFB 07Fh, 03Fh, 03Bh, 03Ch, 03Fh, 037h, 067h, 0CFh
+    DEFB 0DFh, 01Ch, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 0C0h
+    DEFB 0E0h, 0E0h, 0E0h, 0E0h, 000h, 0E0h, 0C0h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S86_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 010h
+    DEFB 010h, 030h, 030h, 038h, 028h, 07Ch, 05Ch, 074h
+    DEFB 06Ch, 038h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 008h, 008h, 018h, 018h, 01Ch, 014h, 03Eh, 02Eh
+    DEFB 03Ah, 036h, 01Ch, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 001h
+    DEFB 001h, 003h, 003h, 003h, 002h, 007h, 005h, 007h
+    DEFB 006h, 003h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 001h, 081h, 081h, 0C1h, 0C3h, 042h
+    DEFB 0C3h, 083h, 001h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 080h, 080h, 080h, 080h, 0C0h, 040h, 0E0h, 0E0h
+    DEFB 0A0h, 060h, 0C0h, 000h, 000h, 000h, 000h, 000h
+
+S87_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 008h, 008h, 018h, 018h, 01Ch, 014h, 03Eh
+    DEFB 02Eh, 03Ah, 036h, 01Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 010h, 010h, 030h
+    DEFB 030h, 038h, 028h, 07Ch, 05Ch, 074h, 06Ch, 038h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 001h, 001h, 001h, 001h, 003h
+    DEFB 002h, 003h, 003h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 001h, 001h, 003h
+    DEFB 003h, 083h, 082h, 087h, 085h, 0C7h, 046h, 0E3h
+    DEFB 0E0h, 0A0h, 060h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 080h, 080h, 0C0h, 0C0h, 040h, 0C0h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S88_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 004h, 004h, 0C2h, 032h
+    DEFB 00Fh, 007h, 08Bh, 04Dh, 03Fh, 018h, 036h, 036h
+    DEFB 076h, 0F8h, 07Fh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 020h, 022h, 044h, 044h
+    DEFB 0E8h, 0F0h, 0B1h, 072h, 0FCh, 078h, 03Ch, 03Ch
+    DEFB 03Eh, 07Fh, 0FEh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 00Ch, 003h
+    DEFB 000h, 000h, 008h, 004h, 003h, 001h, 003h, 003h
+    DEFB 007h, 00Fh, 007h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 042h, 042h, 024h, 024h
+    DEFB 0FEh, 07Fh, 0BBh, 0D7h, 0FFh, 087h, 063h, 063h
+    DEFB 063h, 087h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 020h, 040h, 040h
+    DEFB 080h, 000h, 010h, 020h, 0C0h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0F0h, 0E0h, 0C0h, 000h, 000h, 000h, 000h
+
+S89_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 001h, 001h, 003h, 003h
+    DEFB 007h, 007h, 00Bh, 00Dh, 01Fh, 018h, 033h, 033h
+    DEFB 073h, 078h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0E0h, 0B0h, 070h, 0F8h, 038h, 01Ch, 01Ch
+    DEFB 01Eh, 03Eh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 001h, 003h, 003h
+    DEFB 007h, 007h, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 018h, 018h, 03Ch, 03Ch
+    DEFB 07Eh, 07Eh, 0BBh, 0D7h, 0FFh, 083h, 031h, 031h
+    DEFB 031h, 083h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0E0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S90_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 010h, 082h, 008h, 040h
+    DEFB 007h, 00Dh, 029h, 089h, 007h, 004h, 044h, 014h
+    DEFB 004h, 047h, 003h, 020h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 050h, 00Ch, 000h, 002h
+    DEFB 0E8h, 0A1h, 030h, 030h, 0F0h, 062h, 0C0h, 080h
+    DEFB 0A1h, 080h, 00Ah, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 008h, 000h, 004h
+    DEFB 000h, 000h, 002h, 008h, 000h, 000h, 004h, 001h
+    DEFB 000h, 004h, 000h, 002h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 005h, 020h, 080h, 000h
+    DEFB 07Eh, 0DAh, 093h, 093h, 07Fh, 046h, 04Ch, 048h
+    DEFB 04Ah, 078h, 030h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0C0h, 000h, 020h
+    DEFB 080h, 010h, 000h, 000h, 000h, 020h, 000h, 000h
+    DEFB 010h, 000h, 0A0h, 000h, 000h, 000h, 000h, 000h
+
+S91_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 060h, 002h, 020h, 000h
+    DEFB 047h, 009h, 04Dh, 009h, 047h, 004h, 027h, 0A0h
+    DEFB 008h, 042h, 000h, 0A3h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 004h, 040h, 011h, 000h
+    DEFB 0E4h, 020h, 0B0h, 030h, 0F0h, 062h, 0C0h, 000h
+    DEFB 010h, 040h, 002h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 006h, 000h, 002h, 000h
+    DEFB 004h, 000h, 004h, 000h, 004h, 000h, 002h, 00Ah
+    DEFB 000h, 004h, 000h, 00Ah, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 024h, 001h, 000h
+    DEFB 07Eh, 092h, 0DBh, 093h, 07Fh, 046h, 07Ch, 000h
+    DEFB 081h, 024h, 000h, 030h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 040h, 000h, 010h, 000h
+    DEFB 040h, 000h, 000h, 000h, 000h, 020h, 000h, 000h
+    DEFB 000h, 000h, 020h, 000h, 000h, 000h, 000h, 000h
+
+S92_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 001h, 00Fh, 03Dh, 078h, 0E4h, 086h, 043h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 04Ch, 01Ch, 01Ch
+    DEFB 038h, 0F8h, 0F0h, 020h, 060h, 030h, 0B0h, 0F0h
+    DEFB 078h, 038h, 00Dh, 006h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 003h, 007h, 00Eh, 008h, 004h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 004h, 001h, 001h
+    DEFB 003h, 01Fh, 0FFh, 0D2h, 086h, 043h, 06Bh, 03Fh
+    DEFB 007h, 003h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 0C0h, 0C0h, 0C0h
+    DEFB 080h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 080h, 080h, 0D0h, 060h, 000h, 000h, 000h, 000h
+
+S93_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 060h, 0B0h, 01Ch, 01Eh
+    DEFB 00Fh, 00Dh, 00Ch, 006h, 004h, 00Fh, 01Fh, 01Ch
+    DEFB 038h, 030h, 032h, 01Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0C2h, 061h, 03Fh, 01Eh, 0BCh, 0F0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 006h, 00Bh, 001h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 001h, 001h
+    DEFB 003h, 003h, 003h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 0C0h, 0E0h
+    DEFB 0FCh, 0D6h, 0C3h, 061h, 04Bh, 0FFh, 0F8h, 0C0h
+    DEFB 080h, 000h, 020h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 020h, 010h, 0F0h, 0E0h, 0C0h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S94_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 07Fh, 0FBh, 0F6h, 0C0h
+    DEFB 081h, 0F7h, 0FBh, 0FFh, 07Fh, 000h, 000h, 000h
+    DEFB 007h, 000h, 001h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FEh, 0FFh, 0E1h, 0FFh
+    DEFB 0E1h, 0E9h, 0C1h, 0FBh, 0FEh, 000h, 000h, 000h
+    DEFB 0E0h, 000h, 080h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 007h, 00Fh, 00Fh, 00Ch
+    DEFB 008h, 00Fh, 00Fh, 00Fh, 007h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0BFh, 06Eh, 00Fh
+    DEFB 01Eh, 07Eh, 0BCh, 0FFh, 0FFh, 000h, 000h, 000h
+    DEFB 07Eh, 000h, 018h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 0F0h, 010h, 0F0h
+    DEFB 010h, 090h, 010h, 0B0h, 0E0h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S95_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 07Fh, 0FBh, 0F6h, 0C0h
+    DEFB 081h, 0F7h, 0FBh, 0FFh, 07Fh, 000h, 01Fh, 000h
+    DEFB 007h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FEh, 0FFh, 0E1h, 0FFh
+    DEFB 0E1h, 0E9h, 0C1h, 0FBh, 0FEh, 000h, 0F8h, 000h
+    DEFB 0E0h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 007h, 00Fh, 00Fh, 00Ch
+    DEFB 008h, 00Fh, 00Fh, 00Fh, 007h, 000h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0BFh, 06Eh, 00Fh
+    DEFB 01Eh, 07Eh, 0BCh, 0FFh, 0FFh, 000h, 0FFh, 000h
+    DEFB 07Eh, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 0F0h, 010h, 0F0h
+    DEFB 010h, 090h, 010h, 0B0h, 0E0h, 000h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S96_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 070h, 07Ch, 03Fh
+    DEFB 01Fh, 01Eh, 00Ch, 00Ch, 00Eh, 00Fh, 01Ch, 01Bh
+    DEFB 03Eh, 038h, 060h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 007h, 01Eh, 07Ch
+    DEFB 0FCh, 018h, 0B8h, 0B8h, 018h, 0F8h, 018h, 0ECh
+    DEFB 03Ch, 00Eh, 006h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Ch, 007h, 007h, 003h
+    DEFB 001h, 001h, 000h, 000h, 000h, 000h, 001h, 001h
+    DEFB 003h, 003h, 006h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 0C1h, 0F7h
+    DEFB 0FFh, 0E1h, 0CBh, 0CBh, 0E1h, 0FFh, 0C1h, 0BEh
+    DEFB 0E3h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 010h, 070h, 0E0h, 0C0h
+    DEFB 0C0h, 080h, 080h, 080h, 080h, 080h, 080h, 0C0h
+    DEFB 0C0h, 0E0h, 060h, 010h, 000h, 000h, 000h, 000h
+
+S97_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 070h, 0FCh, 0BFh
+    DEFB 09Fh, 01Eh, 00Ch, 00Ch, 00Eh, 00Fh, 01Ch, 018h
+    DEFB 0BCh, 0FEh, 063h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 006h, 01Fh, 07Dh
+    DEFB 0FDh, 018h, 0B8h, 0B8h, 018h, 0F8h, 018h, 00Ch
+    DEFB 00Dh, 01Fh, 0F6h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 007h, 00Fh, 00Bh
+    DEFB 009h, 001h, 000h, 000h, 000h, 000h, 001h, 001h
+    DEFB 00Bh, 00Fh, 006h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 0C1h, 0F7h
+    DEFB 0FFh, 0E1h, 0CBh, 0CBh, 0E1h, 0FFh, 0C1h, 080h
+    DEFB 0C0h, 0E1h, 03Fh, 01Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 060h, 0F0h, 0D0h
+    DEFB 0D0h, 080h, 080h, 080h, 080h, 080h, 080h, 0C0h
+    DEFB 0D0h, 0F0h, 060h, 000h, 000h, 000h, 000h, 000h
+
+S98_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 0F8h, 048h, 025h, 025h
+    DEFB 013h, 00Bh, 007h, 003h, 001h, 000h, 001h, 002h
+    DEFB 00Ch, 001h, 002h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 01Fh, 012h, 0A2h, 0A4h
+    DEFB 0E8h, 028h, 070h, 020h, 0C0h, 098h, 0F0h, 080h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 00Fh, 004h, 002h, 002h
+    DEFB 001h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 081h, 081h, 05Ah, 05Ah
+    DEFB 03Eh, 0B2h, 077h, 032h, 01Ch, 009h, 01Fh, 028h
+    DEFB 0C8h, 010h, 020h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0F0h, 020h, 020h, 040h
+    DEFB 080h, 080h, 000h, 000h, 000h, 080h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S99_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 002h, 001h
+    DEFB 0FFh, 083h, 087h, 08Bh, 0B1h, 0C0h, 081h, 002h
+    DEFB 00Ch, 001h, 002h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 020h, 040h
+    DEFB 0FFh, 021h, 071h, 029h, 0C5h, 083h, 0C1h, 0A0h
+    DEFB 098h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 00Fh, 008h, 008h, 008h, 00Bh, 00Ch, 008h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 022h, 014h
+    DEFB 0FFh, 032h, 077h, 0B2h, 01Ch, 008h, 01Ch, 02Ah
+    DEFB 0C9h, 010h, 020h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0F0h, 010h, 010h, 090h, 050h, 030h, 010h, 000h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S100_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 003h, 00Fh, 003h, 039h
+    DEFB 07Fh, 07Fh, 07Dh, 073h, 00Fh, 07Eh, 03Eh, 01Fh
+    DEFB 00Fh, 003h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 090h, 0B8h, 0FCh
+    DEFB 0E6h, 0C2h, 0CAh, 0CAh, 0C2h, 0C6h, 06Ch, 038h
+    DEFB 0B0h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 003h
+    DEFB 007h, 007h, 007h, 007h, 000h, 007h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 0F9h, 03Bh, 09Fh
+    DEFB 0FEh, 0FCh, 0DCh, 03Ch, 0FCh, 0ECh, 0E6h, 0F3h
+    DEFB 0FBh, 038h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 080h, 0C0h
+    DEFB 060h, 020h, 0A0h, 0A0h, 020h, 060h, 0C0h, 080h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S101_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 003h, 00Fh, 00Fh
+    DEFB 027h, 076h, 077h, 077h, 07Eh, 006h, 073h, 03Fh
+    DEFB 01Fh, 00Fh, 003h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0C0h, 0D0h, 098h
+    DEFB 03Ch, 066h, 0C2h, 0D2h, 0D2h, 042h, 046h, 06Ch
+    DEFB 038h, 0B0h, 080h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 002h, 007h, 007h, 007h, 007h, 000h, 007h, 003h
+    DEFB 001h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 03Ch, 0FDh, 0F9h
+    DEFB 073h, 066h, 07Ch, 07Dh, 0EDh, 064h, 034h, 0F6h
+    DEFB 0F3h, 0FBh, 038h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 0C0h, 060h, 020h, 020h, 020h, 020h, 060h, 0C0h
+    DEFB 080h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S102_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 008h, 008h, 00Ch
+    DEFB 00Ch, 01Ch, 014h, 03Eh, 03Ah, 02Eh, 036h, 01Ch
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 010h, 010h, 018h, 018h, 038h, 028h, 07Ch
+    DEFB 074h, 05Ch, 06Ch, 038h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 001h, 001h, 003h, 003h, 002h, 003h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 080h, 080h, 0C0h
+    DEFB 0C0h, 0C1h, 041h, 0E1h, 0A1h, 0E3h, 062h, 0C7h
+    DEFB 007h, 005h, 006h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 080h, 080h, 080h, 080h, 0C0h
+    DEFB 040h, 0C0h, 0C0h, 080h, 000h, 000h, 000h, 000h
+
+S103_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 010h, 010h, 018h, 018h, 038h, 028h, 07Ch, 074h
+    DEFB 05Ch, 06Ch, 038h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 008h
+    DEFB 008h, 00Ch, 00Ch, 01Ch, 014h, 03Eh, 03Ah, 02Eh
+    DEFB 036h, 01Ch, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 001h, 001h, 001h, 001h, 003h, 002h, 007h, 007h
+    DEFB 005h, 006h, 003h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 080h, 081h, 081h, 083h, 0C3h, 042h
+    DEFB 0C3h, 0C1h, 080h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 080h
+    DEFB 080h, 0C0h, 0C0h, 0C0h, 040h, 0E0h, 0A0h, 0E0h
+    DEFB 060h, 0C0h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S104_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 001h, 001h, 003h, 003h
+    DEFB 007h, 007h, 00Dh, 00Eh, 01Fh, 01Ch, 038h, 038h
+    DEFB 078h, 07Ch, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0E0h, 0D0h, 0B0h, 0F8h, 018h, 0CCh, 0CCh
+    DEFB 0CEh, 01Eh, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 001h, 001h, 003h, 003h
+    DEFB 007h, 007h, 00Fh, 00Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 018h, 018h, 03Ch, 03Ch
+    DEFB 07Eh, 07Eh, 0DDh, 0EBh, 0FFh, 0C1h, 08Ch, 08Ch
+    DEFB 08Ch, 0C1h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0E0h, 0F0h, 0F0h, 000h, 000h, 000h, 000h
+
+S105_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 004h, 044h, 022h, 022h
+    DEFB 017h, 00Fh, 08Dh, 04Eh, 03Fh, 01Eh, 03Ch, 03Ch
+    DEFB 07Ch, 0FEh, 07Fh, 03Fh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 020h, 020h, 043h, 04Ch
+    DEFB 0F0h, 0E0h, 0D1h, 0B2h, 0FCh, 018h, 06Ch, 06Ch
+    DEFB 06Eh, 01Fh, 0FEh, 0FCh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 004h, 002h, 002h
+    DEFB 001h, 000h, 008h, 004h, 003h, 001h, 003h, 003h
+    DEFB 007h, 00Fh, 007h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 042h, 042h, 024h, 024h
+    DEFB 07Fh, 0FEh, 0DDh, 0EBh, 0FFh, 0E1h, 0C6h, 0C6h
+    DEFB 0C6h, 0E1h, 0FFh, 0FFh, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 030h, 0C0h
+    DEFB 000h, 000h, 010h, 020h, 0C0h, 080h, 0C0h, 0C0h
+    DEFB 0E0h, 0F0h, 0E0h, 0C0h, 000h, 000h, 000h, 000h
+
+S106_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 020h, 002h, 088h, 000h
+    DEFB 027h, 004h, 00Dh, 00Ch, 00Fh, 046h, 003h, 000h
+    DEFB 008h, 002h, 040h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 006h, 040h, 004h, 000h
+    DEFB 0E2h, 090h, 0B2h, 090h, 0E2h, 020h, 0E4h, 005h
+    DEFB 010h, 042h, 000h, 0C5h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 002h, 000h, 008h, 000h
+    DEFB 002h, 000h, 000h, 000h, 000h, 004h, 000h, 000h
+    DEFB 000h, 000h, 004h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 024h, 080h, 000h
+    DEFB 07Eh, 049h, 0DBh, 0C9h, 0FEh, 062h, 03Eh, 000h
+    DEFB 081h, 024h, 000h, 00Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 060h, 000h, 040h, 000h
+    DEFB 020h, 000h, 020h, 000h, 020h, 000h, 040h, 050h
+    DEFB 000h, 020h, 000h, 050h, 000h, 000h, 000h, 000h
+
+S107_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 00Ah, 030h, 000h, 040h
+    DEFB 017h, 085h, 00Ch, 00Ch, 00Fh, 046h, 003h, 001h
+    DEFB 085h, 001h, 050h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 008h, 041h, 010h, 002h
+    DEFB 0E0h, 0B0h, 094h, 091h, 0E0h, 020h, 022h, 028h
+    DEFB 020h, 0E2h, 0C0h, 004h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 003h, 000h, 004h
+    DEFB 001h, 008h, 000h, 000h, 000h, 004h, 000h, 000h
+    DEFB 008h, 000h, 005h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0A0h, 004h, 001h, 000h
+    DEFB 07Eh, 05Bh, 0C9h, 0C9h, 0FEh, 062h, 032h, 012h
+    DEFB 052h, 01Eh, 00Ch, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 010h, 000h, 020h
+    DEFB 000h, 000h, 040h, 010h, 000h, 000h, 020h, 080h
+    DEFB 000h, 020h, 000h, 040h, 000h, 000h, 000h, 000h
+
+S108_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 001h, 00Fh, 03Dh, 078h, 0E4h, 086h, 043h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 038h, 04Ch, 01Ch, 01Ch
+    DEFB 038h, 0F8h, 0F0h, 020h, 060h, 030h, 0B0h, 0F0h
+    DEFB 078h, 038h, 00Dh, 006h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 003h, 007h, 00Eh, 008h, 004h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 004h, 001h, 001h
+    DEFB 003h, 01Fh, 0FFh, 0D2h, 086h, 043h, 06Bh, 03Fh
+    DEFB 007h, 003h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 0C0h, 0C0h, 0C0h
+    DEFB 080h, 080h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 080h, 080h, 0D0h, 060h, 000h, 000h, 000h, 000h
+
+S109_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 060h, 0B0h, 01Ch, 01Eh
+    DEFB 00Fh, 00Dh, 00Ch, 006h, 004h, 00Fh, 01Fh, 01Ch
+    DEFB 038h, 030h, 032h, 01Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 0C2h, 061h, 03Fh, 01Eh, 0BCh, 0F0h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 006h, 00Bh, 001h, 001h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 001h, 001h
+    DEFB 003h, 003h, 003h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 0C0h, 0E0h
+    DEFB 0FCh, 0D6h, 0C3h, 061h, 04Bh, 0FFh, 0F8h, 0C0h
+    DEFB 080h, 000h, 020h, 0C0h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 020h, 010h, 0F0h, 0E0h, 0C0h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S110_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 07Fh, 0FFh, 087h, 0FFh
+    DEFB 087h, 097h, 083h, 0DFh, 07Fh, 000h, 01Fh, 000h
+    DEFB 007h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FEh, 0DFh, 06Fh, 003h
+    DEFB 081h, 0EFh, 0DFh, 0FFh, 0FEh, 000h, 0F8h, 000h
+    DEFB 0E0h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 007h, 00Fh, 008h, 00Fh
+    DEFB 008h, 009h, 008h, 00Dh, 007h, 000h, 001h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0FDh, 076h, 0F0h
+    DEFB 078h, 07Eh, 03Dh, 0FFh, 0FFh, 000h, 0FFh, 000h
+    DEFB 07Eh, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 0F0h, 0F0h, 030h
+    DEFB 010h, 0F0h, 0F0h, 0F0h, 0E0h, 000h, 080h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S111_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 07Fh, 0FFh, 087h, 0FFh
+    DEFB 087h, 097h, 083h, 0DFh, 07Fh, 000h, 000h, 000h
+    DEFB 007h, 000h, 001h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FEh, 0DFh, 06Fh, 003h
+    DEFB 081h, 0EFh, 0DFh, 0FFh, 0FEh, 000h, 000h, 000h
+    DEFB 0E0h, 000h, 080h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 007h, 00Fh, 008h, 00Fh
+    DEFB 008h, 009h, 008h, 00Dh, 007h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0FFh, 0FDh, 076h, 0F0h
+    DEFB 078h, 07Eh, 03Dh, 0FFh, 0FFh, 000h, 000h, 000h
+    DEFB 07Eh, 000h, 018h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0E0h, 0F0h, 0F0h, 030h
+    DEFB 010h, 0F0h, 0F0h, 0F0h, 0E0h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
+
+S112_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 038h, 046h, 091h, 081h
+    DEFB 0A5h, 081h, 066h, 018h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 004h, 009h, 008h
+    DEFB 00Ah, 008h, 006h, 001h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 080h, 060h, 010h, 010h
+    DEFB 050h, 010h, 060h, 080h, 000h, 000h, 000h, 000h
+
+S113_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 000h, 03Ch, 044h, 052h
+    DEFB 042h, 044h, 03Ch, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 003h, 004h, 005h
+    DEFB 004h, 004h, 003h, 000h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 000h, 0C0h, 040h, 020h
+    DEFB 020h, 040h, 0C0h, 000h, 000h, 000h, 000h, 000h
+
+S114_ADDRESS:
+    DEFB 000h, 000h, 000h, 000h, 03Ch, 042h, 0A5h, 099h
+    DEFB 099h, 0A5h, 042h, 03Ch, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 003h, 004h, 00Ah, 009h
+    DEFB 009h, 00Ah, 004h, 003h, 000h, 000h, 000h, 000h
+    DEFB 000h, 000h, 000h, 000h, 0C0h, 020h, 050h, 090h
+    DEFB 090h, 050h, 020h, 0C0h, 000h, 000h, 000h, 000h
+
+SPRITE_INDEX:
+    DEFW (SPRITE_BUFFER + 0)
+    DEFW (SPRITE_BUFFER + 120)
+    DEFW (SPRITE_BUFFER + 240)
+    DEFW (SPRITE_BUFFER + 360)
+    DEFW (SPRITE_BUFFER + 480)
+    DEFW (SPRITE_BUFFER + 600)
+    DEFW (SPRITE_BUFFER + 720)
+    DEFW (SPRITE_BUFFER + 840)
+    DEFW (SPRITE_BUFFER + 960)
+    DEFW (SPRITE_BUFFER + 1080)
+    DEFW (SPRITE_BUFFER + 1200)
+    DEFW (SPRITE_BUFFER + 1320)
+    DEFW (SPRITE_BUFFER + 1440)
+    DEFW (SPRITE_BUFFER + 1560)
+    DEFW (SPRITE_BUFFER + 1680)
+    DEFW (SPRITE_BUFFER + 1800)
+    DEFW (SPRITE_BUFFER + 1920)
+    DEFW (SPRITE_BUFFER + 2040)
+    DEFW (SPRITE_BUFFER + 2160)
+    DEFW (SPRITE_BUFFER + 2280)
+    DEFW (SPRITE_BUFFER + 2400)
+    DEFW (SPRITE_BUFFER + 2520)
+    DEFW (SPRITE_BUFFER + 2640)
+    DEFW (SPRITE_BUFFER + 2760)
+    DEFW (SPRITE_BUFFER + 2880)
+    DEFW (SPRITE_BUFFER + 3000)
+    DEFW (SPRITE_BUFFER + 3120)
+    DEFW (SPRITE_BUFFER + 3240)
+    DEFW (SPRITE_BUFFER + 3360)
+    DEFW (SPRITE_BUFFER + 3480)
+    DEFW (SPRITE_BUFFER + 3600)
+    DEFW (SPRITE_BUFFER + 3720)
+    DEFW (SPRITE_BUFFER + 3840)
+    DEFW (SPRITE_BUFFER + 3960)
+    DEFW (SPRITE_BUFFER + 4080)
+    DEFW (SPRITE_BUFFER + 4200)
+    DEFW (SPRITE_BUFFER + 4320)
+    DEFW (SPRITE_BUFFER + 4440)
+    DEFW (SPRITE_BUFFER + 4560)
+    DEFW (SPRITE_BUFFER + 4680)
+    DEFW (SPRITE_BUFFER + 4800)
+    DEFW (SPRITE_BUFFER + 4920)
+    DEFW (SPRITE_BUFFER + 5040)
+    DEFW (SPRITE_BUFFER + 5160)
+    DEFW (SPRITE_BUFFER + 5280)
+    DEFW (SPRITE_BUFFER + 5400)
+    DEFW (SPRITE_BUFFER + 5520)
+    DEFW (SPRITE_BUFFER + 5640)
+    DEFW (SPRITE_BUFFER + 5760)
+    DEFW (SPRITE_BUFFER + 5880)
+    DEFW (SPRITE_BUFFER + 6000)
+    DEFW (SPRITE_BUFFER + 6120)
+    DEFW (SPRITE_BUFFER + 6240)
+    DEFW (SPRITE_BUFFER + 6360)
+    DEFW (SPRITE_BUFFER + 6480)
+    DEFW (SPRITE_BUFFER + 6600)
+    DEFW (SPRITE_BUFFER + 6720)
+    DEFW (SPRITE_BUFFER + 6840)
+    DEFW (SPRITE_BUFFER + 6960)
+    DEFW (SPRITE_BUFFER + 7080)
+    DEFW (SPRITE_BUFFER + 7200)
+    DEFW (SPRITE_BUFFER + 7320)
+    DEFW (SPRITE_BUFFER + 7440)
+    DEFW (SPRITE_BUFFER + 7560)
+    DEFW (SPRITE_BUFFER + 7680)
+    DEFW (SPRITE_BUFFER + 7800)
+    DEFW (SPRITE_BUFFER + 7920)
+    DEFW (SPRITE_BUFFER + 8040)
+    DEFW (SPRITE_BUFFER + 8160)
+    DEFW (SPRITE_BUFFER + 8280)
+    DEFW (SPRITE_BUFFER + 8400)
+    DEFW (SPRITE_BUFFER + 8520)
+    DEFW (SPRITE_BUFFER + 8640)
+    DEFW (SPRITE_BUFFER + 8760)
+    DEFW (SPRITE_BUFFER + 8880)
+    DEFW (SPRITE_BUFFER + 9000)
+    DEFW (SPRITE_BUFFER + 9120)
+    DEFW (SPRITE_BUFFER + 9240)
+    DEFW (SPRITE_BUFFER + 9360)
+    DEFW (SPRITE_BUFFER + 9480)
+    DEFW (SPRITE_BUFFER + 9600)
+    DEFW (SPRITE_BUFFER + 9720)
+    DEFW (SPRITE_BUFFER + 9840)
+    DEFW (SPRITE_BUFFER + 9960)
+    DEFW (SPRITE_BUFFER + 10080)
+    DEFW (SPRITE_BUFFER + 10200)
+    DEFW (SPRITE_BUFFER + 10320)
+    DEFW (SPRITE_BUFFER + 10440)
+    DEFW (SPRITE_BUFFER + 10560)
+    DEFW (SPRITE_BUFFER + 10680)
+    DEFW (SPRITE_BUFFER + 10800)
+    DEFW (SPRITE_BUFFER + 10920)
+    DEFW (SPRITE_BUFFER + 11040)
+    DEFW (SPRITE_BUFFER + 11160)
+    DEFW (SPRITE_BUFFER + 11280)
+    DEFW (SPRITE_BUFFER + 11400)
+    DEFW (SPRITE_BUFFER + 11520)
+    DEFW (SPRITE_BUFFER + 11640)
+    DEFW (SPRITE_BUFFER + 11760)
+    DEFW (SPRITE_BUFFER + 11880)
+    DEFW (SPRITE_BUFFER + 12000)
+    DEFW (SPRITE_BUFFER + 12120)
+    DEFW (SPRITE_BUFFER + 12240)
+    DEFW (SPRITE_BUFFER + 12360)
+    DEFW (SPRITE_BUFFER + 12480)
+    DEFW (SPRITE_BUFFER + 12600)
+    DEFW (SPRITE_BUFFER + 12720)
+    DEFW (SPRITE_BUFFER + 12840)
+    DEFW (SPRITE_BUFFER + 12960)
+    DEFW (SPRITE_BUFFER + 13080)
+    DEFW (SPRITE_BUFFER + 13200)
+    DEFW (SPRITE_BUFFER + 13320)
+    DEFW (SPRITE_BUFFER + 13440)
+    DEFW (SPRITE_BUFFER + 13488)
+    DEFW (SPRITE_BUFFER + 13536)
+
+SPRITE_COUNT:
+    DEFB 115
+
+end asm

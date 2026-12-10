@@ -48,7 +48,6 @@ class Sizes:
         self.SCREEN_TITLES_DATA = 0
         self.MESSAGES_DATA = 0
         self.SCREEN_MUSIC_DATA = 0
-        self.SCREEN_ATTRS_DATA = 0
         self.MUSIC_TITLE = 0
         self.VTPLAYER = 0
         self.MUSIC_2 = 0
@@ -175,10 +174,6 @@ class Sizes:
         return "SCREEN_MUSIC_DATA"
 
     @staticmethod
-    def SCREEN_ATTRS_DATA_STRING():
-        return "SCREEN_ATTRS_DATA"
-
-    @staticmethod
     def BROKEN_TILES_DATA_STRING():
         return "BROKEN_TILES_DATA"
     
@@ -284,7 +279,6 @@ class Sizes:
             self.DAMAGE_TILES_DATA_STRING(),
             self.ANIMATED_TILES_IN_SCREEN_DATA_STRING(),
             self.SCREEN_MUSIC_DATA_STRING(),
-            self.SCREEN_ATTRS_DATA_STRING(),
             self.BROKEN_TILES_DATA_STRING(),
             self.CUSTOM_FONT_STRING(),
             self.BEEP_FX_STRING()

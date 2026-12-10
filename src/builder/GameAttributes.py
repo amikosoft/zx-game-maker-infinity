@@ -1,7 +1,7 @@
 import json
 import os
 
-from configuration.project import PROJECTS_FOLDER, getCurrentProjectName
+from configuration.project import DEFAULT_PLATFORM, PROJECTS_FOLDER, getCurrentProjectName
 
 from builder.MapProperties import catalogProperties, readMapProperties, saveMapProperties
 
@@ -16,9 +16,24 @@ from builder.MapProperties import catalogProperties, readMapProperties, saveMapP
 #  "hud": {...}, "title": {...}, "redefine": {...}}              posiciones de los editores de pantallas
 GAME_ATTRIBUTES_FILENAME = "gameAttributes.json"
 
+# Plataforma del proyecto: "platform" en gameAttributes.json, fijada al crear el proyecto y no editable
+# desde el editor. El build la usa para elegir runtime (ver configuration/project.py).
+
 
 def gameAttributesFile(projectName=None):
     return PROJECTS_FOLDER / (projectName or getCurrentProjectName()) / GAME_ATTRIBUTES_FILENAME
+
+
+PLATFORM_NAMES = {"zx128": "ZX Spectrum 128K", "next": "ZX Spectrum Next"}
+
+
+def getProjectPlatform(path=None):
+    return readGameAttributesData(path).get("platform", DEFAULT_PLATFORM)
+
+
+def platformName(platform):
+    """Nombre legible de una plataforma (el codigo si no se conoce)."""
+    return PLATFORM_NAMES.get(platform, str(platform))
 
 
 def readGameAttributesData(path=None):

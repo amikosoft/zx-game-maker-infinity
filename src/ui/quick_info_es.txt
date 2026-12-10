@@ -19,3 +19,15 @@ Información rápida
     
 - Memoria:
     - Consultar la asignación de RAM por banco
+
+- Emuladores: Configuración > Herramientas externas
+    - Cada plataforma tiene su emulador: tipo "emulator_next" (por defecto CSpect) y "emulator_zx128" (por defecto Fuse)
+    - El botón "Ejecutar en emulador" abre la última compilación del proyecto con el emulador de su plataforma (.nex en Next, .z80 en 128K)
+    - En el comando, {file} es el juego compilado; por ejemplo: fuse "{file}" o wine CSpect.exe -zxnext -w2 "{file_inverted}"
+    - Desde ahí también se añaden editores de gráficos, imágenes (PNG), efectos y música, y programas para el menú Herramientas
+
+- Versiones de Boriel ZX Basic
+    - Por defecto se usa el zxbasic instalado en el entorno de Python (requirements.txt)
+    - Para usar otra versión, descomprime la distribución en binario de Boriel en boriel_dist/<sistema> (linux, windows o macos), de forma que quede boriel_dist/<sistema>/zxbc
+    - Si existe, se usa esa; para volver a la del entorno, renombra o borra esa carpeta
+    - Con Build Verbose, la versión que se usa sale al principio de la compilación ("Using zxbc ...")

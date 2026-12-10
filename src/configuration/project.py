@@ -17,8 +17,14 @@ ROOT_FOLDER = Path(__file__).resolve().parents[2]
 PROJECTS_FOLDER = ROOT_FOLDER / "projects"
 BACKUPS_FOLDER = ROOT_FOLDER / "backups"  # versiones cerradas (nombre_vM_m_p), fuera de la lista de proyectos
 SETTINGS_FILE = ROOT_FOLDER / "src" / "config.json"
-DEFAULT_PROJECT = "default"
+DEFAULT_PROJECT = "default_zx128"
+# proyectos de plantilla (uno por plataforma): no se pueden borrar
+TEMPLATE_PROJECTS = (DEFAULT_PROJECT, "default_next")
 PROJECT_ENV = "ZXSGM_PROJECT"
+# Plataforma de cada proyecto: "platform" en gameAttributes.json (sin el campo, zx128).
+# El build usa la plataforma del proyecto activo para elegir runtime y compilador.
+DEFAULT_PLATFORM = "zx128"
+SUPPORTED_PLATFORMS = ("zx128", "next")
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
 
@@ -33,7 +39,7 @@ class ProjectError(Exception):
 
 
 def listProjects():
-    """Nombres de los proyectos existentes, con 'default' el primero."""
+    """Nombres de los proyectos existentes, con 'default_zx128' el primero."""
     if not PROJECTS_FOLDER.is_dir():
         return [DEFAULT_PROJECT]
     names = sorted(
@@ -61,6 +67,19 @@ def listBackups(name=None):
     return [nombre for _, nombre in sorted(found)]
 
 
+def getProjectPlatformName(name=None):
+    """Plataforma del proyecto (o del activo): el campo "platform" de su gameAttributes.json."""
+    path = PROJECTS_FOLDER / (name or getCurrentProjectName()) / "gameAttributes.json"
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return DEFAULT_PLATFORM
+    if not isinstance(data, dict):
+        return DEFAULT_PLATFORM
+    return data.get("platform", DEFAULT_PLATFORM)
+
+
 def getCurrentProjectName():
     name = os.environ.get(PROJECT_ENV)
     if not name and SETTINGS_FILE.exists():
@@ -73,7 +92,7 @@ def getCurrentProjectName():
 
 
 def getProjectFolder(name=None):
-    """Carpeta del proyecto relativa a src/ (p. ej. ../projects/default)."""
+    """Carpeta del proyecto relativa a src/ (p. ej. ../projects/default_zx128)."""
     return Path("..", "projects", name or getCurrentProjectName())
 
 
@@ -159,6 +178,55 @@ def incrementBuildNumber(name=None):
     return data["build"]
 
 
+BUILDS_FOLDER = "builds"  # dentro de projects/<nombre>/: parametros de cada compilacion correcta
+BUILD_PARAMETER_FILES = ("gameAttributes.json", "keys.cfg")
+MAX_SAVED_BUILDS = 15     # se guardan las ultimas; las mas antiguas se borran solas
+
+
+def _buildsFolder(name):
+    return PROJECTS_FOLDER / (name or getCurrentProjectName()) / BUILDS_FOLDER
+
+
+def saveBuildParameters(name, build):
+    """Copia los parametros del proyecto (gameAttributes.json, keys.cfg) en builds/build_N tras una compilacion correcta."""
+    name = name or getCurrentProjectName()
+    target = _buildsFolder(name) / f"build_{build}"
+    target.mkdir(parents=True, exist_ok=True)
+    for fileName in BUILD_PARAMETER_FILES:
+        source = PROJECTS_FOLDER / name / fileName
+        if source.is_file():
+            shutil.copy2(source, target / fileName)
+    for old in listBuildParameters(name)[MAX_SAVED_BUILDS:]:
+        deleteBuildParameters(old, name)
+    return target
+
+
+def deleteBuildParameters(build, name=None):
+    """Borra los parametros guardados de la compilacion 'build'."""
+    shutil.rmtree(_buildsFolder(name) / f"build_{build}", ignore_errors=True)
+
+
+def listBuildParameters(name=None):
+    """Numeros de compilacion con parametros guardados, del mas reciente al mas antiguo."""
+    folder = _buildsFolder(name)
+    if not folder.is_dir():
+        return []
+    numbers = [int(m.group(1)) for p in folder.iterdir()
+               if p.is_dir() and (m := re.match(r"^build_(\d+)$", p.name))]
+    return sorted(numbers, reverse=True)
+
+
+def restoreBuildParameters(build, name=None):
+    """Vuelve a poner los parametros guardados de la compilacion 'build'. No compila: hay que volver a compilar."""
+    name = name or getCurrentProjectName()
+    source = _buildsFolder(name) / f"build_{build}"
+    if not source.is_dir():
+        raise ProjectError("project_build_not_found", str(build))
+    for fileName in BUILD_PARAMETER_FILES:
+        if (source / fileName).is_file():
+            shutil.copy2(source / fileName, PROJECTS_FOLDER / name / fileName)
+
+
 def closeProjectVersion(name):
     """Cierra la version actual: copia el proyecto en backups/nombre_vM_m_p. La version del proyecto
     no cambia (se indica a mano). Devuelve el nombre de la copia."""
@@ -187,8 +255,9 @@ def _copyProject(source, target, keepVersion):
     def ignore(folder, entries):
         # dist/ se crea vacío y las sesiones de Tiled son locales a cada proyecto
         ignored = {e for e in entries if e.endswith(".tiled-session")}
-        if Path(folder) == source and "dist" in entries:
-            ignored.add("dist")
+        if Path(folder) == source:
+            # dist/ y builds/ (parametros de compilaciones) no se copian
+            ignored |= {e for e in ("dist", BUILDS_FOLDER) if e in entries}
         return ignored
 
     shutil.copytree(source, target, ignore=ignore)
@@ -216,7 +285,7 @@ def cloneProject(source, name):
 
 
 def deleteProject(name):
-    if name == DEFAULT_PROJECT:
+    if name in TEMPLATE_PROJECTS:
         raise ProjectError("project_cannot_delete_default", name)
     if not projectExists(name):
         raise ProjectError("project_not_found", name)

@@ -23,14 +23,14 @@ THEMES = {
         "text": "#111827", "muted": "#5b6270", "heading": "#004c99", "accent": "#008888", "accentHover": "#00a3a3",
         "accentText": "#ffffff", "hover": "#d1d5db", "selected": "#c9e6e6", "danger": "#d43a3a",
         "dangerHover": "#fbe4e4", "ok": "#178a2e", "error": "#d43a3a", "log": "#e9ebee", "logText": "#111827",
-        "warn": "#b07800",
+        "warn": "#b07800", "viewer": "#c3c8cf",
     },
     "dark": {
         "bg": "#0b0b0d", "panel": "#17171a", "panel2": "#202024", "field": "#141417", "border": "#2e2e34",
         "text": "#e6e6e6", "muted": "#8a8f98", "heading": "#00e5e5", "accent": "#008888", "accentHover": "#00a8a8",
         "accentText": "#ffffff", "hover": "#26262b", "selected": "#0f3b3b", "danger": "#ff5c5c",
         "dangerHover": "#3a1414", "ok": "#4cd964", "error": "#ff5c5c", "log": "#111114", "logText": "#e6e6e6",
-        "warn": "#ffdd55",
+        "warn": "#ffdd55", "viewer": "#202024",
     },
 }
 
@@ -41,6 +41,18 @@ _current = {"theme": "light", "scale": 1.0}
 def colors():
     """Colores del tema activo (para lo que se pinta a mano: lienzos, log...)."""
     return THEMES[_current["theme"]]
+
+
+def onViewer(image):
+    """Imagen sobre el fondo de los visores (gris claro en el tema claro): lo blanco y lo transparente
+    se distinguen. Para las miniaturas, que no tienen fondo propio."""
+    from PySide6.QtGui import QImage, QPainter
+    result = QImage(image.size(), QImage.Format.Format_RGB32)
+    result.fill(QColor(colors()["viewer"]))
+    painter = QPainter(result)
+    painter.drawImage(0, 0, image)
+    painter.end()
+    return result
 
 
 def fontScale():
@@ -65,6 +77,7 @@ def styleSheet(c, scale):
     #menuBar, #topHeader {{ border-bottom: 1px solid {c['border']}; }}
     #sidePanel {{ background: {c['panel']}; border-radius: 8px; }}
     #card {{ background: {c['panel']}; border-radius: 8px; }}
+    #viewer {{ background: {c['viewer']}; border-radius: 4px; }}
     #separator {{ background: {c['border']}; max-height: 1px; min-height: 1px; }}
 
     QLabel[role="title"] {{ color: {c['heading']}; font-size: {pt(16)}; font-weight: bold; }}

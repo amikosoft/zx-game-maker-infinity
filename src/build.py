@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -9,7 +10,12 @@ from builder.Builder import Builder
 from builder.PlayerFxBuilder import PlayerFxBuilder
 from builder.helper import *
 from builder.BorielTools import borielToolForShell, borielVersion, borielVersionNumber, findBorielTool
-from configuration.project import getCurrentProjectName, incrementBuildNumber
+from configuration.project import SUPPORTED_PLATFORMS, getCurrentProjectName, incrementBuildNumber, saveBuildParameters
+from configuration.folders import TARGET
+from builder.NextGraphics import convertProject as convertNextGraphics
+from builder.NextScreens import convertScreens as convertNextScreens
+from builder.ScreensCompressor import gameScreenList
+from builder.NextNex import packageGame
 
 if os.getenv('VIRTUAL_ENV') is None:
     print("Please activate the virtual environment before running this script.")
@@ -38,10 +44,37 @@ def fxBuild():
 def buildingFilesAndConfig():
     return Builder().execute()
 
+def nextNexBuild():
+    # empaqueta main.bin y los graficos en el .nex de Next (dist/)
+    packageGame(OUTPUT_FOLDER, str(Path(DIST_FOLDER + getProjectFileName() + ".nex")))
+    # graficas de ocupacion de cada banco del .nex para el visor de memoria
+    from builder.NextMemoryCharts import generate as nextMemoryCharts
+    nextMemoryCharts(OUTPUT_FOLDER)
+
+def nextGraphicsBuild():
+    # tiles y sprites de Next desde los PNG del proyecto: output/next/ (bancos T0/T1 y S0/S1 + paletas)
+    # detras de los sprites de la hoja, los de 8x8 (balas, espada) con los mismos IDs que en 128K
+    from builder.ConvertZXPToGuSprites import ConvertZXPToGuSprites
+    # tiles de delante de los sprites (front..front_end de Tiled): config.bas, de tiled-build
+    config = Path(OUTPUT_FOLDER + "config.bas").read_text(encoding="utf-8", errors="replace")
+    first = re.search(r"#define FG_TILE_FIRST (\d+)", config)
+    end = re.search(r"#define FG_TILE_END (\d+)", config)
+    front = range(int(first.group(1)), int(end.group(1)) + 1) if first and end else range(0)
+    convertNextGraphics(MAP_FOLDER, OUTPUT_FOLDER + "next/", ConvertZXPToGuSprites.extraSprites(), front,
+                        tileFlash=getMapProperty("nextTileFlash", True))
+    # pantallas a todo color en Layer 2 (PNG de 256x192, o el .scr si no hay PNG): bancos 14 en adelante
+    convertNextScreens(SCREENS_FOLDER, OUTPUT_FOLDER + "next/", gameScreenList(getGameMode()),
+                       language=getGameLanguage(), console=getConsoleMode() != "No")
+
 def compilingGame():
     if verbose:
         print("\nUsing " + borielVersion() + " (" + findBorielTool("zxbc") + ")")
-    runCommand(borielToolForShell("zxbc") + " -W160 -W170 -W130 -W190 -W150 -W100 -W140 -H 128 --heap-address 23755 -S 24576 -O 4 " + str(Path("boriel/main.bas")) + " --mmap " + str(Path(OUTPUT_FOLDER + "map.txt")) + " -D HIDE_LOAD_MSG -o " + str(Path(OUTPUT_FOLDER + "main.bin")))
+    if TARGET == "next":
+        # runtime de Next: libreria NextLibLite de Boriel, que solo existe con --arch zxnext
+        source, arch = "targets/next/boriel/main.bas", " --arch zxnext"
+    else:
+        source, arch = "targets/zx128/boriel/main.bas", ""
+    runCommand(borielToolForShell("zxbc") + " -W160 -W170 -W130 -W190 -W150 -W100 -W140 -H 128 --heap-address 23755 -S 24576 -O 4 " + str(Path(source)) + arch + " --mmap " + str(Path(OUTPUT_FOLDER + "map.txt")) + " -D HIDE_LOAD_MSG -o " + str(Path(OUTPUT_FOLDER + "main.bin")))
 
 def checkMemory():
     runPythonScript("bin/check-memory.py")
@@ -274,6 +307,15 @@ def removeTempFiles():
         if file.endswith(".zx0") or file.endswith(".bin") or file.endswith(".tap") or file.endswith(".bas"):
             os.remove(os.path.join("output", file))
 
+def checkPlatform():
+    # plataforma desconocida: se corta antes de tocar dist/ u output/
+    if TARGET not in SUPPORTED_PLATFORMS:
+        print("\n========================================================")
+        print(f"ERROR: el proyecto «{getCurrentProjectName()}» es de la plataforma «{TARGET}», "
+              f"que este motor no soporta ({', '.join(SUPPORTED_PLATFORMS)}).")
+        print("========================================================\n")
+        sys.exit(1)
+
 def build():
     global totalExecutionTime
     totalExecutionTime = 0
@@ -282,24 +324,36 @@ def build():
     # print("=          ZXGM - Infinity                 =")
     # print("============================================")
 
+    checkPlatform()
     executeFunction(removeTempFiles, "Removing temporary files")
     executeFunction(tiledExport, "Exporting game from Tiled")
     executeFunction(tiledBuild, "Building Tiled maps")
-    executeFunction(fxBuild, "Building FX")
+    executeFunction(fxBuild, "Building FX")  # beeper: el mismo en 128K y en Next
     sizes = executeFunction(buildingFilesAndConfig, "Building files and config")
+    if TARGET == "next":
+        executeFunction(nextGraphicsBuild, "Converting Next graphics")
     executeFunction(consoleConfig, "Configuring console")
     borielLabel = "Boriel " + borielVersionNumber()
     executeFunction(compilingGame, "Compiling game (" + borielLabel + ")")
     executeFunction(checkMemory, "Checking memory")
-    executeFunction(distBuild, "Building TAP, Z80 and EXE files")
+    if TARGET != "next":
+        executeFunction(distBuild, "Building TAP, Z80 and EXE files")
+    else:
+        executeFunction(nextNexBuild, "Packaging .nex")
     # compilacion correcta: sube el numero de compilacion del proyecto (la version semver no cambia sola)
-    incrementBuildNumber(getCurrentProjectName())
+    build = incrementBuildNumber(getCurrentProjectName())
+    saveBuildParameters(getCurrentProjectName(), build)  # copia de los parametros para volver a esta compilacion
     if not verbose:
         executeFunction(removeTempFiles, "Removing temporary files")
 
     print("\nTotal execution time: " + f"{totalExecutionTime:.2f}s")
 
     print("============================================\n")
+
+    if TARGET == "next":
+        print("Game compiled for Next with " + borielLabel + " (main.bin en output/). Graficos en output/next/. "
+              "NEX generado en dist/.\n")
+        return
 
     print("MEMORY USAGE:\n")
 

@@ -1,5 +1,5 @@
 from builder.ConvertZXPToGuSprites import ConvertZXPToGuSprites
-from builder.ScreensCompressor import ScreensCompressor
+from builder.ScreensCompressor import ScreensCompressor, gameScreenList
 from builder.TilesGenerator import TilesGenerator
 from builder.SpritesGenerator import SpritesGenerator
 from builder.BinaryFilesToTapMerger import BinaryFilesToTapMerger
@@ -9,6 +9,7 @@ from builder.ChartGenerator import ChartGenerator
 from builder.ConfigWriter import ConfigWriter
 from builder.helper import *
 from builder.MusicSetup import MusicSetup
+from configuration.folders import TARGET
 
 class Builder:
     def execute(self):
@@ -20,23 +21,18 @@ class Builder:
 
         # attrsEnabled = getAttrsEnabled()
 
-        screenList = [
-            "title",
-            "ending",
-            "hud",
-            "intro",
-            "gameover",
-            "gamemap",
-            "credits",
-            "redefine",
-            "instructions",
-            "hud2",
-            "adventuretexts"
-        ]
-        # pantalla de nivel completado: sustituye al mensaje en los modos arcade y levels
-        if getGameMode() in ("arcade", "levels"):
-            screenList.append("levelcomplete")
+        screenList = gameScreenList(getGameMode())
         ScreensCompressor().execute(screenList, gameLanguage, consoleMode != "No", getUlaPlusValidation())
+        if TARGET == "next":
+            # Next: tiles y sprites salen de los PNG (builder/NextGraphics.py, paso propio del build).
+            # No hay hoja ZXP ni taps de 128K, y el runtime no escribe en targets/zx128. Las canciones
+            # se separan como en 128K y NextNex las mete en el banco de musica del .nex.
+            if musicEnabled:
+                MusicSetup().splitSongs()
+            BinaryFilesToTapMerger().execute(useBreakableTile, enableAdventureTexts, False, True, makeTap=False)
+            sizes = SizesGetter(OUTPUT_FOLDER, useBreakableTile, enableAdventureTexts, musicEnabled, True, gameLanguage).execute()
+            ConfigWriter(OUTPUT_FOLDER + "config.bas", INITIAL_ADDRESS, sizes).execute()
+            return sizes
         TilesGenerator().execute()
         SpritesGenerator().execute()
         MusicSetup().splitSongs()

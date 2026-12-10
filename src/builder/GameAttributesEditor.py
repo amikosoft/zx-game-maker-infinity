@@ -4,11 +4,12 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLineE
 
 from configuration.project import getCurrentProjectName
 
-from builder.GameAttributes import (attributesFromMap, exportToMap, gameAttributesFile, importFromMap, loadGameAttributes,
-                                    saveGameAttributes)
+from builder.GameAttributes import (attributesFromMap, exportToMap, gameAttributesFile, getProjectPlatform, importFromMap,
+                                    loadGameAttributes, saveGameAttributes)
 from builder.GameLanguages import listLanguages
 from builder.helper import LANGS_FOLDER, MAPS_FILE, MAPS_PROJECT
 from builder.MapProperties import (COLOR_PROPERTIES, FLAG_PROPERTIES, MAP_PROPERTY_CATEGORIES, OTHER_CATEGORY, catalogProperties,
+                                   categoryVisible,
                                    gameModeFrom, loadEnums, EDITOR_MANAGED_PROPERTIES, OBSOLETE_PROPERTIES,
                                    withRenamedProperties)
 from builder.QtUi import EditorPage, askYesNoCancel, button, confirm, error, info, label, setFlag, setRole
@@ -19,6 +20,7 @@ TEXTS = {
         "all": "Todas las propiedades",
         "title": "Atributos del juego",
         "help": "Atributos globales del juego del proyecto «{project}», agrupados por categoría.",
+        "platform": "Plataforma: {platform}. La fija el proyecto y no se puede cambiar desde aquí.",
         "source_own": "Se guardan en projects/{project}/gameAttributes.json: las propiedades globales de maps.tmx ya no se usan.",
         "source_map": "Este proyecto aún no tiene atributos propios: se muestran y se usan los de maps.tmx. "
                       "Al guardar o importar se crea projects/{project}/gameAttributes.json.",
@@ -56,6 +58,7 @@ TEXTS = {
         "all": "All properties",
         "title": "Game attributes",
         "help": "Global game attributes of project \"{project}\", grouped by category.",
+        "platform": "Platform: {platform}. Set by the project; it cannot be changed here.",
         "source_own": "Stored in projects/{project}/gameAttributes.json: the global maps.tmx properties are no longer used.",
         "source_map": "This project has no attributes of its own yet: the maps.tmx ones are shown and used. "
                       "Saving or importing creates projects/{project}/gameAttributes.json.",
@@ -253,7 +256,10 @@ class GameAttributesEditor(EditorPage):
             self.saved = dict(self.saved, gameMode=gameModeFrom(self.saved))
             for name in legacy:
                 del self.saved[name]
-        self.categories = [(key, es, en, [p[0] for p in props]) for key, es, en, props in MAP_PROPERTY_CATEGORIES]
+        # las categorias exclusivas de otras plataformas no se muestran
+        platform = getProjectPlatform(self.attributesFile)
+        self.categories = [(key, es, en, [p[0] for p in props]) for key, es, en, props in MAP_PROPERTY_CATEGORIES
+                           if categoryVisible(key, platform)]
         self.kinds = {name: info[1] for name, info in self.catalog.items()}
         self.defaults = {name: info[2] for name, info in self.catalog.items()}
 
@@ -308,6 +314,8 @@ class GameAttributesEditor(EditorPage):
         self.headerLayout.addWidget(button(self.texts["search_button"], "primary", self.search))
 
         self.body.addWidget(label(self.texts["help"].format(project=self.project), "muted", wrap=True))
+        self.body.addWidget(label(self.texts["platform"].format(platform=getProjectPlatform(self.attributesFile)),
+                                  "muted", wrap=True))
         self.sourceLabel = label("", DEFAULT_ROLE, wrap=True)
         self.body.addWidget(self.sourceLabel)
 

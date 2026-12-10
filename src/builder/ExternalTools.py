@@ -6,8 +6,11 @@ proyectos: [{"title": "Tiled", "command": "tiled \"{map}\"", "kind": "menu"}, ..
 mas: viene por defecto y se puede cambiar o quitar. Segun su tipo ("kind"):
     menu      sale en el menu Herramientas del panel izquierdo
     graphics  editor de graficos: en las secciones Graficos (.zxp) y Pantallas (.scr)
+    image     editor de imagenes: en la seccion Pantallas, para los PNG (pantallas de Next)
     fx        editor de efectos: en la seccion Sonidos, para los efectos (.spj, BeepFX)
     music     editor de musica: en la seccion Sonidos, para las musicas (.pt3, Vortex Tracker)
+    emulator_next   emulador de Next: el boton Ejecutar en emulador de proyectos Next abre el .nex
+    emulator_zx128  emulador de ZX 128K: el boton Ejecutar en emulador de proyectos 128K abre el .z80
 
 En el comando se sustituyen estas variables por las rutas del proyecto activo:
     {map}      maps.tiled-project (el proyecto de Tiled)
@@ -41,12 +44,13 @@ TEXTS = {
                 "Tiled), {tmx} (maps.tmx), {project} (carpeta del proyecto), {assets} y {screens}, y variables "
                 "de entorno ($HOME, %ProgramFiles%...). Se ejecutan desde la carpeta del proyecto. "
                 "Según su tipo: las de menú salen en el menú Herramientas; los editores de gráficos se ofrecen en Gráficos y Pantallas "
-                "para editar tiles, sprites y .scr, y los de efectos y de música en Sonidos para editar los .spj y los .pt3: allí "
+                "para editar tiles, sprites y .scr, los de imágenes en Pantallas para editar los PNG (Next), y los de efectos y de música en Sonidos para editar los .spj y los .pt3: allí "
                 "{file} es el fichero elegido y {file_inverted} el mismo con barras invertidas (\\), útil con "
                 "wine (si no aparece ninguno en el comando, se añade {file} al final).",
         "name": "Título", "command": "Comando", "kind": "Tipo",
-        "kinds": {"menu": "Menú Herramientas", "graphics": "Editor de gráficos", "fx": "Editor de efectos",
-                  "music": "Editor de música"},
+        "kinds": {"menu": "Menú Herramientas", "graphics": "Editor de gráficos", "image": "Editor de imágenes (PNG)",
+                  "fx": "Editor de efectos",
+                  "music": "Editor de música", "emulator_next": "Emulador Next", "emulator_zx128": "Emulador ZX 128K"},
         "add": "AÑADIR", "save": "GUARDAR", "close": "CERRAR",
         "test": "Probar", "up": "Subir", "down": "Bajar", "delete": "Quitar",
         "browse": "Elegir el ejecutable (sustituye el programa del comando)", "browse_title": "Ejecutable de {title}",
@@ -60,13 +64,15 @@ TEXTS = {
         "help": "Programs shown in the Tools section of the left panel. In the command you can use {map} (Tiled project), {tmx} "
                 "(maps.tmx), {project} (project folder), {assets} and {screens}, and environment variables "
                 "($HOME, %ProgramFiles%...). They run from the project folder. Depending on their type: menu tools are shown "
-                "in the Tools menu; graphics editors are offered in Graphics and Screens to edit tiles, sprites and .scr, and effects "
+                "in the Tools menu; graphics editors are offered in Graphics and Screens to edit tiles, sprites and .scr, image "
+                "editors in Screens to edit the PNG files (Next), and effects "
                 "and music editors in Sounds to edit the .spj and .pt3 files: there {file} is the chosen "
                 "file and {file_inverted} the same with backslashes (\\), useful with wine (if the command uses "
                 "neither, {file} is added at the end).",
         "name": "Title", "command": "Command", "kind": "Type",
-        "kinds": {"menu": "Tools menu", "graphics": "Graphics editor", "fx": "Effects editor",
-                  "music": "Music editor"},
+        "kinds": {"menu": "Tools menu", "graphics": "Graphics editor", "image": "Image editor (PNG)",
+                  "fx": "Effects editor",
+                  "music": "Music editor", "emulator_next": "Next emulator", "emulator_zx128": "ZX 128K emulator"},
         "add": "ADD", "save": "SAVE", "close": "CLOSE",
         "test": "Test", "up": "Up", "down": "Down", "delete": "Remove",
         "browse": "Choose the executable (replaces the command's program)", "browse_title": "Executable for {title}",
@@ -88,16 +94,48 @@ def tiledTool():
     return {"title": "Tiled", "command": command, "kind": "menu"}
 
 
+def nextEmulatorTool():
+    """Emulador de Next por defecto: CSpect (el que detecte NextEmulator) con la ventana x2."""
+    from builder.NextEmulator import CSPECT_ARGS, detectEmulator
+    detected = detectEmulator()
+    base = detected[1] if detected else ["cspect"]
+    command = shlex.join(base + CSPECT_ARGS) + ' "{file}"'
+    return {"title": "CSpect (Next)", "command": command, "kind": "emulator_next"}
+
+
+def zx128EmulatorTool():
+    """Emulador de ZX 128K por defecto: Fuse. Se puede cambiar por cualquier otro que abra el .z80."""
+    return {"title": "Fuse (ZX 128K)", "command": 'fuse "{file}"', "kind": "emulator_zx128"}
+
+
+EMULATOR_DEFAULTS = {"emulator_next": nextEmulatorTool, "emulator_zx128": zx128EmulatorTool}
+EMULATORS_ADDED_KEY = "external_tools_emulators"
+
+
 def loadTools(settings):
-    """Herramientas de los ajustes; la primera vez, Tiled por defecto."""
+    """Herramientas de los ajustes; la primera vez, Tiled y los emuladores por defecto.
+
+    Los emuladores se anaden una vez a las listas ya guardadas (sin marca de ajustes anteriores); si se
+    quitan, no vuelven a aparecer porque al guardar la lista se marca EMULATORS_ADDED_KEY."""
     tools = settings.get(SETTINGS_KEY)
     if not isinstance(tools, list):
-        return [tiledTool()]
-    return [{"title": str(t.get("title", "")), "command": str(t.get("command", "")), "kind": toolKind(t)}
-            for t in tools if isinstance(t, dict)]
+        return [tiledTool()] + [make() for make in EMULATOR_DEFAULTS.values()]
+    loaded = [{"title": str(t.get("title", "")), "command": str(t.get("command", "")), "kind": toolKind(t)}
+              for t in tools if isinstance(t, dict)]
+    if not settings.get(EMULATORS_ADDED_KEY):
+        kinds = {tool["kind"] for tool in loaded}
+        loaded += [make() for kind, make in EMULATOR_DEFAULTS.items() if kind not in kinds]
+    return loaded
 
 
-KINDS = ("menu", "graphics", "fx", "music")
+def emulatorTool(settings, platform):
+    """La herramienta de emulador de la plataforma ("next" o "zx128"), o None si no hay."""
+    kind = "emulator_next" if platform == "next" else "emulator_zx128"
+    tools = toolsOfKind(settings, kind)
+    return tools[0] if tools else None
+
+
+KINDS = ("menu", "graphics", "image", "fx", "music", "emulator_next", "emulator_zx128")
 
 
 def toolKind(tool):
@@ -114,6 +152,11 @@ def toolsOfKind(settings, kind):
 
 def graphicsTools(settings):
     return toolsOfKind(settings, "graphics")
+
+
+def imageTools(settings):
+    """Editores de imagenes: para los PNG de las pantallas de Next."""
+    return toolsOfKind(settings, "image")
 
 
 def menuTools(settings):
@@ -391,6 +434,7 @@ class ExternalToolsEditor(EditorPage):
             error(self, self.texts["title"], self.texts["incomplete"])
             return False
         self.app.app_settings[SETTINGS_KEY] = tools
+        self.app.app_settings[EMULATORS_ADDED_KEY] = True
         self.app.save_settings()
         self.saved = tools
         self.app.refresh_external_tools()

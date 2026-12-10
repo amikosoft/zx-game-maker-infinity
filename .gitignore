@@ -15,11 +15,15 @@ Spectral.sav
 src/bin/.Spectral/*
 **/__pycache__/*
 *.gif
-src/boriel/lib/Sprites.zxbas
+src/targets/zx128/boriel/lib/Sprites.zxbas
 boriel_dist
 
-# proyectos: solo se sube el de plantilla (projects/default); el resto son de cada usuario
+# proyectos: solo se suben los de plantilla (projects/default_zx128 y default_next); el resto son de cada usuario
 projects/*
-!projects/default/
+!projects/default_zx128/
+!projects/default_next/
+# parametros guardados por compilacion (projects/<nombre>/builds/)
+projects/*/builds/
 # versiones cerradas de proyectos (copias locales)
 backups/
+emulators/

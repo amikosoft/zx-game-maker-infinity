@@ -20,7 +20,7 @@ def getSpritesBas(tiles, outFolder):
     # else:
     tiles = prepareTilesWithOutMirror(tiles)
 
-    # with open('boriel/lib/sprites.bas', "w") as f:
+    # with open('targets/zx128/boriel/lib/sprites.bas', "w") as f:
     #     f.write("'REM --SPRITE SECTION--\n\n")
     #     f.write("asm\n\n")
     #     f.write("SPRITE_BUFFER:\n")

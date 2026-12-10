@@ -6,6 +6,16 @@ from builder.helper import *
 NO_ULAPLUS_SCREENS = {"loading"}
 
 
+def gameScreenList(gameMode):
+    """Pantallas del juego (sin la de carga). La de nivel completado solo en los modos arcade y levels,
+    donde sustituye al mensaje."""
+    screens = ["title", "ending", "hud", "intro", "gameover", "gamemap", "credits",
+               "redefine", "instructions", "hud2", "adventuretexts"]
+    if gameMode in ("arcade", "levels"):
+        screens.append("levelcomplete")
+    return screens
+
+
 def resolveScreen(screenName, gameLanguage, consoleMode, ulaplus=False):
     """Variante de una pantalla que se usa al compilar, o None si no hay ninguna.
     En modo consola: <nombre>_<idioma>_console, <nombre>_console; despues <nombre>_<idioma> y <nombre>.

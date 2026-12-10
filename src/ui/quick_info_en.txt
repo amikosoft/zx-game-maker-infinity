@@ -19,3 +19,15 @@ Quick info
     
 - Memory:
     - Check RAM allocation per bank
+
+- Emulators: Settings > External tools
+    - Each platform has its emulator: type "emulator_next" (CSpect by default) and "emulator_zx128" (Fuse by default)
+    - The "Run in emulator" button opens the project's last build with its platform's emulator (.nex on Next, .z80 on 128K)
+    - In the command, {file} is the built game; for example: fuse "{file}" or wine CSpect.exe -zxnext -w2 "{file_inverted}"
+    - There you can also add graphics, image (PNG), effects and music editors, and programs for the Tools menu
+
+- Boriel ZX Basic versions
+    - By default the zxbasic installed in the Python environment is used (requirements.txt)
+    - To use another version, unpack Boriel's binary distribution into boriel_dist/<system> (linux, windows or macos), so that boriel_dist/<system>/zxbc exists
+    - If it exists, that one is used; to go back to the environment's one, rename or delete that folder
+    - With Build Verbose, the version in use is shown at the start of the build ("Using zxbc ...")

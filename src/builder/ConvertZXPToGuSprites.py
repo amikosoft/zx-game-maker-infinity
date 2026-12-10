@@ -20,14 +20,26 @@ class ConvertZXPToGuSprites:
     def loadSprites(zxpName):
         """Sprites de una hoja .zxp del mapa mas las balas (siempre al final)."""
         sprites = ZXPToSpritesConversor.convert(str(Path(helper.MAP_FOLDER, zxpName)))
+        sprites.extend(ConvertZXPToGuSprites.extraSprites())
 
+        # GuSprites calcula la entrada del indice de sprites con 8 bits
+        from builder.SpriteSheet import MAX_SPRITES
+        if len(sprites) > MAX_SPRITES:
+            raise ValueError(f"Demasiados sprites: {len(sprites)} (sprites + balas); el maximo es {MAX_SPRITES}")
+        return sprites
+
+    @staticmethod
+    def extraSprites():
+        """Sprites de 8x8 que van detras de la hoja, en el orden de sus IDs (definitions.bas). Tambien
+        los usa Next (NextGraphics) para los patrones de hardware que siguen a sprites.png."""
+        sprites = []
         # balas del protagonista: 2 (bullet.zxp, con animacion o boomerang) o 4 (bulletOverhead.zxp)
         bulletFile = str(Path(helper.MAP_FOLDER, "bulletOverhead.zxp"))
         bulletCount = 4
         if helper.getBulletAnimation() == True or helper.getBoomerangEnabled() == True:
             bulletCount = 2
             bulletFile = str(Path(helper.MAP_FOLDER, "bullet.zxp"))
-        sprites.extend(ZXPToSpritesConversor.convert(bulletFile, bulletCount, 8, 8))
+        sprites.extend(ConvertZXPToGuSprites.withPng(ZXPToSpritesConversor.convert(bulletFile, bulletCount, 8, 8), bulletFile))
 
         # bala enemiga: 2 frames de enemyBullet.zxp (alternan al moverse)
         if helper.getEnemiesShoot() > 0:
@@ -36,11 +48,15 @@ class ConvertZXPToGuSprites:
         # espada: 4 sprites de sword.zxp (derecha, izquierda, arriba y abajo), detras de las balas enemigas
         if helper.getSwordEnabled():
             sprites.extend(ConvertZXPToGuSprites.swordSprites())
+        return sprites
 
-        # GuSprites calcula la entrada del indice de sprites con 8 bits
-        from builder.SpriteSheet import MAX_SPRITES
-        if len(sprites) > MAX_SPRITES:
-            raise ValueError(f"Demasiados sprites: {len(sprites)} (sprites + balas); el maximo es {MAX_SPRITES}")
+    @staticmethod
+    def withPng(sprites, zxpFile, frames=None):
+        """Marca cada sprite con su PNG (el del .zxp) y su numero de fotograma: Next lo pinta con los
+        colores del PNG si existe (NextGraphics); el 128K solo usa los bits del .zxp."""
+        png = str(Path(zxpFile).with_suffix(".png"))
+        for i, sprite in enumerate(sprites):
+            sprite.png = (png, frames[i] if frames else i)
         return sprites
 
     @staticmethod
@@ -52,7 +68,7 @@ class ConvertZXPToGuSprites:
             swordFile = Path(helper.MAP_FOLDER, "bulletOverhead.zxp")
         if ConvertZXPToGuSprites.frames8x8(str(swordFile)) < 4:
             raise ValueError(swordFile.name + " necesita 4 sprites de 8x8 para la espada (derecha, izquierda, arriba y abajo)")
-        return ZXPToSpritesConversor.convert(str(swordFile), 4, 8, 8)
+        return ConvertZXPToGuSprites.withPng(ZXPToSpritesConversor.convert(str(swordFile), 4, 8, 8), swordFile)
 
     @staticmethod
     def enemyBulletSprites(bulletFile, bulletCount):
@@ -64,12 +80,14 @@ class ConvertZXPToGuSprites:
             if available == 0:
                 raise ValueError("enemyBullet.zxp no tiene ningun sprite de 8x8")
             frames = ZXPToSpritesConversor.convert(str(enemyFile), min(2, available), 8, 8)
+            ConvertZXPToGuSprites.withPng(frames, enemyFile)
             return (frames * 2)[:2]      # con un solo frame, se repite
         print("WARNING: enemyBullet.zxp not found: using the enemy bullet of " + Path(bulletFile).name)
         available = ConvertZXPToGuSprites.frames8x8(bulletFile)
         if available <= bulletCount:
             raise ValueError("Falta enemyBullet.zxp (2 sprites de 8x8 para la bala enemiga)")
         frame = ZXPToSpritesConversor.convert(bulletFile, bulletCount + 1, 8, 8)[-1]
+        ConvertZXPToGuSprites.withPng([frame], bulletFile, [bulletCount])
         return [frame, frame]
 
     @staticmethod
@@ -115,7 +133,7 @@ class ConvertZXPToGuSprites:
         # solo lleva el indice.
         sprites_bin = helper.OUTPUT_FOLDER + "sprites.bin"
         unshiftedSprites = ConvertZXPToGuSprites.unshiftSprites(sprites)
-        mainSize = PreshiftedSpritesWriter.writeBanked(unshiftedSprites, "boriel/lib/sprites.bas", sprites_bin, masks=ConvertZXPToGuSprites.masksFor(sprites))
+        mainSize = PreshiftedSpritesWriter.writeBanked(unshiftedSprites, "targets/zx128/boriel/lib/sprites.bas", sprites_bin, masks=ConvertZXPToGuSprites.masksFor(sprites))
 
         if helper.getSpritesAlt():
             ConvertZXPToGuSprites.appendAltSprites(sprites_bin, mainSize)
@@ -125,7 +143,7 @@ class ConvertZXPToGuSprites:
         if not sprites or not isinstance(sprites, list):
             raise TypeError("sprites must be a non-empty list.")
 
-        with open('boriel/lib/sprites.bas', "w") as f:
+        with open('targets/zx128/boriel/lib/sprites.bas', "w") as f:
             f.write("'REM --SPRITE SECTION--\n\n")
             f.write("asm\n\n")
             f.write("SPRITE_BUFFER:\n")
@@ -156,7 +174,7 @@ class ConvertZXPToGuSprites:
             f.write("\n")
 
     @staticmethod
-    def writeGuSpritesBinary(sprites, filename_16="boriel/lib/gusprites_16.bin", filename_8="boriel/lib/gusprites_8.bin"):
+    def writeGuSpritesBinary(sprites, filename_16="targets/zx128/boriel/lib/gusprites_16.bin", filename_8="targets/zx128/boriel/lib/gusprites_8.bin"):
         sprites_16 = bytearray()
         sprites_8 = bytearray()
         

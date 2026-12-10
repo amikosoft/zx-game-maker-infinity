@@ -24,6 +24,10 @@ HUD_ELEMENTS = [
     ("weapon",         "HUD_WEAPON",            4, 21,  1, "Arma (tile weapon)",    "Weapon (weapon tile)"),
     ("ammo",           "HUD_AMMO",              9, 22,  3, "Municion",              "Ammo"),
     ("keys",           "HUD_KEYS",             21, 22,  3, "Llaves",                "Keys"),
+    ("keys2",          "HUD_KEYS2",            27, 23,  3, "Llaves 2 (key2)",       "Keys 2 (key2)"),
+    ("lantern",        "HUD_LANTERN",          10, 21,  1, "Linterna (tile lantern)", "Lantern (lantern tile)"),
+    ("glider",         "HUD_GLIDER",           18, 22,  1, "Planeador (tile glider)", "Glider (glider tile)"),
+    ("gliderFuel",     "HUD_GLIDER_FUEL",      18, 23,  3, "Contador de planeo",   "Glide counter"),
     ("coins",          "HUD_COINS",            21, 23,  3, "Monedas",               "Coins"),
     ("items",          "HUD_ITEMS",            27, 22,  3, "Items",                 "Items"),
     ("level",          "HUD_LEVEL",             9, 23,  3, "Nivel",                 "Level"),
@@ -76,10 +80,12 @@ def gameMapSize(mapsFile, screenWidth):
         return 1, 1
     for layer in root.iter("layer"):
         data = layer.find("data")
-        chunks = len(data.findall("chunk")) if data is not None else 0
-        columns = max(1, int(layer.get("width", screenWidth)) // max(1, int(screenWidth)))
+        chunks = data.findall("chunk") if data is not None else []
         if chunks:
-            return columns, max(1, math.ceil(chunks / columns))
+            # columnas por la posicion de los chunks (el ancho de la capa puede ser mayor que el mapa real)
+            xs = [int(chunk.get("x", 0)) for chunk in chunks]
+            columns = (max(xs) - min(xs)) // max(1, int(screenWidth)) + 1
+            return columns, max(1, math.ceil(len(chunks) / columns))
     return 1, 1
 
 
@@ -93,6 +99,10 @@ USED_WHEN = {
     "weapon":         [("WEAPON_ENABLED", True), ("SWORD_COMBINED", False)],
     "ammo":           [("AMMO_ENABLED", True)],
     "keys":           [("KEYS_ENABLED", True), ("ARCADE_MODE", False)],
+    "keys2":          [("KEYS2_ENABLED", True), ("ARCADE_MODE", False)],
+    "lantern":        [("LANTERN_ENABLED", True)],
+    "glider":         [("GLIDER_ENABLED", True), ("GLIDER_COUNTER", False)],
+    "gliderFuel":     [("GLIDER_COUNTER", True)],
     "coins":          [("COINS_ENABLED", True)],
     "items":          [("ITEMS_ENABLED", True), ("ARCADE_MODE", False)],
     "level":          [("LEVELS_MODE", True)],

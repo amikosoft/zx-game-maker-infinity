@@ -17,7 +17,7 @@ from builder.HudLayout import (HUD_ELEMENTS, HUD_LAYOUT_FILE, TITLE_ELEMENTS, TI
 
 from builder.HudLayout import SCREENS_FOLDER
 from builder.FontEditor import CHAR_COUNT, FIRST_CHAR, FONT_SIZE, fontPath
-from builder.GameAttributes import getGameAttribute, readGameAttributesData, writeGameAttributesData
+from builder.GameAttributes import getGameAttribute, getProjectPlatform, readGameAttributesData, writeGameAttributesData
 from builder.helper import MAPS_FILE
 MIN_CELL = 8      # tamano minimo de un caracter en pantalla (escala x1)
 
@@ -56,25 +56,25 @@ KIND_TEXTS = {
             "title": "Editor del HUD",
             "help": "Arrastra los elementos sobre la pantalla del HUD. Las posiciones se ajustan a la rejilla de caracteres.",
             "saved": "Posiciones del HUD guardadas en gameAttributes.json. Recompila el juego para aplicarlas.\n",
-            "no_screen": "No se encuentra ninguna pantalla hud*.scr en assets/screens",
+            "no_screen": "No se encuentra ninguna pantalla hud*.scr o .png en assets/screens",
         },
         "title": {
             "title": "Editor de la pantalla de inicio",
             "help": "Arrastra el indicador de modo (A = arcade, E = exploracion), el record y el personaje (1/2, secondCharacter = menu) sobre la pantalla del menu.",
             "saved": "Posiciones de la pantalla de inicio guardadas en gameAttributes.json. Recompila el juego para aplicarlas.\n",
-            "no_screen": "No se encuentra ninguna pantalla title*.scr en assets/screens",
+            "no_screen": "No se encuentra ninguna pantalla title*.scr o .png en assets/screens",
         },
         "redefine": {
             "title": "Editor de la pantalla de redefinir teclas",
             "help": "Arrastra la marca de cada tecla (se imprime al pulsarla) y el texto de continuar sobre la pantalla redefine.scr.",
             "saved": "Posiciones de la pantalla de redefinir teclas guardadas en gameAttributes.json. Recompila el juego para aplicarlas.\n",
-            "no_screen": "No se encuentra ninguna pantalla redefine*.scr en assets/screens (sin ella las posiciones no se usan)",
+            "no_screen": "No se encuentra ninguna pantalla redefine*.scr o .png en assets/screens (sin ella las posiciones no se usan)",
         },
         "gamemap": {
             "title": "Editor de pantalla de mapa",
             "help": "Arrastra el mapa de habitaciones sobre la pantalla gamemap.scr (se muestra al pausar). Su tamaño sale del mapa de Tiled: una casilla por habitación, y con espaciado doble una casilla libre entre habitaciones.",
             "saved": "Posición del mapa del juego guardada en los atributos (gameMapXAdjustment, gameMapYAdjustment). Recompila el juego para aplicarla.\n",
-            "no_screen": "No se encuentra ninguna pantalla gamemap*.scr en assets/screens (sin ella el mapa se dibuja sobre el juego)",
+            "no_screen": "No se encuentra ninguna pantalla gamemap*.scr o .png en assets/screens (sin ella el mapa se dibuja sobre el juego)",
             "fallback": "No hay gamemap.scr: el juego dibuja el mapa sobre la pantalla de juego, así que se muestra sobre el HUD.",
         },
     },
@@ -83,25 +83,25 @@ KIND_TEXTS = {
             "title": "HUD Editor",
             "help": "Drag the elements over the HUD screen. Positions snap to the character grid.",
             "saved": "HUD positions saved in gameAttributes.json. Rebuild the game to apply them.\n",
-            "no_screen": "No hud*.scr screen found in assets/screens",
+            "no_screen": "No hud*.scr or .png screen found in assets/screens",
         },
         "title": {
             "title": "Title Screen Editor",
             "help": "Drag the mode indicator (A = arcade, E = exploration), the hi-score and the character (1/2, secondCharacter = menu) over the menu screen. The characters shown for character 1 and 2 are set in the mode characters.",
             "saved": "Title screen positions saved in gameAttributes.json. Rebuild the game to apply them.\n",
-            "no_screen": "No title*.scr screen found in assets/screens",
+            "no_screen": "No title*.scr or .png screen found in assets/screens",
         },
         "redefine": {
             "title": "Redefine Keys Screen Editor",
             "help": "Drag each key mark (printed when the key is pressed) and the continue text over the redefine.scr screen.",
             "saved": "Redefine keys screen positions saved in gameAttributes.json. Rebuild the game to apply them.\n",
-            "no_screen": "No redefine*.scr screen found in assets/screens (without it these positions are not used)",
+            "no_screen": "No redefine*.scr or .png screen found in assets/screens (without it these positions are not used)",
         },
         "gamemap": {
             "title": "Map Screen Editor",
             "help": "Drag the rooms map over the gamemap.scr screen (shown when pausing). Its size comes from the Tiled map: one cell per room, and with double spacing a free cell between rooms.",
             "saved": "Game map position saved in the attributes (gameMapXAdjustment, gameMapYAdjustment). Rebuild the game to apply it.\n",
-            "no_screen": "No gamemap*.scr screen found in assets/screens (without it the map is drawn over the game)",
+            "no_screen": "No gamemap*.scr or .png screen found in assets/screens (without it the map is drawn over the game)",
             "fallback": "No gamemap.scr: the game draws the map over the game screen, so it is shown over the HUD.",
         },
     },
@@ -112,6 +112,7 @@ TEXTS = {
         "screen": "Pantalla:",
         "grid": "Rejilla",
         "only_used": "Solo los que usa el juego",
+        "all_elements": "Todos",
         "only_used_tip": "Oculta los elementos que el juego no imprime con la configuración de la última compilación.",
         "only_used_unknown": "Compila el juego para saber qué elementos usa.",
         "save": "GUARDAR",
@@ -132,11 +133,16 @@ TEXTS = {
         "color_completed": "Completadas",
         "current_show_char": "Mostrar el carácter de la actual",
         "map_size": "{columns}×{rows} habitaciones",
+        "overflow": "Aviso: el mapa se sale de la pantalla por {where}.",
+        "where_width": "el ancho",
+        "where_height": "el alto",
+        "where_both": "el ancho y el alto",
     },
     "English": {
         "screen": "Screen:",
         "grid": "Grid",
         "only_used": "Only those the game uses",
+        "all_elements": "All",
         "only_used_tip": "Hides the elements the game does not print with the configuration of the last build.",
         "only_used_unknown": "Build the game to know which elements it uses.",
         "save": "SAVE",
@@ -157,8 +163,27 @@ TEXTS = {
         "color_completed": "Completed",
         "current_show_char": "Show the current room character",
         "map_size": "{columns}×{rows} rooms",
+        "overflow": "Warning: the map goes off the screen by {where}.",
+        "where_width": "width",
+        "where_height": "height",
+        "where_both": "width and height",
     },
 }
+
+
+def renderScreen(path):
+    """Fondo del editor: un .scr o un .png (el de Next), a 256x192."""
+    if str(path).lower().endswith(".png"):
+        image = QImage(str(path))
+        if image.isNull():
+            image = QImage(256, 192, QImage.Format.Format_RGB888)
+            image.fill(Qt.GlobalColor.black)
+            return image
+        image = image.convertToFormat(QImage.Format.Format_RGB888)
+        if image.size() != QSize(256, 192):
+            image = image.scaled(256, 192, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.FastTransformation)
+        return image
+    return renderScr(path)
 
 
 def renderScr(path):
@@ -360,19 +385,23 @@ class ScreenCanvas(QWidget):
         painter.end()
 
     def paintRooms(self, painter, x, y, cell):
-        """Habitaciones como las pinta el juego: una casilla de color por pantalla (papel = estado + 1, aqui
-        de ejemplo) y el caracter de la actual (en la primera)."""
+        """Habitaciones con los colores configurados (visitada, no visitada, completada): como en el juego, el
+        papel de cada casilla es el de su estado (de ejemplo se reparten) y el caracter usa la tinta de la visitada."""
         editor = self.editor
         step = 2 if editor.separated else 1
-        sample = [ZX_COLORS[0][c] for c in (1, 2, 4, 6)]
+        states = [editor.colorValues[name] for name in ("gameMapColorVisited", "gameMapColorNotVisited", "gameMapColorCompleted")]
+        def inkAndPaper(value):
+            bright = (value >> 6) & 1
+            return QColor(*ZX_COLORS[bright][value & 7]), QColor(*ZX_COLORS[bright][(value >> 3) & 7])
         for row in range(editor.mapRows):
             for column in range(editor.mapColumns):
                 rect = QRectF((x + column * step) * cell, (y + row * step) * cell, cell, cell)
-                painter.fillRect(rect, QColor(*sample[(row + column) % len(sample)]))
+                painter.fillRect(rect, inkAndPaper(states[(row + column) % len(states)])[1])
+        ink = inkAndPaper(states[0])[0]
         if self.fontData:
-            painter.drawImage(QRectF(x * cell, y * cell, cell, cell), self.textImage(editor.currentChar, "#ffffff"))
+            painter.drawImage(QRectF(x * cell, y * cell, cell, cell), self.textImage(editor.currentChar, ink.name()))
         else:
-            painter.setPen(QPen(QColor("#ffffff")))
+            painter.setPen(QPen(ink))
             painter.drawText(QRectF(x * cell, y * cell, cell, cell), Qt.AlignmentFlag.AlignCenter, editor.currentChar)
 
     # ------------------------------------------------------------------ raton
@@ -453,13 +482,21 @@ class HudEditor(EditorPage):
             self.preferredScreen = config["fallbackPreferred"][self.lang]
             self.usingFallback = bool(self.screens)
 
+        # en Next el juego usa el .png de la pantalla si existe: se abre ese por defecto
+        if getProjectPlatform() == "next":
+            png = os.path.splitext(self.preferredScreen)[0] + ".png"
+            if png in self.screens:
+                self.preferredScreen = png
+
         self.build()
+        self.updateFit()
 
     @staticmethod
     def screensWith(prefix):
         if not os.path.isdir(SCREENS_FOLDER):
             return []
-        return sorted(f for f in os.listdir(SCREENS_FOLDER) if f.lower().startswith(prefix) and f.lower().endswith(".scr"))
+        return sorted(f for f in os.listdir(SCREENS_FOLDER)
+                      if f.lower().startswith(prefix) and f.lower().endswith((".scr", ".png")))
 
     def updateMapSize(self):
         """Ancho y alto del mapa: una casilla por habitacion; con espaciado doble, otra libre entre medias."""
@@ -472,6 +509,24 @@ class HudEditor(EditorPage):
         x = max(0, min(SCREEN_COLUMNS - self.widths[key], int(x)))
         y = max(0, min(SCREEN_ROWS - self.heights[key], int(y)))
         return x, y
+
+    def updateFit(self):
+        """Aviso si el mapa se sale de la pantalla por ancho o alto (el ajuste no puede corregirlo)."""
+        fitLabel = getattr(self, "fitLabel", None)
+        if fitLabel is None:
+            return
+        overWidth = self.widths["map"] > SCREEN_COLUMNS
+        overHeight = self.heights["map"] > SCREEN_ROWS
+        if overWidth and overHeight:
+            where = self.texts["where_both"]
+        elif overWidth:
+            where = self.texts["where_width"]
+        elif overHeight:
+            where = self.texts["where_height"]
+        else:
+            fitLabel.setText("")
+            return
+        fitLabel.setText(self.texts["overflow"].format(where=where))
 
     def onCurrentChar(self):
         value = self.currentCharEntry.text()
@@ -512,6 +567,12 @@ class HudEditor(EditorPage):
         self.gridCheck = QCheckBox(self.texts["grid"])
         self.gridCheck.setChecked(True)
         self.headerLayout.addWidget(self.gridCheck)
+        # marca o desmarca todos los elementos de la lista (se mantiene al dia al marcar uno a uno)
+        self.settingAll = False
+        self.allCheck = QCheckBox(self.texts["all_elements"])
+        self.allCheck.setChecked(True)
+        self.allCheck.toggled.connect(self.onAllElements)
+        self.headerLayout.addWidget(self.allCheck)
         self.rowWidgets = {}
 
         self.body.addWidget(label(self.texts["help"], "muted", wrap=True))
@@ -543,6 +604,7 @@ class HudEditor(EditorPage):
             check.setIcon(colorIcon(self.colors[key]))
             check.setChecked(True)
             check.toggled.connect(lambda _c: self.canvas.update())
+            check.toggled.connect(self.syncAllCheck)
             self.visible[key] = check
             grid.addWidget(check, line, 0)
             entries = []
@@ -566,6 +628,9 @@ class HudEditor(EditorPage):
         if self.kind == "gamemap":
             grid.addWidget(label(self.texts["map_size"].format(columns=self.mapColumns, rows=self.mapRows), "muted"),
                            line, 0, 1, 5)
+            line += 1
+            self.fitLabel = label("", "warn", wrap=True)
+            grid.addWidget(self.fitLabel, line, 0, 1, 5)
             line += 1
             self.separatedCheck = QCheckBox(self.texts["separated"])
             self.separatedCheck.setChecked(self.separated)
@@ -634,7 +699,7 @@ class HudEditor(EditorPage):
 
     # ------------------------------------------------------------------ dibujo
     def loadBackground(self):
-        self.canvas.image = renderScr(SCREENS_FOLDER / self.screenCombo.currentText()) if self.screenCombo else None
+        self.canvas.image = renderScreen(SCREENS_FOLDER / self.screenCombo.currentText()) if self.screenCombo else None
         self.canvas.update()
 
     def isShown(self, key):
@@ -642,6 +707,20 @@ class HudEditor(EditorPage):
         if not self.visible[key].isChecked():
             return False
         return not self.onlyUsedCheck.isChecked() or self.used is None or key in self.used
+
+    def onAllElements(self, checked):
+        self.settingAll = True
+        for check in self.visible.values():
+            check.setChecked(checked)
+        self.settingAll = False
+        self.canvas.update()
+
+    def syncAllCheck(self, _checked=None):
+        if self.settingAll:
+            return
+        self.allCheck.blockSignals(True)
+        self.allCheck.setChecked(all(check.isChecked() for check in self.visible.values()))
+        self.allCheck.blockSignals(False)
 
     def applyOnlyUsed(self, _checked=None):
         hide = self.onlyUsedCheck.isChecked() and self.used is not None
@@ -666,6 +745,7 @@ class HudEditor(EditorPage):
             if entry.text() != str(value):
                 entry.setText(str(value))
             setFlag(entry, "invalid", False)
+        self.updateFit()
         self.canvas.update()
 
     # ------------------------------------------------------------------ eventos

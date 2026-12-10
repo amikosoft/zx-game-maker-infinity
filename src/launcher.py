@@ -27,13 +27,16 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFrame, QHBo
                                QWidget)
 
 from builder import QtUi
-from builder.helper import DIST_FOLDER, PROJECT_NAME, getMapGameFileName
-from configuration.project import (DEFAULT_PROJECT, PROJECT_ENV, ProjectError, closeProjectVersion, cloneProject,
+from builder.GameAttributes import gameAttributesFile, getProjectPlatform, platformName
+from builder.helper import DIST_FOLDER, PROJECT_NAME, getMapGameFileName, getProjectFileName
+from builder.ExternalTools import appLogger, emulatorTool, runTool
+from configuration.project import (DEFAULT_PROJECT, TEMPLATE_PROJECTS, PROJECT_ENV, ProjectError, closeProjectVersion, cloneProject,
                                    createProject, deleteProject, formatSemver, getProjectBuild, getProjectVersion,
-                                   listBackups, listProjects, parseSemver, restoreBackup, setProjectVersion, snapshotName)
+                                   listBackups, listBuildParameters, deleteBuildParameters, listProjects, parseSemver, restoreBackup, restoreBuildParameters,
+                                   setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-version = "7.0.0 RC1"
+version = "7.0.0 RC2"
 RESTART_EXIT_CODE = 3
 
 # Secciones: clave -> (icono, clave de traduccion)
@@ -64,6 +67,16 @@ SUPPORT_LINKS = [
     ("Discord", "discord", "https://discord.com/channels/942735294359277578/1390332022630907945"),
 ]
 DONATE_URL = "https://www.paypal.com/donate/?hosted_button_id=TF4WN7542U5KE"
+
+
+def isNextProject():
+    return getProjectPlatform(gameAttributesFile()) == "next"
+
+
+def emulatorPlatform():
+    """Plataforma del proyecto activo si tiene emulador ("next" o "zx128"), o None."""
+    platform = getProjectPlatform(gameAttributesFile())
+    return platform if platform in ("next", "zx128") else None
 
 
 class KonamiFilter(QObject):
@@ -159,7 +172,7 @@ class ZXInfinityApp(QMainWindow):
         QApplication.instance().installEventFilter(self.konami)
 
         self.update_ui_texts()
-        self.show_help_info()
+        self.show_project_info()
 
         # avisa de cambios sin compilar: revisa las fechas de los ficheros cada pocos segundos
         self.build_check_timer = QTimer(self)
@@ -223,7 +236,7 @@ class ZXInfinityApp(QMainWindow):
         self.project_button = self.menu_button(self.project_menu)
         self.support_button = self.menu_button(self.support_menu)
         self.settings_button = self.menu_button(self.settings_menu)
-        for btn in (self.play_button, self.project_button, self.support_button, self.settings_button):
+        for btn in (self.project_button, self.play_button, self.support_button, self.settings_button):
             layout.addWidget(btn)
         layout.addStretch(1)
         self.donate_button = QtUi.button("", "donate", lambda: webbrowser.open(DONATE_URL))
@@ -379,6 +392,10 @@ class ZXInfinityApp(QMainWindow):
             btn = QtUi.button(self.texts().get(key, key), kind, command)
             actions.addWidget(btn)
             self.quick_buttons.append((btn, key))
+        self.quick_emulator_button = QtUi.button(self.texts().get("run_emulator", "Run in emulator"), None, self.run_emulator)
+        self.quick_emulator_button.setVisible(False)
+        actions.addWidget(self.quick_emulator_button)
+        self.quick_buttons.append((self.quick_emulator_button, "run_emulator"))
         row.addWidget(self.status_label)
         row.addSpacing(20)
         row.addWidget(self.progress_bar, 1)
@@ -461,7 +478,7 @@ class ZXInfinityApp(QMainWindow):
     def newest_source_time():
         """Fecha del fichero mas reciente que influye en el juego: el proyecto (menos dist) y el motor."""
         newest = 0.0
-        roots = [(os.path.join("..", "projects", PROJECT_NAME), {"dist"}), ("boriel", set()), ("bin", set())]
+        roots = [(os.path.join("..", "projects", PROJECT_NAME), {"dist"}), ("targets/zx128/boriel", set()), ("bin", set())]
         for root, skip in roots:
             for folder, dirs, files in os.walk(root):
                 dirs[:] = [d for d in dirs if d not in skip and not d.startswith(".")]
@@ -509,12 +526,46 @@ class ZXInfinityApp(QMainWindow):
             self.run_script("make-graphics")
 
     def refresh_project_version(self):
-        """Nombre del proyecto junto a su version semver y numero de compilacion."""
+        """Nombre del proyecto, su plataforma, version semver y numero de compilacion."""
         texts = self.texts()
         version = formatSemver(getProjectVersion(PROJECT_NAME))
         build = getProjectBuild(PROJECT_NAME)
+        platform = platformName(getProjectPlatform(gameAttributesFile()))
         self.project_name_label.setText(
-            f"{PROJECT_NAME}  v{version} · {texts.get('project_build_label', 'build')} {build}")
+            f"{PROJECT_NAME}  [{platform}]  v{version} · {texts.get('project_build_label', 'build')} {build}")
+        if hasattr(self, "quick_emulator_button"):
+            self.update_emulator_buttons()
+
+    def update_emulator_buttons(self):
+        # boton de emulador: en proyectos Next y 128K, activo si su herramienta (Herramientas externas) tiene comando
+        platform = emulatorPlatform()
+        tool = emulatorTool(self.app_settings, platform) if platform else None
+        ready = tool is not None and bool(tool["command"].strip())
+        self.quick_emulator_button.setVisible(platform is not None)
+        self.quick_emulator_button.setEnabled(ready)
+        # las variantes de juego de 128K no existen en Next: se ocultan
+        for btn, key in getattr(self, "quick_buttons", []):
+            if key in ("play_normal", "play_rf"):
+                btn.setVisible(not isNextProject())
+
+    def run_emulator(self):
+        platform = emulatorPlatform()
+        tool = emulatorTool(self.app_settings, platform) if platform else None
+        if tool is None:
+            QtUi.error(self, "Error", self.texts().get("run_emulator_none", "Configura el emulador en Herramientas externas."))
+            return
+        # Next abre el .nex y 128K el .z80 que genera el build
+        name = getProjectFileName() + (".nex" if platform == "next" else ".z80")
+        gameFile = os.path.join(os.getcwd(), DIST_FOLDER, name)
+        if not os.path.exists(gameFile):
+            QtUi.error(self, "Error", self.texts().get("run_emulator_missing", "No game file built yet."))
+            return
+        try:
+            runTool(tool, file=gameFile, log=appLogger(self))
+        except OSError as e:
+            QtUi.error(self, "Error", f"{tool['title']}:\n{e}")
+            return
+        self.set_status(f"Executed {name}")
 
     def update_build_info(self):
         # la compilacion sube al terminar el build, asi que el banner se actualiza aqui
@@ -571,6 +622,7 @@ class ZXInfinityApp(QMainWindow):
             btn.setText(f"{icon} {texts.get(label_key, key)}")
         self.settings_button.setText(f"⚙️ {texts.get('settings', 'Settings')}")
         self.donate_button.setText(texts.get("donate", "Donate"))
+        self.update_emulator_buttons()  # al arrancar: el boton depende de la plataforma del proyecto
         self.exit_button.setText(texts.get("exit", "EXIT"))
         for widget, section in self.nav_labels:
             icon, label_key = MENU_LABELS[section]
@@ -601,16 +653,23 @@ class ZXInfinityApp(QMainWindow):
         menu.clear()
         texts = self.texts()
         free = not self.script_running
-        self.add_action(menu, texts.get("play_normal", "Play Normal"), lambda: self.open_game_variant("normal"), free)
-        self.add_action(menu, texts.get("play_rf", "Play RF"), lambda: self.open_game_variant("rf"), free)
-        if platform.system() in ["Linux", "Darwin"]:
-            self.add_action(menu, texts.get("play_experimental", "Play Experimental"),
-                            lambda: self.open_game_variant("experimental"), free)
+        # las variantes de juego son solo de ZX 128K: en Next no se muestran
+        if not isNextProject():
+            self.add_action(menu, texts.get("play_normal", "Play Normal"), lambda: self.open_game_variant("normal"), free)
+            self.add_action(menu, texts.get("play_rf", "Play RF"), lambda: self.open_game_variant("rf"), free)
+            if platform.system() in ["Linux", "Darwin"]:
+                self.add_action(menu, texts.get("play_experimental", "Play Experimental"),
+                                lambda: self.open_game_variant("experimental"), free)
         menu.addSeparator()
         self.add_action(menu, texts.get("build_game", "Build Game"), lambda: self.run_script("make-game"), free)
         self.add_action(menu, texts.get("build_verbose", "Build Verbose"),
                         lambda: self.run_script("make-game", ["--verbose"]), free)
         self.add_action(menu, texts.get("build_graphics", "Build Graphics"), lambda: self.run_script("make-graphics"), free)
+        if emulatorPlatform():
+            menu.addSeparator()
+            tool = emulatorTool(self.app_settings, emulatorPlatform())
+            self.add_action(menu, texts.get("run_emulator", "Run in emulator"), self.run_emulator,
+                            tool is not None and bool(tool["command"].strip()))
 
     def fill_project_menu(self):
         """Proyectos, versiones y versiones cerradas, separados por divisores (se rehace al abrirlo)."""
@@ -637,7 +696,18 @@ class ZXInfinityApp(QMainWindow):
             self.add_action(backups, texts.get("project_backups_none", "(none)"), lambda: None, False)
         for snapshot in backupNames:
             self.add_action(backups, snapshot, lambda s=snapshot: self.clone_backup(s), free)
-        if PROJECT_NAME != DEFAULT_PROJECT:
+        builds = menu.addMenu(texts.get("project_builds", "Saved builds"))
+        buildNumbers = listBuildParameters(PROJECT_NAME)
+        if not buildNumbers:
+            self.add_action(builds, texts.get("project_backups_none", "(none)"), lambda: None, False)
+        for number in buildNumbers:
+            entry = builds.addMenu(f"build {number}")
+            self.add_action(entry, texts.get("project_build_restore", "Restore"), lambda n=number: self.restore_build(n), free)
+            self.add_action(entry, texts.get("project_build_delete", "Delete"), lambda n=number: self.delete_build(n), free)
+        if buildNumbers:
+            builds.addSeparator()
+            self.add_action(builds, texts.get("project_builds_delete_all", "Delete all"), self.delete_all_builds, free)
+        if PROJECT_NAME not in TEMPLATE_PROJECTS:
             self.add_action(menu, texts.get("project_delete", "Delete current project..."),
                             self.delete_current_project, free)
 
@@ -838,6 +908,30 @@ class ZXInfinityApp(QMainWindow):
             self.log_write("····::::: ZX Infini7y :::::····\n")
         self.log_write(f"-= by Amikosoft =- Ver. {version}\n\n")
 
+    def show_project_info(self):
+        """Log de inicio: el proyecto (nombre y version), la maquina, el modo de juego y la vista."""
+        from builder.GameAttributes import getGameAttribute
+        from builder.helper import MAPS_FILE
+        from builder.MapProperties import gameModeFrom
+        texts = self.texts()
+        self.show_log()
+        self.log_clear()
+        self.printBanner()
+        attribute = lambda name, default: getGameAttribute(name, default, MAPS_FILE)
+        mode = gameModeFrom({key: attribute(key, None) for key in ("gameMode", "arcadeMode", "levelsMode")
+                             if attribute(key, None) is not None})
+        view = str(attribute("gameView", "side"))
+        rows = [
+            (texts.get("info_project", "Project"), f"{PROJECT_NAME}  v{formatSemver(getProjectVersion(PROJECT_NAME))} "
+                                                   f"({texts.get('project_build_label', 'build')} {getProjectBuild(PROJECT_NAME)})"),
+            (texts.get("info_machine", "Machine"), platformName(getProjectPlatform(gameAttributesFile()))),
+            (texts.get("info_mode", "Game mode"), texts.get("info_mode_" + mode, mode)),
+            (texts.get("info_view", "View"), texts.get("info_view_" + view, view)),
+        ]
+        width = max(len(name) for name, _ in rows)
+        for name, value in rows:
+            self.log_write(f"{name.ljust(width)} : {value}\n")
+
     def show_help_info(self):
         self.show_log()
         self.log_clear()
@@ -995,6 +1089,36 @@ class ZXInfinityApp(QMainWindow):
         texts = self.texts()
         self.ask_and_create_project(texts["project_clone_prompt"].format(name=PROJECT_NAME), texts["project_clone"],
                                     lambda name: cloneProject(PROJECT_NAME, name))
+
+    def restore_build(self, build):
+        """Vuelve a los parametros guardados de una compilacion (sobrescribe los actuales)."""
+        texts = self.texts()
+        if not QtUi.confirm(self, texts.get("project_build_restore_title", "Restore build"),
+                            texts.get("project_build_restore_confirm",
+                                      "Restore the parameters of build {build}? The current parameters will be "
+                                      "overwritten. Compile again to get that build.").format(build=build), warn=True):
+            return
+        try:
+            restoreBuildParameters(build, PROJECT_NAME)
+        except ProjectError as e:
+            QtUi.error(self, texts["project_error"], texts.get(e.key, str(e)))
+
+    def delete_build(self, build):
+        """Borra los parametros guardados de una compilacion."""
+        texts = self.texts()
+        if QtUi.confirm(self, texts.get("project_builds", "Saved builds"),
+                        texts.get("project_build_delete_confirm", "Delete the saved parameters of build {build}?").format(
+                            build=build), warn=True):
+            deleteBuildParameters(build, PROJECT_NAME)
+
+    def delete_all_builds(self):
+        """Borra los parametros guardados de todas las compilaciones del proyecto."""
+        texts = self.texts()
+        if QtUi.confirm(self, texts.get("project_builds", "Saved builds"),
+                        texts.get("project_builds_delete_all_confirm", "Delete the saved parameters of every build?"),
+                        warn=True):
+            for build in listBuildParameters(PROJECT_NAME):
+                deleteBuildParameters(build, PROJECT_NAME)
 
     def clone_backup(self, snapshot):
         """Clona una version cerrada (backups/) a projects/ con el nombre que se indique."""

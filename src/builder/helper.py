@@ -36,6 +36,16 @@ if not os.path.exists(DIST_FOLDER):
 INITIAL_ADDRESS = 49152
 MEMORY_BANK_SIZE = 16384
 
+def screenDarkEnabled():
+    """True si output/config.bas (escrito por tiled-build) activa las pantallas oscuras (SCREEN_DARK_ENABLED).
+    Sin config no se sabe: se asume que si (se empaquetan los tiles oscuros, como antes)."""
+    try:
+        with open(OUTPUT_FOLDER + "config.bas", "r", encoding="utf-8", errors="replace") as f:
+            return any(line.strip() == "#DEFINE SCREEN_DARK_ENABLED" for line in f)
+    except OSError:
+        return True
+
+
 def getZx0():
     if os.name == "nt":
         return "salvador.exe"
@@ -127,6 +137,13 @@ def getUlaPlusValidation():
     with open(OUTPUT_FOLDER + "maps.json", "r") as f:
         maps_json = json.load(f)
     return any(prop["name"] == "ulaPlusValidation" and prop["value"] for prop in maps_json["properties"])
+
+def getMapProperty(name, default):
+    """Valor de un atributo del juego en maps.json (el exportado para el build), o default si no esta.
+    Para las opciones que solo usa el build de Python (p. ej. las exclusivas de Next)."""
+    with open(OUTPUT_FOLDER + "maps.json", "r") as f:
+        maps_json = json.load(f)
+    return next((prop["value"] for prop in maps_json["properties"] if prop["name"] == name), default)
 
 def getConsoleMode():
     with open(OUTPUT_FOLDER + "maps.json", "r") as f:

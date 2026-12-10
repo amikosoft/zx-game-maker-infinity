@@ -34,17 +34,14 @@ MAP_PROPERTY_CATEGORIES = [
         ("password", "str", "",
          "Contraseña que se pide al empezar (8 caracteres alfanuméricos). Vacío = sin contraseña.",
          "Password asked at start (8 alphanumeric characters). Empty = no password."),
-        ("ulaPlusValidation", "bool", False,
-         "Detecta si hay ULAplus disponible y, si la hay, usa su paleta. La paleta sale de los tiles (tiles_ulaplus.zxp si existe, si no tiles.zxp) y es obligatoria. Usa también las pantallas _ulaplus.scr si existen.",
-         "Detects whether ULAplus is available and uses its palette if so. The palette comes from the tiles (tiles_ulaplus.zxp if it exists, otherwise tiles.zxp) and is required. Also uses the _ulaplus.scr screens if they exist."),
-    ]),
-    ("arcadeLevels", "Modos arcade y levels", "Arcade and levels modes", [
         ("explorationModeEnabled", "bool", False,
          "Permite elegir en el menú entre modo arcade y exploración.",
          "Lets the player choose between arcade and exploration mode in the menu."),
         ("explorationModeStart", "enum:explorationModeStart", "arcade",
          "Modo con el que empieza seleccionado el menú cuando explorationModeEnabled está activo: arcade o exploration.",
          "Mode selected in the menu at start when explorationModeEnabled is on: arcade or exploration."),
+    ]),
+    ("arcadeLevels", "Modos arcade y levels", "Arcade and levels modes", [
         ("levelRestartOnDeath", "bool", False,
          "Al perder una vida se reinicia el nivel entero (en arcade, la pantalla; en levels, todas las pantallas del nivel): objetos, enemigos y bloques rotos vuelven a su estado inicial y el personaje a su inicio. En estos modos no hay banderas (checkpoints).",
          "When a life is lost the whole level restarts (in arcade, the screen; in levels, all the level's screens): objects, enemies and broken blocks go back to their initial state and the player to the start. There are no flags (checkpoints) in these modes."),
@@ -118,9 +115,6 @@ MAP_PROPERTY_CATEGORIES = [
         ("backgroundAttribute", "int", 7,
          "Atributo de fondo del juego (tinta, papel, brillo y parpadeo).",
          "Game background attribute (ink, paper, bright and flash)."),
-        ("playerColor", "int", 0,
-         "Color del sprite del jugador (requiere graphicsSpriteColors). 0 = el del fondo.",
-         "Player sprite colour (requires graphicsSpriteColors). 0 = background colour."),
         ("fontCustom", "enum:fontCustomTypes", "default",
          "Fuente de los textos del juego (src/bin/fnts).",
          "Font used for the game texts (src/bin/fnts)."),
@@ -138,9 +132,6 @@ MAP_PROPERTY_CATEGORIES = [
         ("spritesAlternativeMode", "enum:spritesAlternativeModes", "screens",
          "Qué activa el juego de sprites alternativo (sprites_alt.zxp). screens: las pantallas con sprites_alternative. darkness: las pantallas oscuras (dark o switcher). screens&darkness: cualquiera de las dos. Si nada lo activa no ocupa memoria.",
          "What enables the alternative sprite set (sprites_alt.zxp). screens: screens with sprites_alternative. darkness: dark screens (dark or switcher). screens&darkness: either. If nothing enables it, it takes no memory."),
-        ("graphicsSpriteColors", "bool", False,
-         "Los sprites tienen color propio (jugador y enemigos).",
-         "Sprites have their own colour (player and enemies)."),
         ("animatePeriodTile", "int", 10,
          "Velocidad de animación de los tiles: mayor número, animación más lenta.",
          "Tile animation speed: higher number, slower animation."),
@@ -202,6 +193,18 @@ MAP_PROPERTY_CATEGORIES = [
         ("jumpGlide", "bool", False,
          "Planeo: manteniendo pulsado el salto mientras cae, el personaje cae a la mitad de velocidad (como en Bomb Jack).",
          "Glide: holding jump while falling makes the character fall at half speed (like Bomb Jack)."),
+        ("glideHorizontal", "bool", False,
+         "Modo de planeo horizontal (con jumpGlide o el item glider): en vez de caer a mitad de velocidad, mantiene la altura mientras planea (sigue moviéndose a izquierda y derecha).",
+         "Glide mode horizontal (with jumpGlide or the glider item): instead of falling at half speed, keeps its height while gliding (it can still move left and right)."),
+        ("respawnGlider", "bool", False,
+         "Si el planeador vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether the glider reappears when you enter the screen again."),
+        ("gliderCounter", "bool", False,
+         "Planeador con contador: planea mientras cae y el contador baja; al llegar a 0 se pierde. Desactivado: planea mientras lo lleves.",
+         "Glider with a counter: glides while falling and the counter goes down; at 0 it is lost. Disabled: glides while you carry it."),
+        ("gliderFuel", "int", 150,
+         "Pasos de planeo del contador (con gliderCounter). Cada cuadro en el que planea gasta 1.",
+         "Glide steps of the counter (with gliderCounter). Each frame of gliding uses 1."),
         ("jumpWalls", "bool", False,
          "Permite saltar desde las paredes.",
          "Allows jumping off walls."),
@@ -234,6 +237,9 @@ MAP_PROPERTY_CATEGORIES = [
         ("shootingPreventJump", "bool", False,
          "No salta al disparar (disparo + salto).",
          "Doesn't jump when shooting (fire + jump)."),
+        ("shootingSideHorizontal", "bool", False,
+         "Vista side: el disparo (y la espada) solo va a izquierda o derecha, hacia donde mira el personaje; arriba y abajo no disparan en vertical. Desactivado: en todas direcciones.",
+         "Side view: shots (and the sword) only go left or right, where the character faces; up and down don't shoot vertically. Off: all directions."),
         ("ammo", "int", -1,
          "Munición inicial. -1 = infinita.",
          "Initial ammo. -1 = infinite."),
@@ -252,9 +258,6 @@ MAP_PROPERTY_CATEGORIES = [
         ("weaponNeedsItem", "bool", False,
          "Hay que coger el item weapon (tile de tipo weapon) para poder disparar o atacar con el arma; se pierde al morir.",
          "The weapon item (tile of type weapon) must be picked up to shoot or attack with the weapon; it is lost when dying."),
-        ("weaponOnce", "bool", False,
-         "Con weaponNeedsItem: el item weapon, una vez cogido, no vuelve a aparecer en su pantalla (si se pierde al morir ya no se recupera, salvo al reiniciar el nivel). Desactivado reaparece siempre al volver a la pantalla.",
-         "With weaponNeedsItem: once picked up, the weapon item doesn't appear again on its screen (if it's lost when dying it can't be recovered, unless the level restarts). Disabled, it always reappears when coming back to the screen."),
         ("bulletAnimation", "bool", False,
          "Bala animada (solo vista side).",
          "Animated bullet (side view only)."),
@@ -345,9 +348,6 @@ MAP_PROPERTY_CATEGORIES = [
         ("itemsCountdown", "bool", False,
          "El marcador de items empieza en el total y va bajando. En modo arcade siempre cuenta hacia arriba.",
          "The items counter starts at the total and counts down. In arcade mode it always counts up."),
-        ("itemsMulticolor", "bool", False,
-         "Los items cambian de color continuamente. No funciona en modo arcade.",
-         "Items keep changing colour. Not available in arcade mode."),
         ("itemsAllBehaviour", "enum:itemsBehaviour", "Always shown",
          "Visibilidad de los items: siempre, ocultos en pantallas oscuras u ocultos con luz.",
          "Items visibility: always, hidden in dark screens or hidden in light."),
@@ -369,6 +369,30 @@ MAP_PROPERTY_CATEGORIES = [
         ("transpasableItems", "int", 16,
          "Cuántos tiles traspasables hay en la zona reservada tras el tile unlockable.",
          "How many passable tiles there are in the reserved area after the unlockable tile."),
+        ("respawnKey", "bool", False,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla (no guarda estado por pantalla).",
+         "Whether it reappears when you enter the screen again (no per-screen state is kept)."),
+        ("respawnKey2", "bool", False,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether it reappears when you enter the screen again."),
+        ("respawnLife", "bool", False,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether it reappears when you enter the screen again."),
+        ("respawnAmmo", "bool", False,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether it reappears when you enter the screen again."),
+        ("respawnCoin", "bool", False,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether it reappears when you enter the screen again."),
+        ("respawnShield", "bool", False,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether it reappears when you enter the screen again."),
+        ("respawnWeapon", "bool", True,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether it reappears when you enter the screen again."),
+        ("respawnLantern", "bool", True,
+         "Si vuelve a aparecer al entrar otra vez en la pantalla.",
+         "Whether it reappears when you enter the screen again."),
     ]),
     ("coins", "Monedas", "Coins", [
         ("coinsEnabled", "bool", False,
@@ -395,6 +419,9 @@ MAP_PROPERTY_CATEGORIES = [
         ("coinsForWeapon", "int", 0,
          "Monedas necesarias para conseguir el arma (item weapon, se compra con la acción sobre su tile; el tile se queda). Requiere weaponNeedsItem. 0 = no se compra.",
          "Coins needed to get the weapon (weapon item, bought with the action key on its tile; the tile stays). Requires weaponNeedsItem. 0 = can't be bought."),
+        ("coinsForGlider", "int", 0,
+         "Monedas necesarias para conseguir el planeador (item glider, se compra con la acción sobre su tile; el tile se queda). Requiere el tile glider y jumpGlide desactivado. Con gliderCounter, la compra vuelve a llenar el contador. 0 = no se compra.",
+         "Coins needed to get the glider (glider item, bought with the action key on its tile; the tile stays). Requires the glider tile and jumpGlide off. With gliderCounter, buying refills the counter. 0 = can't be bought."),
     ]),
     ("specialTiles", "Tiles especiales", "Special tiles", [
         ("codeAction", "enum:codeActions", "doors",
@@ -444,6 +471,12 @@ MAP_PROPERTY_CATEGORIES = [
         ("hudShowScreenTitle", "bool", False,
          "Muestra el título de cada pantalla en el HUD (máximo 20 caracteres, propiedad title del objeto de atributos de la pantalla; title_<idioma> para otro idioma). Se coloca con el editor del HUD.",
          "Shows each screen title in the HUD (20 characters max, title property of the screen attributes object; title_<language> for another language). Placed with the HUD editor."),
+        ("hudScreenTitleAlign", "enum:textAlign", "center",
+         "Alineación del título de pantalla en sus 20 caracteres: start (inicio), center (centro) o end (final).",
+         "Screen title alignment in its 20 characters: start, center or end."),
+        ("hudMessagesAlign", "enum:textAlign", "center",
+         "Alineación de los mensajes del HUD en sus 10 caracteres: start (inicio), center (centro) o end (final).",
+         "HUD messages alignment in their 10 characters: start, center or end."),
         ("hudShowLivesMessage", "bool", True,
          "Mensaje al conseguir vida.",
          "Message when getting life."),
@@ -568,7 +601,38 @@ MAP_PROPERTY_CATEGORIES = [
          "Usa el nuevo reproductor de efectos del beeper.",
          "Uses the new beeper sound effects player."),
     ]),
+    ("zx128", "ZX Spectrum 128K", "ZX Spectrum 128K", [
+        ("ulaPlusValidation", "bool", False,
+         "Detecta si hay ULAplus disponible y, si la hay, usa su paleta. La paleta sale de los tiles (tiles_ulaplus.zxp si existe, si no tiles.zxp) y es obligatoria. Usa también las pantallas _ulaplus.scr si existen.",
+         "Detects whether ULAplus is available and uses its palette if so. The palette comes from the tiles (tiles_ulaplus.zxp if it exists, otherwise tiles.zxp) and is required. Also uses the _ulaplus.scr screens if they exist."),
+        ("graphicsSpriteColors", "bool", False,
+         "Los sprites tienen color propio (jugador y enemigos).",
+         "Sprites have their own colour (player and enemies)."),
+        ("playerColor", "int", 0,
+         "Color del sprite del jugador (requiere graphicsSpriteColors). 0 = el del fondo.",
+         "Player sprite colour (requires graphicsSpriteColors). 0 = background colour."),
+        ("itemsMulticolor", "bool", False,
+         "Los items cambian de color continuamente. No funciona en modo arcade.",
+         "Items keep changing colour. Not available in arcade mode."),
+    ]),
+    ("next", "ZX Spectrum Next", "ZX Spectrum Next", [
+        ("nextTileFlash", "bool", True,
+         "Los tiles con FLASH en su atributo de tiles.zxp / tiles_dark.zxp parpadean durante la partida, como en 128K (intercambiando sus dos colores en la paleta). Solo tiles de 2 colores.",
+         "Tiles with FLASH in their tiles.zxp / tiles_dark.zxp attribute blink during the game, as on 128K (swapping their two colours in the palette). 2-colour tiles only."),
+    ]),
 ]
+
+# Categorias exclusivas de unas plataformas (gameAttributes.json "platform"): el editor solo las
+# muestra en los proyectos de esas plataformas. Las que no estan aqui se ven en todos.
+CATEGORY_PLATFORMS = {
+    "zx128": ("zx128",),
+    "next": ("next",),
+}
+
+
+def categoryVisible(key, platform):
+    return platform in CATEGORY_PLATFORMS.get(key, (platform,))
+
 
 OTHER_CATEGORY = ("other", "Otras", "Other")
 
@@ -628,7 +692,7 @@ RENAMED_PROPERTIES = {"jumpContinous": "jumpContinuous", "messagesEnabled": "hud
 EDITOR_MANAGED_PROPERTIES = {"jumpCustomArray"}      # editor de salto (JumpEditor.py)
 
 # Propiedades que el motor ya no usa: el editor no las muestra y desaparecen al guardar
-OBSOLETE_PROPERTIES = {"mainCharacterExtraFrame", "animatePeriodEnemy", "animatePeriodMain", "graphicsModeUnshifted",
+OBSOLETE_PROPERTIES = {"weaponOnce", "mainCharacterExtraFrame", "animatePeriodEnemy", "animatePeriodMain", "graphicsModeUnshifted",
                        "gameMapIfNoImage", "screenAttributes", "jumpFallingSprite", "laddersEnabled", "stepsEnabled"}
 
 
@@ -719,7 +783,7 @@ def readEnums(projectPath):
 def loadEnums(projectPath):
     """nombre del enum -> lista de valores, desde maps.tiled-project del proyecto.
 
-    Se completan con los de la plantilla (projects/default): los proyectos creados con una
+    Se completan con los de la plantilla (projects/default_zx128): los proyectos creados con una
     version anterior del motor tambien ven los valores y enums nuevos."""
     from configuration.project import DEFAULT_PROJECT, PROJECTS_FOLDER
     enums = readEnums(projectPath)

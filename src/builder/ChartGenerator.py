@@ -14,16 +14,12 @@ class ChartGenerator:
         if breakableTiles:
             breakableTilesSize = sizes.BROKEN_TILES_DATA
         
-        attrsScreenSize = 0
-        if attrsEnabled:
-            attrsScreenSize = sizes.SCREEN_ATTRS_DATA
-
         mapsSize = sizes.SCREEN_OFFSETS_DATA + sizes.SCREEN_OBJECTS_DATA + sizes.SCREENS_WON_DATA
         # mapsScreenSize = 0
         # if musicEnabled:
         #     mapsScreenSize = sizes.SCREEN_MUSIC_DATA
 
-        paramsMap0 = "MapsExtra:" + str(mapsSize) + ",Enemies:" + str(enemiesSize) + ",Tileset:" + str(sizes.TILESET_DATA) + ",Attributes:" + str(sizes.ATTR_DATA) + ",DarkTileset:" + str(sizes.DARKTILESET_DATA) + ",DarkAttributes:" + str(sizes.DARKATTR_DATA) + ",Objects:" + str(sizes.SCREEN_OBJECTS_INITIAL_DATA) + ",Damage-Tiles:" + str(sizes.DAMAGE_TILES_DATA) + ",Animated-Tiles:" + str(sizes.ANIMATED_TILES_IN_SCREEN_DATA) + ",BreakableTiles-Sizes:" + str(breakableTilesSize) + ",ScreenAttributes-Sizes:" + str(attrsScreenSize) + ",Custom-Font:" + str(sizes.CUSTOM_FONT) + ",TextsCoord:" + str(sizes.TEXTS_COORD_DATA)
+        paramsMap0 = "MapsExtra:" + str(mapsSize) + ",Enemies:" + str(enemiesSize) + ",Tileset:" + str(sizes.TILESET_DATA) + ",Attributes:" + str(sizes.ATTR_DATA) + ",DarkTileset:" + str(sizes.DARKTILESET_DATA) + ",DarkAttributes:" + str(sizes.DARKATTR_DATA) + ",Objects:" + str(sizes.SCREEN_OBJECTS_INITIAL_DATA) + ",Damage-Tiles:" + str(sizes.DAMAGE_TILES_DATA) + ",Animated-Tiles:" + str(sizes.ANIMATED_TILES_IN_SCREEN_DATA) + ",BreakableTiles-Sizes:" + str(breakableTilesSize) + ",Custom-Font:" + str(sizes.CUSTOM_FONT) + ",TextsCoord:" + str(sizes.TEXTS_COORD_DATA)
         paramsMap0 = "FX:" + str(sizes.BEEP_FX) + "," + paramsMap0
         paramsMap0 += " memory-bank-0-128K.png"
         paramsMap3 = "Texts-sizes:" + str(textsSize) + ",Screen-Titles:" + str(sizes.SCREEN_TITLES_DATA) + ",HUD-Messages:" + str(sizes.MESSAGES_DATA) + " memory-bank-3.png"

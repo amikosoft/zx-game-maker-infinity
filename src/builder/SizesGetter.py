@@ -53,9 +53,6 @@ class SizesGetter:
         # mensajes del HUD (mismo banco, detras de los titulos)
         sizes.MESSAGES_DATA = self.__getOutputFileSize("messages.bin")
         
-        # if self.screenAttrs:
-        sizes.SCREEN_ATTRS_DATA = self.__getOutputFileSize("screenAttributes.bin")
-        
         if Path(OUTPUT_FOLDER + "customFont.fnt").exists():
             sizes.CUSTOM_FONT = self.__getOutputFileSize("customFont.fnt")
         else:

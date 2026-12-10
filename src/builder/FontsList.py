@@ -16,8 +16,8 @@ TEXTS = {
         "select_help": "Elige una fuente para ver su previsualizacion",
         "default": "Fuente por defecto (ROM)\nSin previsualizacion",
         "render_error": "Error al dibujar la fuente:\n{error}",
-        "assign": "ASIGNAR AL PROYECTO", "edit": "EDITAR CARACTERES", "rename": "RENOMBRAR",
-        "duplicate": "DUPLICAR", "close": "CERRAR",
+        "edit": "EDITAR CARACTERES", "rename": "RENOMBRAR",
+        "duplicate": "DUPLICAR", "close": "CERRAR", "save": "GUARDAR", "save_build": "GUARDAR Y COMPILAR",
         "project_font": "Fuente del proyecto: {font} ({where})",
         "found": "Encontradas {count} fuentes en bin/fnts.",
         "updated": "Actualizado {file}",
@@ -32,8 +32,8 @@ TEXTS = {
         "select_help": "Select a font to preview",
         "default": "Default font (ROM)\nNo preview available",
         "render_error": "Error rendering font:\n{error}",
-        "assign": "ASSIGN TO PROJECT", "edit": "EDIT CHARACTERS", "rename": "RENAME",
-        "duplicate": "DUPLICATE", "close": "CLOSE",
+        "edit": "EDIT CHARACTERS", "rename": "RENAME",
+        "duplicate": "DUPLICATE", "close": "CLOSE", "save": "SAVE", "save_build": "SAVE AND BUILD",
         "project_font": "Project font: {font} ({where})",
         "found": "Found {count} fonts in bin/fnts.",
         "updated": "Updated {file}",
@@ -109,22 +109,24 @@ class FontsListPage(QtUi.EditorPage):
         self.previewView.hide()
         cardLayout.addWidget(self.previewView, 1)
 
-        # bajo la previsualizacion: asignar (tambien la de la ROM) y acciones que no valen para la de la ROM
+        # bajo la previsualizacion: acciones que no valen para la de la ROM. La fuente elegida se asigna
+        # al proyecto con GUARDAR (tambien la de la ROM)
         actions = QHBoxLayout()
         actions.setSpacing(8)
         actions.addStretch(1)
-        self.assignButton = QtUi.button(t["assign"], "primary", self.assignSelectedFont)
         self.actionButtons = [QtUi.button(t["edit"], None, self.editSelectedFont),
                               QtUi.button(t["rename"], None, self.renameSelectedFont),
                               QtUi.button(t["duplicate"], None, self.duplicateSelectedFont)]
-        for btn in [self.assignButton] + self.actionButtons:
+        for btn in self.actionButtons:
             actions.addWidget(btn)
         actions.addStretch(1)
         cardLayout.addLayout(actions)
         columns.addWidget(card, 2)
 
+        self.addFooterButton(t["save_build"], "primary", lambda: app.save_and_build(self.save))
+        self.addFooterButton(t["save"], "primary", self.save)
         self.addFooterButton(t["close"], "danger", app.show_log)
-        for btn in [self.assignButton] + self.actionButtons:
+        for btn in self.actionButtons:
             btn.setEnabled(False)
 
         if select in self.fonts:
@@ -161,7 +163,6 @@ class FontsListPage(QtUi.EditorPage):
     def previewFont(self, font):
         self.previewedFont = font
         self.previewTitle.setText(font.upper())
-        self.assignButton.setEnabled(font != self.projectFont)
         for btn in self.actionButtons:
             btn.setEnabled(font != "default")
 
@@ -188,19 +189,20 @@ class FontsListPage(QtUi.EditorPage):
         self.previewMessage.show()
 
     # ------------------------------------------------------------------ acciones
-    def assignSelectedFont(self):
-        """Pone la fuente seleccionada como fontCustom del proyecto."""
+    def save(self):
+        """GUARDAR: pone la fuente seleccionada como fontCustom del proyecto. Devuelve True (lo usa
+        app.save_and_build): sin cambios tambien se puede compilar."""
         font = self.previewedFont
         if not font or font == self.projectFont:
-            return
+            return True
         target = setGameAttribute("fontCustom", font, MAPS_FILE)
         self.projectFont = font
         for row in range(self.list.count()):
             item = self.list.item(row)
             item.setText(self.fontItemText(item.data(Qt.ItemDataRole.UserRole)))
-        self.assignButton.setEnabled(False)
         where = os.path.basename(str(gameAttributesFile()) if target == "project" else MAPS_FILE)
         self.setStatus(self.t["project_font"].format(font=font, where=where), "ok")
+        return True
 
     def editSelectedFont(self):
         font = self.selectedFont()

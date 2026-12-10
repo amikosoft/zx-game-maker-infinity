@@ -1,3 +1,4 @@
+import json
 import os
 
 from PySide6.QtCore import QEvent, Qt, QTimer
@@ -5,6 +6,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from builder.QtUi import EditorPage, label
+from configuration.project import getProjectPlatformName
 from translations import TRANSLATIONS
 
 # Graficas de ocupacion de los bancos de memoria (las genera ChartGenerator al compilar en output/)
@@ -32,6 +34,16 @@ TEXTS = {
         "missing": "No hay gráficas de memoria: compila el juego para generarlas.",
         "close": "CERRAR",
         "contended": "CONTENDIDA",
+        "next_help": "Bancos de 16K del último .nex compilado. Pulsa una gráfica para verla a tamaño completo.",
+        "next_summary": "{banks} bancos en el .nex · {ram} · pantalla de carga: {loading} · "
+                        "bancos {layer2}: Layer 2 (sin datos)",
+        "ram_768": "cabe en un Next de 768K", "ram_big": "necesita la RAM ampliada (2MB)",
+        "yes": "sí", "no": "no",
+        "bank": "Banco {bank}",
+        "kinds": {"code_system": "código y sistema", "code": "código", "game": "FX y datos del juego",
+                  "maps": "mapas", "texts": "textos", "music": "música", "tiles_t0": "tiles",
+                  "tiles_t1": "tiles oscuros", "sprites_s0": "sprites", "sprites_s1": "sprites alternativos",
+                  "screens": "pantallas", "data": "datos"},
     },
     "English": {
         "title": "Memory",
@@ -39,6 +51,16 @@ TEXTS = {
         "missing": "There are no memory charts: build the game to generate them.",
         "close": "CLOSE",
         "contended": "CONTENDED",
+        "next_help": "16K banks of the last built .nex. Click a chart to see it full size.",
+        "next_summary": "{banks} banks in the .nex · {ram} · loading screen: {loading} · "
+                        "banks {layer2}: Layer 2 (no data)",
+        "ram_768": "fits in a 768K Next", "ram_big": "needs the expanded RAM (2MB)",
+        "yes": "yes", "no": "no",
+        "bank": "Bank {bank}",
+        "kinds": {"code_system": "code and system", "code": "code", "game": "FX and game data",
+                  "maps": "maps", "texts": "texts", "music": "music", "tiles_t0": "tiles",
+                  "tiles_t1": "dark tiles", "sprites_s0": "sprites", "sprites_s1": "alternative sprites",
+                  "screens": "screens", "data": "data"},
     },
 }
 
@@ -81,7 +103,15 @@ class MemoryChartsView(EditorPage):
         self.columns = 0
         self.width_ = 0
 
-        self.body.addWidget(label(self.texts["help"], "muted", wrap=True))
+        charts = MEMORY_CHARTS
+        nextMemory = os.path.join(folder, "next", "next_memory.json")
+        if getProjectPlatformName() == "next":
+            charts = []
+            self.body.addWidget(label(self.texts["next_help"], "muted", wrap=True))
+            if os.path.isfile(nextMemory):
+                charts = self.nextCharts(nextMemory)
+        else:
+            self.body.addWidget(label(self.texts["help"], "muted", wrap=True))
         self.addFooterButton(self.texts["close"], "danger", app.show_log)
 
         self.scroll = QScrollArea()
@@ -96,7 +126,7 @@ class MemoryChartsView(EditorPage):
         self.scroll.setWidget(container)
 
         # Las imagenes se cargan una sola vez; al redimensionar solo se reescalan
-        for fileName, key, contended in MEMORY_CHARTS:
+        for fileName, key, contended in charts:
             path = os.path.join(folder, fileName)
             if not os.path.isfile(path):
                 continue
@@ -131,6 +161,28 @@ class MemoryChartsView(EditorPage):
         self.resizeTimer.setInterval(RESIZE_DELAY)
         self.resizeTimer.timeout.connect(self.layoutCharts)
         self.scroll.viewport().installEventFilter(self)
+
+    def nextCharts(self, memoryFile):
+        """Graficas de los bancos del .nex (NextMemoryCharts) con su titulo, y el resumen encima."""
+        from builder.NextMemoryCharts import CHART_PREFIX
+        try:
+            with open(memoryFile, "r", encoding="utf-8") as f:
+                memory = json.load(f)
+        except (OSError, ValueError):
+            return []
+        summary = memory.get("resumen", {})
+        layer2 = summary.get("layer2", [])
+        self.body.addWidget(label(self.texts["next_summary"].format(
+            banks=summary.get("bancos", 0),
+            ram=self.texts["ram_big" if summary.get("ram_ampliada") else "ram_768"],
+            loading=self.texts["yes" if summary.get("pantalla_carga") else "no"],
+            layer2=f"{layer2[0]}-{layer2[-1]}" if layer2 else "-"), "heading", wrap=True))
+        kinds = self.texts["kinds"]
+        charts = []
+        for bank, entry in sorted(memory.get("bancos", {}).items(), key=lambda item: int(item[0])):
+            title = self.texts["bank"].format(bank=bank) + " (" + kinds.get(entry.get("tipo"), "") + ")"
+            charts.append((f"{CHART_PREFIX}{bank}.png", title, False))
+        return charts
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.Resize and obj is self.scroll.viewport():

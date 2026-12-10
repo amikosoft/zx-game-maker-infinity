@@ -1,7 +1,7 @@
 import os
 import sys
 from pathlib import Path
-from builder.helper import MAP_FOLDER, OUTPUT_FOLDER, getUlaPlusValidation
+from builder.helper import MAP_FOLDER, OUTPUT_FOLDER, getUlaPlusValidation, screenDarkEnabled
 from . import zxp2gus
 from .zxbasic import findUlaPalette
 
@@ -56,7 +56,13 @@ class TilesGenerator:
 
 
         zxp2gus.generate("tiles",darkTilesPath, MAP_FOLDER + '/darktiles', "png", True)
-        zxp2gus.generate("tiles",darkTilesPath, OUTPUT_FOLDER + '/darktiles', "bin", True)
+        # tiles oscuros solo si el proyecto tiene pantallas oscuras (si no, ocupan ~2,3 KB en el TAP sin usarse)
+        if screenDarkEnabled():
+            zxp2gus.generate("tiles",darkTilesPath, OUTPUT_FOLDER + '/darktiles', "bin", True)
+        else:
+            for staleFile in ("darktiles.bin", "darktiles_attrs.bin"):
+                if os.path.isfile(OUTPUT_FOLDER + staleFile):
+                    os.remove(OUTPUT_FOLDER + staleFile)
 
         # tilesExtraPath = str(Path(MAP_FOLDER + "tiles_extra.zxp"))
         # zxp2gus.generate("tiles",tilesExtraPath, MAP_FOLDER, "png", True)

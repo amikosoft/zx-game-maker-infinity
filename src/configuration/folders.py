@@ -1,7 +1,7 @@
 from pathlib import Path
 import tomllib
 
-from configuration.project import getProjectFolder
+from configuration.project import getProjectFolder, getProjectPlatformName
 
 _fichero = Path("..", "configuration.toml")
 if not _fichero.exists():
@@ -21,6 +21,7 @@ del _fichero
 SRC_FOLDER = Path(configuration["src"])
 UI_FOLDER = Path(configuration["ui"])
 BIN_FOLDER = Path(configuration["bin"])
+TARGET = getProjectPlatformName()  # plataforma del proyecto activo: runtime y compilador que usa el build
 OUTPUT_FOLDER = Path(configuration["output"])
 CONFIG_FILE = Path(configuration["config_file"])
 # assets/ y dist/ salen del proyecto activo; configuration.toml solo aporta las subcarpetas

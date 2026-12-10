@@ -4,7 +4,10 @@ import os
 from builder.helper import *
 
 class BinaryFilesToTapMerger:
-    def execute(self, useBreakableTile, enableAdventureTexts, musicEnabled, screenAttrs):
+    def execute(self, useBreakableTile, enableAdventureTexts, musicEnabled, screenAttrs, makeTap=True):
+        """Junta los datos del juego en output/files.bin (y files.tap si makeTap).
+        Next (makeTap=False): sin tap, y sin los ficheros que no genera (tiles de 1 bit de la hoja ZXP:
+        SizesGetter les da tamano 0, asi que las direcciones de config.bas siguen cuadrando)."""
         output_file = OUTPUT_FOLDER + "files.bin"
 
         if os.path.isfile(output_file):
@@ -47,11 +50,15 @@ class BinaryFilesToTapMerger:
             input_files.append(OUTPUT_FOLDER + "textsCoord.bin")
 
 
-        if screenAttrs and os.path.isfile(OUTPUT_FOLDER + "screenAttributes.bin"):
-            input_files.append(OUTPUT_FOLDER + "screenAttributes.bin")
-
         if os.path.isfile(OUTPUT_FOLDER + "customFont.fnt"):
             input_files.append(OUTPUT_FOLDER + "customFont.fnt")
+
+        # sin pantallas oscuras no se empaquetan los tiles oscuros (SizesGetter les da tamano 0: las direcciones no cambian)
+        if not screenDarkEnabled():
+            input_files = [f for f in input_files if "darktiles" not in os.path.basename(f)]
+
+        if not makeTap:
+            input_files = [f for f in input_files if os.path.isfile(f)]
 
         concatenateFiles(output_file, input_files)
 
@@ -67,5 +74,7 @@ class BinaryFilesToTapMerger:
             print("========================================================\n")
             sys.exit(1)
         tapAddress += fxSize
+        if not makeTap:
+            return
 
         runCommand("bin2tap " + output_file + " " + OUTPUT_FOLDER + "files.tap " + str(tapAddress))
