@@ -11,11 +11,17 @@ import json
 import os
 import re
 import shutil
+import sys
+import tempfile
+import zipfile
 from pathlib import Path
 
-ROOT_FOLDER = Path(__file__).resolve().parents[2]
+# raiz del motor: la del repo o, en la version compilada (PyInstaller), la carpeta del ejecutable
+FROZEN = getattr(sys, "frozen", False)
+ROOT_FOLDER = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parents[2]
+SRC_ROOT = ROOT_FOLDER / "src"
 PROJECTS_FOLDER = ROOT_FOLDER / "projects"
-BACKUPS_FOLDER = ROOT_FOLDER / "backups"  # versiones cerradas (nombre_vM_m_p), fuera de la lista de proyectos
+BACKUPS_FOLDER = ROOT_FOLDER / "backups"  # versiones cerradas (nombre_vM_m_p.zip), fuera de la lista de proyectos
 SETTINGS_FILE = ROOT_FOLDER / "src" / "config.json"
 DEFAULT_PROJECT = "default_zx128"
 # proyectos de plantilla (uno por plataforma): no se pueden borrar
@@ -55,6 +61,21 @@ def projectExists(name):
     return isValidProjectName(name) and (PROJECTS_FOLDER / name / "assets").is_dir()
 
 
+def _backupPath(snapshot):
+    """Version cerrada en backups/: el zip nombre_vM_m_p.zip o, si es antigua, la carpeta nombre_vM_m_p.
+    None si no hay ninguna valida (con assets/)."""
+    path = BACKUPS_FOLDER / f"{snapshot}.zip"
+    if path.is_file():
+        try:
+            with zipfile.ZipFile(path) as archive:
+                if any(entry.startswith("assets/") for entry in archive.namelist()):
+                    return path
+        except (OSError, zipfile.BadZipFile):
+            pass
+    path = BACKUPS_FOLDER / snapshot
+    return path if (path / "assets").is_dir() else None
+
+
 def listBackups(name=None):
     """Versiones cerradas (nombre_vM_m_p) de un proyecto guardadas en backups/, ordenadas.
     Por defecto, las del proyecto actual."""
@@ -62,8 +83,8 @@ def listBackups(name=None):
     if not BACKUPS_FOLDER.is_dir():
         return []
     pattern = re.compile(rf"^{re.escape(name)}_v(\d+)_(\d+)_(\d+)$")
-    found = [(tuple(int(g) for g in m.groups()), p.name) for p in BACKUPS_FOLDER.iterdir()
-             if (m := pattern.match(p.name)) and (p / "assets").is_dir()]
+    found = {(tuple(int(g) for g in m.groups()), snapshot) for p in BACKUPS_FOLDER.iterdir()
+             if (m := pattern.match(snapshot := p.name.removesuffix(".zip"))) and _backupPath(snapshot)}
     return [nombre for _, nombre in sorted(found)]
 
 
@@ -228,26 +249,39 @@ def restoreBuildParameters(build, name=None):
 
 
 def closeProjectVersion(name):
-    """Cierra la version actual: copia el proyecto en backups/nombre_vM_m_p. La version del proyecto
-    no cambia (se indica a mano). Devuelve el nombre de la copia."""
+    """Cierra la version actual: comprime el proyecto en backups/nombre_vM_m_p.zip. La version del proyecto
+    no cambia (se indica a mano). Devuelve el nombre de la copia (sin .zip)."""
     if not projectExists(name):
         raise ProjectError("project_not_found", name)
     snapshot = snapshotName(name, getProjectVersion(name))
-    if (BACKUPS_FOLDER / snapshot).exists():
+    if (BACKUPS_FOLDER / f"{snapshot}.zip").exists() or (BACKUPS_FOLDER / snapshot).exists():
         raise ProjectError("project_version_exists", snapshot)
-    _copyProject(PROJECTS_FOLDER / name, BACKUPS_FOLDER / snapshot, keepVersion=True)
+    with tempfile.TemporaryDirectory() as temp:
+        copy = _copyProject(PROJECTS_FOLDER / name, Path(temp) / snapshot, keepVersion=True)
+        shutil.make_archive(str(BACKUPS_FOLDER / snapshot), "zip", root_dir=copy)
     return snapshot
 
 
 def restoreBackup(snapshot, name):
-    """Clona una version cerrada de backups/ a projects/<name>. Conserva su version y compilacion."""
+    """Clona una version cerrada de backups/ (zip o carpeta) a projects/<name>. Conserva su version y compilacion."""
     if not isValidProjectName(name):
         raise ProjectError("project_invalid_name", name)
-    if not (BACKUPS_FOLDER / snapshot / "assets").is_dir():
+    source = _backupPath(snapshot)
+    if not source:
         raise ProjectError("project_not_found", snapshot)
-    if (PROJECTS_FOLDER / name).exists():
+    target = PROJECTS_FOLDER / name
+    if target.exists():
         raise ProjectError("project_exists", name)
-    return _copyProject(BACKUPS_FOLDER / snapshot, PROJECTS_FOLDER / name, keepVersion=True)
+    if source.is_dir():
+        return _copyProject(source, target, keepVersion=True)
+    try:
+        with zipfile.ZipFile(source) as archive:
+            archive.extractall(target)
+    except Exception:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    (target / "dist").mkdir(exist_ok=True)
+    return target
 
 
 def _copyProject(source, target, keepVersion):
@@ -263,7 +297,7 @@ def _copyProject(source, target, keepVersion):
     shutil.copytree(source, target, ignore=ignore)
     (target / "dist").mkdir(exist_ok=True)
     if not keepVersion:
-        setProjectVersion(target.name, DEFAULT_VERSION)
+        _writeVersionData(target.name, {"version": formatSemver(DEFAULT_VERSION), "build": 0})
     return target
 
 
@@ -279,9 +313,25 @@ def createProject(name, source=DEFAULT_PROJECT, keepVersion=False):
     return _copyProject(PROJECTS_FOLDER / source, PROJECTS_FOLDER / name, keepVersion)
 
 
-def cloneProject(source, name):
-    """Copia completa de un proyecto (assets, textos, atributos...) sin sus compilados."""
-    return createProject(name, source)
+def cloneProject(source, name, platform=None):
+    """Copia completa de un proyecto (assets, textos, atributos...) sin sus compilados.
+    Con otra plataforma, la copia pasa a ella y toma de su plantilla (default_<platform>)
+    todos los ficheros de assets/ que no tenga; los que ya tiene no se tocan."""
+    target = createProject(name, source)
+    if platform and platform != getProjectPlatformName(source):
+        template = PROJECTS_FOLDER / f"default_{platform}"
+        if not template.is_dir():
+            raise ProjectError("project_not_found", template.name)
+        shutil.copytree(template / "assets", target / "assets", dirs_exist_ok=True,
+                        copy_function=lambda src, dst: os.path.exists(dst) or shutil.copy2(src, dst),
+                        ignore=lambda folder, entries: {e for e in entries if e.endswith(".tiled-session")})
+        path = target / "gameAttributes.json"
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        data["platform"] = platform
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4)
+    return target
 
 
 def deleteProject(name):

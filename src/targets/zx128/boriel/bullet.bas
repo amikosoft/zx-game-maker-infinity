@@ -275,9 +275,52 @@ End Function
 #ifdef USE_BREAKABLE_TILE
     sub checkAndRemoveBreakableTile(tile as ubyte)
         if tile = BREAKABLE_TILE then
-            clearScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX)
             BeepFX_Play(0)
-            removeTilesFromScreen(BREAKABLE_TILE)
+            #ifdef BREAKABLE_INDIVIDUAL
+                ' arcade (breakableIndividualArcade): se rompen solo los tiles que toca la bala / espada (la
+                ' pantalla no guarda su estado: al reiniciarla vuelven todos)
+                dim brCol, brLin as ubyte
+                for brCol = bulletPositionX >> 1 to (bulletPositionX + 1) >> 1
+                    for brLin = bulletPositionY >> 1 to (bulletPositionY + 1) >> 1
+                        if GetTile(brCol, brLin) = BREAKABLE_TILE then
+                            #ifdef SCREEN_ATTRIBUTES
+                                #ifdef SCREEN_TILE_ENABLED
+                                    #ifdef SCREEN_BACKGROUND_ENABLED
+                                        SetTileChecked(currentTileBackground, currentScreenBackground, brCol, brLin)
+                                    #else
+                                        SetTileChecked(currentTileBackground, BACKGROUND_ATTRIBUTE, brCol, brLin)
+                                    #endif
+                                #else
+                                    #ifdef SCREEN_BACKGROUND_ENABLED
+                                        SetTileChecked(0, currentScreenBackground, brCol, brLin)
+                                    #else
+                                        SetTileChecked(0, BACKGROUND_ATTRIBUTE, brCol, brLin)
+                                    #endif
+                                #endif
+                            #else
+                                SetTileChecked(0, BACKGROUND_ATTRIBUTE, brCol, brLin)
+                            #endif
+                            clearMapCell(brCol, brLin) ' para que no vuelva a salir al repintar
+                        end if
+                    next brLin
+                next brCol
+                #ifdef BREAKABLE_COMPLETES_SCREEN
+                    ' completa la pantalla al romper el ultimo rompible
+                    for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
+                        for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
+                            if GetTile(tmpX, tmpY) = BREAKABLE_TILE then return
+                        next tmpY
+                    next tmpX
+                #endif
+            #else
+                clearScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX)
+                removeTilesFromScreen(BREAKABLE_TILE)
+            #endif
+            #ifdef BREAKABLE_COMPLETES_SCREEN
+                ' como al matar a todos los enemigos: pantalla completada y sin muro de enemigos
+                screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
+                removeEnemyDoorTiles
+            #endif
         end if
     end sub
 #EndIf

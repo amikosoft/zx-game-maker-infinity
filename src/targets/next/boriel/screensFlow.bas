@@ -462,17 +462,17 @@ Sub playGame()
         ' fotograma en cada vuelta
 
         #ifdef PLATFORM_MOVEABLE
-            If not isOnPlatform and enemiesFrame band 1 Then
+            If not isOnPlatform and (enemiesFrame band 1) and HALF_LOOP Then
                 protaFrame = getNextFrameRunning()
             End if
         #else
-            If enemiesFrame band 1 Then
+            If (enemiesFrame band 1) and HALF_LOOP Then
                 protaFrame = getNextFrameRunning()
             End if
         #EndIf
 
         #ifdef ANIMATED_TILES_ENABLED
-            lastFrameTiles = lastFrameTiles + 1
+            lastFrameTiles = lastFrameTiles + HALF_LOOP
             If lastFrameTiles > ANIMATE_PERIOD_TILE Then
                 lastFrameTiles = 0
                 animatedFrame = Not animatedFrame
@@ -568,7 +568,7 @@ Sub playGame()
         #ifdef MESSAGES_ENABLED
             ' checkMessageForDelete()
             if messageLoopCounter Then
-                messageLoopCounter = messageLoopCounter - 1
+                messageLoopCounter = messageLoopCounter - HALF_LOOP
                 If not messageLoopCounter Then
                     PRINT AT HUD_MESSAGE_Y, HUD_MESSAGE_X; TEXT_EMPTY_STRING
                 End If
@@ -588,7 +588,7 @@ Sub playGame()
             #ifdef SWORD_ONLY
                 ' solo espada: el golpe no se mueve, solo dura (sin compilar el movimiento de la bala)
                 if swordTimer then
-                    swordTimer = swordTimer - 1
+                    swordTimer = swordTimer - HALF_LOOP
                     if not swordTimer then resetBullet()
                 end if
             #else
@@ -607,7 +607,7 @@ Sub playGame()
         #endif
 
         If invincible Then
-            invincible = invincible - 1
+            invincible = invincible - HALF_LOOP
             
             #ifdef BORDER_DAMAGE_COLOR
             if invincible < (INVINCIBLE_FRAMES - 5) Then NextBorder(BORDER_VALUE)
@@ -637,9 +637,16 @@ Sub playGame()
 
                         #ifdef LEVEL_RESTART_ON_DEATH
                             #include "functionsBas/levelRestart.bas"
+                            swapScreen(1)
+                        #else
+                            #ifdef BREAKABLE_INDIVIDUAL
+                                ' rompibles de uno en uno sin reinicio: la pantalla sigue como estaba (rompibles
+                                ' rotos, items y enemigos); solo se actualiza el HUD (sin color de muerte que deshacer)
+                                printHud()
+                            #else
+                                swapScreen(1)
+                            #endif
                         #endif
-
-                        swapScreen(1)
                     else
                         protaTile = PROTA_TILE_DEATH 
                     End if
@@ -656,13 +663,13 @@ Sub playGame()
             #endif
                 ' solo sin musica, como los pasos (salvo soundWithMusic)
                 #ifdef SOUND_FX_MUSIC_CHECK
-                if not landed and not screenIsTerrain and not musicIsPlaying() then
+                if not landed and not screenIsTerrain and not musicIsPlaying() and HALF_LOOP then
                 #else
-                if not landed and not screenIsTerrain then
+                if not landed and not screenIsTerrain and HALF_LOOP then
                 #endif
                     ' protaY va de 0 (arriba) a ~44 (abajo): nota de SOUND_JUMP_TONE a SOUND_JUMP_TONE - 22
                     ' (con signo: en el tono grave la nota puede ser negativa)
-                    BEEP 0.003, SOUND_JUMP_TONE - Cast(Byte, protaY >> 1)
+                    BEEP 0.003, SOUND_JUMP_TONE - Cast(Byte, protaY >> 2)
                 end if
             #ifdef DEMO_MODE_ENABLED
             end if

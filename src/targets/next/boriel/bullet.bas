@@ -1,13 +1,14 @@
 const BURST_SPRITE_ID as ubyte = 32 ' frame 31 de la hoja: explosion de enemigos
-const BULLET_SPEED as ubyte = 2
+const BULLET_SPEED as ubyte = 2 ' unidades de 2 pixels por vuelta
 
 Function checkBulletTileCollision(posx as ubyte, posy as ubyte) as ubyte
 
     dim tile as ubyte = 0
 
-    for c=0 to 1
-        for l=0 to 1
-            tile = isSolidTileByColLin((posx+c) >> 1, (posy+l) >> 1)
+    ' bala de 8x8: 4x4 unidades; se miran sus esquinas
+    for c=0 to 3 step 3
+        for l=0 to 3 step 3
+            tile = isSolidTileByColLin((posx+c) >> 2, (posy+l) >> 2)
             if tile then return tile
         next l
     next c
@@ -22,7 +23,7 @@ End Function
         #ifdef SWORD_ENABLED
             ' golpe de espada: velocidad 0, dura swordTimer frames (sin chocar con paredes)
             if swordTimer then
-                swordTimer = swordTimer - 1
+                swordTimer = swordTimer - HALF_LOOP
                 if not swordTimer then resetBullet()
                 return
             end if
@@ -30,10 +31,10 @@ End Function
         
     #ifdef BULLET_BOOMERANG
         if bulletDirection = BULLET_DIRECTION_BOOMERANG Then
-            bulletPositionX = bulletPositionX + (sgn((protaX+1) - bulletPositionX)*BULLET_SPEED)
-            bulletPositionY = bulletPositionY + (sgn((protaY+1) - bulletPositionY)*BULLET_SPEED)
-            if bulletPositionX >= protaX and bulletPositionX <= (protaX+4) Then
-                if bulletPositionY >= protaY and bulletPositionY <= (protaY+4) Then
+            bulletPositionX = bulletPositionX + (sgn((protaX+2) - bulletPositionX)*BULLET_SPEED)
+            bulletPositionY = bulletPositionY + (sgn((protaY+2) - bulletPositionY)*BULLET_SPEED)
+            if bulletPositionX >= protaX and bulletPositionX <= (protaX+8) Then
+                if bulletPositionY >= protaY and bulletPositionY <= (protaY+8) Then
                     resetBullet()
                     
                     #ifdef AMMO_ENABLED
@@ -250,8 +251,8 @@ End Function
             if bulletPositionX then
                 dim bulletCollideBullet as ubyte = 1
 
-                if (localBulletY + 2) < bulletPositionY or localBulletY > (bulletPositionY + 2) then bulletCollideBullet = 0
-                if (localBulletX + 2) < bulletPositionX or localBulletX > (bulletPositionX + 2) then bulletCollideBullet = 0
+                if (localBulletY + 4) < bulletPositionY or localBulletY > (bulletPositionY + 4) then bulletCollideBullet = 0
+                if (localBulletX + 4) < bulletPositionX or localBulletX > (bulletPositionX + 4) then bulletCollideBullet = 0
 
                 if bulletCollideBullet Then
                     POKE Byte enemyBulletPtr + 0, 0
@@ -262,8 +263,8 @@ End Function
         #endif
 
         'colision con el player si es de enemigo
-        if (localBulletX + 1) < protaX or localBulletX > (protaX + 4) then Return 1
-        if (localBulletY + 1) < protaY or localBulletY > (protaY + 4) then Return 1
+        if (localBulletX + 2) < protaX or localBulletX > (protaX + 8) then Return 1
+        if (localBulletY + 2) < protaY or localBulletY > (protaY + 8) then Return 1
 
         POKE Byte enemyBulletPtr + 0, 0
         decrementLife()
@@ -275,9 +276,52 @@ End Function
 #ifdef USE_BREAKABLE_TILE
     sub checkAndRemoveBreakableTile(tile as ubyte)
         if tile = BREAKABLE_TILE then
-            clearScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX)
             BeepFX_Play(0)
-            removeTilesFromScreen(BREAKABLE_TILE)
+            #ifdef BREAKABLE_INDIVIDUAL
+                ' arcade (breakableIndividualArcade): se rompen solo los tiles que toca la bala / espada (la
+                ' pantalla no guarda su estado: al reiniciarla vuelven todos)
+                dim brCol, brLin as ubyte
+                for brCol = bulletPositionX >> 2 to (bulletPositionX + 3) >> 2
+                    for brLin = bulletPositionY >> 2 to (bulletPositionY + 3) >> 2
+                        if GetTile(brCol, brLin) = BREAKABLE_TILE then
+                            #ifdef SCREEN_ATTRIBUTES
+                                #ifdef SCREEN_TILE_ENABLED
+                                    #ifdef SCREEN_BACKGROUND_ENABLED
+                                        SetTileChecked(currentTileBackground, currentScreenBackground, brCol, brLin)
+                                    #else
+                                        SetTileChecked(currentTileBackground, BACKGROUND_ATTRIBUTE, brCol, brLin)
+                                    #endif
+                                #else
+                                    #ifdef SCREEN_BACKGROUND_ENABLED
+                                        SetTileChecked(0, currentScreenBackground, brCol, brLin)
+                                    #else
+                                        SetTileChecked(0, BACKGROUND_ATTRIBUTE, brCol, brLin)
+                                    #endif
+                                #endif
+                            #else
+                                SetTileChecked(0, BACKGROUND_ATTRIBUTE, brCol, brLin)
+                            #endif
+                            clearMapCell(brCol, brLin) ' para que no vuelva a salir al repintar
+                        end if
+                    next brLin
+                next brCol
+                #ifdef BREAKABLE_COMPLETES_SCREEN
+                    ' completa la pantalla al romper el ultimo rompible
+                    for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
+                        for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
+                            if GetTile(tmpX, tmpY) = BREAKABLE_TILE then return
+                        next tmpY
+                    next tmpX
+                #endif
+            #else
+                clearScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX)
+                removeTilesFromScreen(BREAKABLE_TILE)
+            #endif
+            #ifdef BREAKABLE_COMPLETES_SCREEN
+                ' como al matar a todos los enemigos: pantalla completada y sin muro de enemigos
+                screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
+                removeEnemyDoorTiles
+            #endif
         end if
     end sub
 #EndIf
@@ -388,8 +432,8 @@ sub damageEnemy(enemyToKill as Ubyte)
                 BeepFX_Play(0)
                 
                 #ifdef DROP_ENABLED
-                    dim eneX as ubyte = decompressedEnemiesScreen(enemyToKill, ENEMY_CURRENT_COL) >> 1
-                    dim eneY as ubyte = decompressedEnemiesScreen(enemyToKill, ENEMY_CURRENT_LIN) >> 1
+                    dim eneX as ubyte = decompressedEnemiesScreen(enemyToKill, ENEMY_CURRENT_COL) >> 2
+                    dim eneY as ubyte = decompressedEnemiesScreen(enemyToKill, ENEMY_CURRENT_LIN) >> 2
 
                     if enemiesFrame band 2 = 2 Then
                         #ifdef DROP_DRAW_SIMPLE
@@ -418,7 +462,7 @@ sub damageEnemy(enemyToKill as Ubyte)
                         #endif
                     End if
 
-                    Draw2x2Sprite(BURST_SPRITE_ID, eneX << 1, eneY << 1)
+                    Draw2x2Sprite(BURST_SPRITE_ID, eneX << 2, eneY << 2)
                 #else
                     Draw2x2Sprite(BURST_SPRITE_ID, decompressedEnemiesScreen(enemyToKill, ENEMY_CURRENT_COL), decompressedEnemiesScreen(enemyToKill, ENEMY_CURRENT_LIN))
                 #endif

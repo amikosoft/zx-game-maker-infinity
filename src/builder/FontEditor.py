@@ -9,8 +9,9 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from builder import QtUi
 from builder.GameAttributes import loadGameAttributes, saveGameAttributes
+from configuration.project import SRC_ROOT
 
-FONTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "fnts")
+FONTS_DIR = str(SRC_ROOT / "bin" / "fnts")
 FIRST_CHAR = 32
 CHAR_COUNT = 96          # caracteres 32..127, 8 bytes cada uno (768 bytes)
 FONT_SIZE = CHAR_COUNT * 8

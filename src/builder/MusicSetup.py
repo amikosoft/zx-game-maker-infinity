@@ -9,6 +9,9 @@ MUSIC_FOLDER = Path(ASSETS_FOLDER, "music")
 class MusicSetup:
 
     def __tapsplitCommandByOS(self):
+        from builder.PythonTools import FROZEN, toolShell
+        if FROZEN:
+            return toolShell("tapsplit") + " --outdir output "
         if os.name == "nt":
             return r"py .\venv\Scripts\tapsplit --outdir output "
         else:

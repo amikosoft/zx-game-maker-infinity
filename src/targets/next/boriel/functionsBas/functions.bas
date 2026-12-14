@@ -148,11 +148,17 @@ Function checkProtaTop() As Ubyte
     If protaY < PLAYER_BOUNDS_TOP Then
         #ifdef ARCADE_MODE
             ' 2 por encima del borde de abajo: si el salto termina aqui, la caida no lo devuelve arriba
-            protaY = MAX_SCREEN_BOTTOM - 2
+            protaY = MAX_SCREEN_BOTTOM - 4
         #Else
-            #ifdef LEVELS_MODE
+            #ifdef LEVELS_ROWS
                 protaY = PLAYER_BOUNDS_TOP
             #Else
+                #ifdef LEVELS_COLUMNS
+                    if currentScreen < MAP_SCREENS_WIDTH_COUNT then
+                        protaY = PLAYER_BOUNDS_TOP
+                        Return 1
+                    end if
+                #endif
                 moveScreen = 8
             #endif
         #endif
@@ -303,8 +309,10 @@ sub printHud()
     #endif
     
     #ifdef JETPACK_FUEL
+    #ifndef JETPACK_INFINITE
         PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; TEXT_3_SPACES
         PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; jumpEnergy
+    #endif
     #endif
     #ifndef SWORD_COMBINED
         #ifdef WEAPON_ENABLED
@@ -464,7 +472,9 @@ End Function
 
 ' Quita la puerta door de la pantalla actual y sus tiles (sin llave, codigo o abrir)
 sub removeDoorFromScreen()
-    clearScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+    #ifndef ARCADE_MODE
+        clearScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+    #endif
     #ifdef DOOR_TILE_RANGE
         removeTileRangeFromScreen(DOOR_TILE, DOOR_TILE_END)
     #else
@@ -475,7 +485,9 @@ end sub
 #ifdef KEYS2_ENABLED
 ' Quita la puerta door2 de la pantalla actual y sus tiles
 sub removeDoor2FromScreen()
-    clearScreenObject(SCREEN_OBJECT_DOOR2_INDEX)
+    #ifndef ARCADE_MODE
+        clearScreenObject(SCREEN_OBJECT_DOOR2_INDEX)
+    #endif
     #ifdef DOOR2_TILE_RANGE
         removeTileRangeFromScreen(DOOR2_TILE, DOOR2_TILE_END)
     #else
@@ -502,7 +514,7 @@ function isSolidTileByColLin(col as ubyte, lin as ubyte) as ubyte
                     currentKeys = currentKeys - 1
                     
                     #ifdef LEVELS_MODE
-                        moveScreen = 2
+                        moveScreen = LEVEL_NEXT
                     #Else
                         removeDoorFromScreen()
                     #endif
@@ -550,8 +562,8 @@ function isSolidTileByColLin(col as ubyte, lin as ubyte) as ubyte
 end function
 
 function isInStep(x as ubyte) as ubyte
-    Dim col as uByte = x >> 1
-    Dim lin as uByte = (protaY + 3) >> 1
+    Dim col as uByte = x >> 2
+    Dim lin as uByte = (protaY + 7) >> 2    ' 2 px por encima de los pies
 
     Dim curTile as uByte = GetTile(col, lin)
     if curTile < STEPS_TILE_INIT or curTile > STEPS_TILE_END then return 0
@@ -562,8 +574,8 @@ end function
 
 #ifdef SIDE_VIEW
     function CheckStaticPlatform(x as uByte, y as uByte) as uByte
-        Dim col as uByte = x >> 1
-        Dim lin as uByte = y >> 1
+        Dim col as uByte = x >> 2
+        Dim lin as uByte = y >> 2
         
         dim tile as ubyte = GetTile(col, lin)
 
@@ -574,17 +586,16 @@ end function
 #endif
 
 
+' sprite de 16x16 en (x, y): 8x8 unidades de 2 pixels; ocupa 2 celdas, o 3 si no esta alineado
 function CheckCollision(x as uByte, y as uByte) as uByte
-    ' Dim xIsEven as uByte = (x bAnd 1) = 0
-    ' Dim yIsEven as uByte = (y bAnd 1) = 0
-    Dim col as uByte = x >> 1
-    Dim lin as uByte = y >> 1
+    Dim col as uByte = x >> 2
+    Dim lin as uByte = y >> 2
     
     Dim maxCol as uByte = 1
     Dim maxLin as uByte = 1
 
-    if (x bAnd 1) Then maxCol = 2
-    if (y bAnd 1) Then maxLin = 2
+    if (x bAnd 3) Then maxCol = 2
+    if (y bAnd 3) Then maxLin = 2
     
     for c=0 to maxCol
         for l=0 to maxLin
@@ -625,10 +636,35 @@ sub removeTilesFromScreen(tile as ubyte)
                 #else
                     SetTileChecked(0, BACKGROUND_ATTRIBUTE, tmpX, tmpY)
                 #endif
+                #ifdef ARCADE_MODE
+                    clearMapCell(tmpX, tmpY) ' no hay estado guardado: que no vuelva a salir al repintar
+                #endif
             end if
         next tmpY
     next tmpX
 end sub
+
+#ifdef ARCADE_MODE
+#ifdef SCREEN_PASSWORD_ENABLED
+' arcade: 1 si quedan puertas (door / door2) en la pantalla (no se guarda su estado)
+function doorsInScreen() as ubyte
+    for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
+        for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
+            dim diTile as ubyte = GetTile(tmpX, tmpY)
+            #ifdef DOOR_TILE_RANGE
+                if diTile >= DOOR_TILE and diTile <= DOOR_TILE_END then return 1
+            #else
+                if diTile = DOOR_TILE then return 1
+            #endif
+            #ifdef KEYS2_ENABLED
+                if IS_DOOR2_TILE(diTile) then return 1
+            #endif
+        next tmpY
+    next tmpX
+    return 0
+end function
+#endif
+#endif
 
 
 sub updateProtaData(lin as ubyte, col as ubyte, tile as ubyte, directionRight as ubyte)
@@ -643,6 +679,9 @@ end sub
     #ifdef GLIDE_ENABLED
         ' 1 si se puede planear ahora: jumpGlide (siempre) o el item glider (mientras se lleve, o con contador)
         function gliderAvailable() as ubyte
+            #ifdef SCREEN_CENITAL_ENABLED
+                if screenIsTerrain then return 0 ' pantalla cenital: no se planea
+            #endif
             #ifdef JUMP_GLIDE
                 return 1
             #else
@@ -688,7 +727,7 @@ end sub
             jumpCurrentKey = 0
         #ifdef DOUBLE_JUMP
             otherJump = 1
-        Elseif jumpCurrentKey > 2 And otherJump Then
+        Elseif jumpCurrentKey > 5 And otherJump Then    ' Next: el salto tiene el doble de pasos
             otherJump = 0
             landed = 0
             jumpCurrentKey = 0
@@ -696,7 +735,7 @@ end sub
         #ifdef GLIDE_ENABLED
         ' planeo: con salto pulsado mientras cae, sube 1 (la gravedad baja 2) y cae a mitad de velocidad
         elseif not landed and jumpCurrentKey = jumpStopValue and gliderAvailable() then
-            gliderUse()
+            if HALF_LOOP then gliderUse()
             #ifdef GLIDE_HORIZONTAL
                 ' planeo horizontal: cancela la gravedad de este cuadro (altura constante mientras dure)
                 #ifdef LOW_GRAVITY
@@ -709,8 +748,8 @@ end sub
             #endif
         #endif
         #ifdef WALL_JUMP
-        Elseif jumpCurrentKey > 2 Then
-            if CheckCollision(protaX - 1, protaY + 1) or CheckCollision(protaX + 1, protaY + 1) Then
+        Elseif jumpCurrentKey > 5 Then
+            if CheckCollision(protaX - 1, protaY + 2) or CheckCollision(protaX + 1, protaY + 2) Then
                 landed = 0
                 jumpCurrentKey = 0
 

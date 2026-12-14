@@ -9,7 +9,8 @@ sys.path.append(str(Path(__file__).resolve().parent / 'src'))
 from builder.Builder import Builder 
 from builder.PlayerFxBuilder import PlayerFxBuilder
 from builder.helper import *
-from builder.BorielTools import borielToolForShell, borielVersion, borielVersionNumber, findBorielTool
+from builder.BorielTools import (BORIEL_DOWNLOADS, borielFolder, borielMinVersion, borielProblem, borielToolForShell,
+                                  borielVersion, borielVersionNumber, findBorielTool)
 from configuration.project import SUPPORTED_PLATFORMS, getCurrentProjectName, incrementBuildNumber, saveBuildParameters
 from configuration.folders import TARGET
 from builder.NextGraphics import convertProject as convertNextGraphics
@@ -17,11 +18,14 @@ from builder.NextScreens import convertScreens as convertNextScreens
 from builder.ScreensCompressor import gameScreenList
 from builder.NextNex import packageGame
 
-if os.getenv('VIRTUAL_ENV') is None:
+if os.getenv('VIRTUAL_ENV') is None and not getattr(sys, "frozen", False):
     print("Please activate the virtual environment before running this script.")
     sys.exit(1)
 
 verbose = False
+tzx = False  # --tzx: ademas los TZX normal, turbo y turbo experimental (el turbo es otra compilacion de main con TURBO_LOAD)
+tzxScreen = True  # --tzx-no-screen: los TZX sin pantalla de carga
+tzxTurbo = True  # --tzx-no-turbo: solo el TZX normal (sin la segunda compilacion)
 
 totalExecutionTime = 0
 
@@ -74,7 +78,16 @@ def compilingGame():
         source, arch = "targets/next/boriel/main.bas", " --arch zxnext"
     else:
         source, arch = "targets/zx128/boriel/main.bas", ""
-    runCommand(borielToolForShell("zxbc") + " -W160 -W170 -W130 -W190 -W150 -W100 -W140 -H 128 --heap-address 23755 -S 24576 -O 4 " + str(Path(source)) + arch + " --mmap " + str(Path(OUTPUT_FOLDER + "map.txt")) + " -D HIDE_LOAD_MSG -o " + str(Path(OUTPUT_FOLDER + "main.bin")))
+    zxbc = (borielToolForShell("zxbc") + " -W160 -W170 -W130 -W190 -W150 -W100 -W140 -H 128 --heap-address 23755 -S 24576 -O 4 "
+            + str(Path(source)) + arch + " -D HIDE_LOAD_MSG")
+    runCommand(zxbc + " --mmap " + str(Path(OUTPUT_FOLDER + "map.txt")) + " -o " + str(Path(OUTPUT_FOLDER + "main.bin")))
+    if tzx and tzxTurbo and TARGET != "next":
+        # el main del TZX: dataLoader.bas con TurboLoad (functionsBas/turboLoad.bas) en vez de load "" CODE
+        loader = Path("targets/zx128/boriel/functionsBas/dataLoader.bas").read_text(encoding="utf-8")
+        loader = re.sub(r'load "" CODE *([A-Z_0-9]*)', lambda m: "TurboLoad(" + (m.group(1) or "0") + ")", loader)
+        Path(OUTPUT_FOLDER + "dataLoaderTurbo.bas").write_text(
+            "Declare Sub Fastcall TurboLoad(address As UInteger)\n" + loader, encoding="utf-8")
+        runCommand(zxbc + " -D TURBO_LOAD -o " + str(Path(OUTPUT_FOLDER + "main_turbo.bin")))
 
 def checkMemory():
     runPythonScript("bin/check-memory.py")
@@ -201,8 +214,109 @@ def tapsBuild():
 
     concatenateFiles(OUTPUT_FILE, input_files)
 
+# pulsos de los bloques turbo (T-states): tono guia y sincronismo de la ROM, bits a doble velocidad.
+# Van ligados a los contadores de TurboLoad (functionsBas/turboLoad.bas).
+TZX_TURBO = {"pilot": 2168, "sync1": 667, "sync2": 735, "zero": 427, "one": 855, "pilot_pulses": 500, "pause": 50}
+
+def tapBlocks(path):
+    """Los bloques de un TAP, cada uno con su flag y su checksum."""
+    data, blocks, pos = Path(path).read_bytes(), [], 0
+    while pos + 2 <= len(data):
+        length = int.from_bytes(data[pos:pos + 2], "little")
+        blocks.append(data[pos + 2:pos + 2 + length])
+        pos += 2 + length
+    return blocks
+
+def tzxBuild():
+    """Los TZX del juego.
+    <juego>.tzx: como el TAP, bloques estandar de la ROM.
+    <juego>-turbo.tzx: cargador, pantalla de carga y main (el compilado con TURBO_LOAD) como bloques
+    estandar; el resto, como bloques turbo sin cabecera (direccion, longitud, datos y xor) que lee TurboLoad.
+    <juego>-turbo-experimental.tzx: tambien main en turbo. El cargador BASIC arranca en vez de main un
+    cargador turbo (targets/zx128/boriel/turboMainLoader.asm, en $C000) que carga main y salta a el.
+    Sin pantalla de carga (--tzx-no-screen) el cargador BASIC va sin LOAD ""SCREEN$ y no se hace el
+    experimental; sin turbo (--tzx-no-turbo) solo se hace el normal."""
+    def standard(block, pause=1000):
+        return b"\x10" + pause.to_bytes(2, "little") + len(block).to_bytes(2, "little") + block
+
+    def turbo(address, payload, last=False):
+        stream = bytearray(address + len(payload).to_bytes(2, "little") + payload)
+        check = 0
+        for byte in stream:
+            check ^= byte
+        stream.append(check)
+        if last:
+            stream.append(0)  # relleno: da el ultimo flanco del checksum aunque la cinta acabe ahi
+        t = TZX_TURBO
+        fields = [t["pilot"], t["sync1"], t["sync2"], t["zero"], t["one"], t["pilot_pulses"]]
+        return (b"\x11" + b"".join(v.to_bytes(2, "little") for v in fields) + b"\x08"
+                + t["pause"].to_bytes(2, "little") + len(stream).to_bytes(3, "little") + stream)
+
+    def write(suffix, content):
+        Path(DIST_FOLDER + getProjectFileName() + suffix).write_bytes(b"ZXTape!\x1a\x01\x14" + content)
+
+    def basicLoader(header, data, usr=None):
+        """El cargador BASIC (cabecera y datos), sin LOAD ""SCREEN$ si no hay pantalla de carga y, con usr,
+        con RANDOMIZE USR usr en vez de 24576."""
+        program = data[1:-1]
+        if not tzxScreen:
+            program = program.replace(b"\x00\x28\x05\x00\xef\x22\x22\xaa\x0d", b"")  # linea 40 LOAD ""SCREEN$
+        if usr is not None:
+            program = program.replace(b"24576\x0e\x00\x00\x00\x60\x00",
+                                      b"%d\x0e\x00\x00\x00" % usr + usr.to_bytes(2, "little") + b"\x00")
+        size = len(program).to_bytes(2, "little")
+        header = header[:12] + size + header[14:16] + size + header[18:-1]  # longitud y longitud del programa
+        return [checked(header), checked(b"\xff" + program)]
+
+    def checked(block):
+        check = 0
+        for byte in block:
+            check ^= byte
+        return block + bytes([check])
+
+    blocks = tapBlocks(DIST_FOLDER + getProjectFileName() + ".tap")
+    if b"\x00\x28\x05\x00\xef\x22\x22\xaa\x0d" not in blocks[1] or b"24576\x0e\x00\x00\x00\x60\x00" not in blocks[1]:
+        print("\nWARNING: bin/loader.bin is not the expected loader: TZX files not built")
+        return
+    loader = basicLoader(blocks[0], blocks[1])
+    screen = blocks[2:4] if tzxScreen else []
+    write(".tzx", b"".join(standard(block) for block in loader + screen + blocks[4:]))
+    for suffix in ("-turbo.tzx", "-turbo-experimental.tzx"):
+        stale = Path(DIST_FOLDER + getProjectFileName() + suffix)
+        if stale.is_file():
+            stale.unlink()  # de un Compilar TZX anterior: sin turbo no se dejan versiones viejas
+    if not tzxTurbo:
+        return
+
+    # el resto de bloques (cabecera + datos) en turbo, con la direccion de la cabecera
+    rest = blocks[6:]
+    pairs = list(zip(rest[0::2], rest[1::2]))
+    restTurbo = b"".join(turbo(header[14:16], data[1:-1], number == len(pairs))
+                         for number, (header, data) in enumerate(pairs, 1))
+
+    runCommand(findBin2tapCmd() + " " + str(Path(OUTPUT_FOLDER + "main_turbo.bin")) + " "
+               + str(Path(OUTPUT_FOLDER + "main_turbo.tap")) + " 24576")
+    mainTurbo = tapBlocks(OUTPUT_FOLDER + "main_turbo.tap")
+    write("-turbo.tzx", b"".join(standard(block) for block in loader + screen + mainTurbo) + restTurbo)
+
+    # experimental: LOAD ""CODE carga el cargador turbo de main y RANDOMIZE USR 49152 lo arranca.
+    # Sin pantalla de carga no arranca (el cargador turbo de main falla y reinicia): no se genera.
+    if not tzxScreen:
+        print("\nNOTE: the experimental turbo TZX needs the loading screen: not built")
+        return
+    runCommand(borielToolForShell("zxbasm") + " " + str(Path("targets/zx128/boriel/turboMainLoader.asm"))
+               + " -o " + str(Path(OUTPUT_FOLDER + "turboMainLoader.bin")))
+    runCommand(findBin2tapCmd() + " " + str(Path(OUTPUT_FOLDER + "turboMainLoader.bin")) + " "
+               + str(Path(OUTPUT_FOLDER + "turboMainLoader.tap")) + " 49152")
+    experimental = basicLoader(blocks[0], blocks[1], 49152) + screen + tapBlocks(OUTPUT_FOLDER + "turboMainLoader.tap")
+    write("-turbo-experimental.tzx", b"".join(standard(block) for block in experimental)
+          + turbo((24576).to_bytes(2, "little"), mainTurbo[1][1:-1]) + restTurbo)
+
 def findBin2tapCmd():
     """Find bin2tap in different locations based on the OS."""
+    from builder.PythonTools import FROZEN, toolShell
+    if FROZEN:
+        return toolShell("bin2tap")
     # First, try to find it in PATH
     bin2tap_cmd = shutil.which("bin2tap")
     if bin2tap_cmd:
@@ -233,6 +347,9 @@ def findBin2tapCmd():
 
 def findTap2snaCmd():
     """Find tap2sna.py in different locations based on the OS."""
+    from builder.PythonTools import FROZEN
+    if FROZEN:
+        return "tap2sna"
     # First, try to find it in PATH
     tap2sna_cmd = shutil.which("tap2sna.py")
     if tap2sna_cmd:
@@ -295,6 +412,8 @@ def consoleConfig():
 
 def distBuild():
     tapsBuild()
+    if tzx:
+        tzxBuild()
     snaBuild()
     exeBuild()
     linuxBuild()
@@ -316,15 +435,33 @@ def checkPlatform():
         print("========================================================\n")
         sys.exit(1)
 
+def checkBoriel():
+    # sin Boriel (o con uno anterior al minimo) no se puede compilar: se corta antes de tocar nada
+    problem = borielProblem()
+    if not problem:
+        return
+    print("\n========================================================")
+    if problem == "old":
+        print(f"ERROR: Boriel {borielVersionNumber()} ({borielFolder()}) is too old: {borielMinVersion()} or newer is required.")
+    else:
+        print(f"ERROR: Boriel ZX Basic not found in {borielFolder()}")
+    print(f"Download the binary distribution for your system ({borielMinVersion()} or newer) from:")
+    print(f"  {BORIEL_DOWNLOADS}")
+    print(f"and unpack it into {borielFolder()} so that zxbc is in that folder.")
+    print("========================================================\n")
+    sys.exit(1)
+
 def build():
     global totalExecutionTime
     totalExecutionTime = 0
+    buildStart = time.time() - 1  # margen por la resolucion de la fecha de los ficheros
 
     # print("============================================")
     # print("=          ZXGM - Infinity                 =")
     # print("============================================")
 
     checkPlatform()
+    checkBoriel()
     executeFunction(removeTempFiles, "Removing temporary files")
     executeFunction(tiledExport, "Exporting game from Tiled")
     executeFunction(tiledBuild, "Building Tiled maps")
@@ -337,7 +474,7 @@ def build():
     executeFunction(compilingGame, "Compiling game (" + borielLabel + ")")
     executeFunction(checkMemory, "Checking memory")
     if TARGET != "next":
-        executeFunction(distBuild, "Building TAP, Z80 and EXE files")
+        executeFunction(distBuild, "Building TAP, " + ("TZX, " if tzx else "") + "Z80 and EXE files")
     else:
         executeFunction(nextNexBuild, "Packaging .nex")
     # compilacion correcta: sube el numero de compilacion del proyecto (la version semver no cambia sola)
@@ -351,8 +488,8 @@ def build():
     print("============================================\n")
 
     if TARGET == "next":
-        print("Game compiled for Next with " + borielLabel + " (main.bin en output/). Graficos en output/next/. "
-              "NEX generado en dist/.\n")
+        print("Game compiled for Next with " + borielLabel + " successfully.")
+        printBuiltFiles(buildStart)
         return
 
     print("MEMORY USAGE:\n")
@@ -361,7 +498,17 @@ def build():
 
     print("\nFor more detailed information about memory check bank charts (png) in dist folder.\n")
 
-    print("Game compiled for 128K with " + borielLabel + " successfully at projects/" + PROJECT_NAME + "/dist/" + getProjectFileName() + ".tap!.\n")
+    print("Game compiled for 128K with " + borielLabel + " successfully.")
+    printBuiltFiles(buildStart)
+
+def printBuiltFiles(since):
+    """La carpeta dist del proyecto y los ficheros del juego que ha generado esta compilacion (los de
+    compilaciones anteriores, como los TZX, no salen)."""
+    name = getProjectFileName()
+    files = sorted(f for f in os.listdir(DIST_FOLDER)
+                   if f.startswith(name) and os.path.getmtime(os.path.join(DIST_FOLDER, f)) >= since)
+    print("Folder: projects/" + PROJECT_NAME + "/dist/")
+    print("Files:  " + ", ".join(files) + "\n")
 
 def executeFunction(function, message):
     global totalExecutionTime
@@ -386,14 +533,20 @@ def printSizes(sizes):
     print("Sizes:")
 
 def main():
-    global verbose
+    global verbose, tzx, tzxScreen, tzxTurbo
     import argparse
 
     parser = argparse.ArgumentParser(description="Build and manage the ZX Spectrum game project.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Show detailed output")
-    
+    parser.add_argument("--tzx", action="store_true", help="Also build the TZX files: normal, turbo and experimental turbo (128K)")
+    parser.add_argument("--tzx-no-screen", action="store_true", help="TZX files without the loading screen")
+    parser.add_argument("--tzx-no-turbo", action="store_true", help="Only the normal TZX (no turbo ones)")
+
     args = parser.parse_args()
     verbose = args.verbose
+    tzx = args.tzx
+    tzxScreen = not args.tzx_no_screen
+    tzxTurbo = not args.tzx_no_turbo
 
     setVerbose(verbose) 
 

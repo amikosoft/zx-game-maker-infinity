@@ -6,26 +6,31 @@ Dim enemyModeBucle, enemyColBucle, enemyLinBucle, enemyColIniBucle, enemyLinIniB
 Const ENEMY_ROW_SIZE As Ubyte = ENEMIES_ATTRIBUTES_TOTAL + 1
 Dim enemyPtr As Uinteger
 
+' Next: para alinearse con el protagonista (trampas, disparo en diagonal) se redondea su posicion a par:
+' los enemigos parados estan en su posicion inicial (par) y asi la tolerancia es la del 128K
+#define PROTA_X_EVEN (protaX bAnd 254)
+#define PROTA_Y_EVEN (protaY bAnd 254)
+
 #ifdef SIDE_VIEW
 #ifdef ENEMIES_PLATFORM_ENABLED
     Function checkPlatformHasProtaOnTop(x As Ubyte, y As Ubyte) As Ubyte
-        If (protaX + 3) < x Or protaX > (x + 3) Then Return 0
-        If (protaY + 4) > (y - 2) and (protaY + 4) < (y + 3) Then Return 1
+        If (protaX + 7) < x Or protaX > (x + 7) Then Return 0
+        If (protaY + 8) > (y - 4) and (protaY + 8) < (y + 6) Then Return 1
         
         Return 0
     End Function
     
     Function checkPlatformByXY() As Ubyte
         If enemiesScreen Then 
-            dim protaY4 As Ubyte = protaY + 4
+            dim protaY4 As Ubyte = protaY + 8
 
             For enemyId=0 To enemiesScreen - 1
                 If decompressedEnemiesScreen(enemyId, ENEMY_PLATFORM) Then
                     Dim enemyCol As Ubyte = decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_COL)
                     Dim enemyLin As Ubyte = decompressedEnemiesScreen(enemyId, ENEMY_CURRENT_LIN)
                     
-                    If (protaX + 3) < enemyCol Or protaX > (enemyCol + 3) Then continue for
-                    If protaY4 < enemyLin or protaY4 > (enemyLin + 1) Then continue For
+                    If (protaX + 7) < enemyCol Or protaX > (enemyCol + 7) Then continue for
+                    If protaY4 < enemyLin or protaY4 > (enemyLin + 2) Then continue For
 
                     Return 1
                 End If
@@ -72,8 +77,8 @@ Dim enemyPtr As Uinteger
             POKE Byte enemyBulletPtr + 5, aimDy
             POKE Byte enemyBulletPtr + 6, aimDx + aimDy
 
-            POKE Byte enemyBulletPtr + 0, enemyColBucle + 1
-            POKE Byte enemyBulletPtr + 1, enemyLinBucle + 1
+            POKE Byte enemyBulletPtr + 0, enemyColBucle + 2
+            POKE Byte enemyBulletPtr + 1, enemyLinBucle + 2
         #else
             POKE Byte enemyBulletPtr + 2, 0
             POKE Byte enemyBulletPtr + 3, 0
@@ -86,8 +91,8 @@ Dim enemyPtr As Uinteger
                 POKE Byte enemyBulletPtr + 3, sgn(protaY - enemyLinBucle)
             end if
             
-            POKE Byte enemyBulletPtr + 0, enemyColBucle + 1 + PEEK(Byte, enemyBulletPtr + 2)
-            POKE Byte enemyBulletPtr + 1, enemyLinBucle + 1 + PEEK(Byte, enemyBulletPtr + 3)
+            POKE Byte enemyBulletPtr + 0, enemyColBucle + 2 + PEEK(Byte, enemyBulletPtr + 2) + PEEK(Byte, enemyBulletPtr + 2)
+            POKE Byte enemyBulletPtr + 1, enemyLinBucle + 2 + PEEK(Byte, enemyBulletPtr + 3) + PEEK(Byte, enemyBulletPtr + 3)
         #endif
 
         #ifdef BULLET_ENEMIES_COOLDOWN
@@ -103,8 +108,8 @@ Dim enemyPtr As Uinteger
         #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
             if bossInvincible then return 0
         #endif
-        if (bulletPositionX + 1) < enemyColBucle or bulletPositionX > (enemyColBucle + 2) then return 0
-        if (bulletPositionY + 1) < enemyLinBucle or bulletPositionY > (enemyLinBucle + 2) then return 0
+        if (bulletPositionX + 2) < enemyColBucle or bulletPositionX > (enemyColBucle + 4) then return 0
+        if (bulletPositionY + 2) < enemyLinBucle or bulletPositionY > (enemyLinBucle + 4) then return 0
         
         resetBullet()
         damageEnemy(enemyId)
@@ -127,17 +132,17 @@ Sub moveEnemies()
     #endif
 
     #ifdef BOSS_INVINCIBLE_LOOPS_ENABLED
-        if bossInvincible then bossInvincible = bossInvincible - 1
+        if bossInvincible then bossInvincible = bossInvincible - HALF_LOOP
     #endif
     ' if enemyBulletsTime then enemyBulletsTime = enemyBulletsTime - 1
 
 
 
-    enemiesFrame = enemiesFrame + 1
+    enemiesFrame = enemiesFrame + HALF_LOOP
     if enemiesFrame > 9 Then enemiesFrame = 1
 
     #ifdef ENEMIES_RANDOM_MOVEMENTS
-    enemyChangeModeTimer = enemyChangeModeTimer - 1
+    enemyChangeModeTimer = enemyChangeModeTimer - HALF_LOOP
     #endif
 
     If enemiesScreen Then
@@ -177,7 +182,7 @@ Sub moveEnemies()
 
                 #ifdef BULLET_ENEMIES_COOLDOWN
                     ' la espera cuenta desde que la bala desaparece, no desde el disparo
-                    if enemyShootCooldown(enemyId) and not PEEK(Byte, enemyBulletPtr + 0) then enemyShootCooldown(enemyId) = enemyShootCooldown(enemyId) - 1
+                    if enemyShootCooldown(enemyId) and not PEEK(Byte, enemyBulletPtr + 0) then enemyShootCooldown(enemyId) = enemyShootCooldown(enemyId) - HALF_LOOP
                 #endif
             #endif
 
@@ -222,7 +227,7 @@ Sub moveEnemies()
             #ifdef ENEMIES_SLOW_DOWN
                 if enemyLiveBucle > -100 and enemyLiveBucle < 0 then
                     if enemySpeedBucle < 3 Then
-                        enemyLiveBucle = enemyLiveBucle + 1
+                        enemyLiveBucle = enemyLiveBucle + HALF_LOOP
 
                         if not enemyLiveBucle Then
                             enemySpeedBucle = enemySpeedBucle + 1
@@ -249,7 +254,7 @@ Sub moveEnemies()
             #else
                 #ifdef ENEMIES_RESPAWN_IN_SCREEN_ENABLED
                     if enemyLiveBucle > -100 and enemyLiveBucle < 1 then
-                        enemyLiveBucle = enemyLiveBucle + 1
+                        enemyLiveBucle = enemyLiveBucle + HALF_LOOP
                         
                         if not enemyLiveBucle Then
                             enemyLiveBucle = enemiesInitialLife(enemyId)
@@ -432,26 +437,26 @@ Sub moveEnemies()
                 ElseIf enemyModeBucle >= ENEMY_MODE_TRAP_ALL Then
                     If enemyColIniBucle = enemyColBucle And enemyLinIniBucle = enemyLinBucle Then
                         #ifdef ENEMIES_TRAP_VERTICAL_ENABLED
-                            if enemyColBucle = protaX or enemyLinEndBucle Then
+                            if enemyColBucle = PROTA_X_EVEN or enemyLinEndBucle Then
                                 if enemyModeBucle <> ENEMY_MODE_TRAP_HORIZONAL Then
-                                    verticalDirectionBucle = Sgn(protaY - enemyLinBucle)
+                                    verticalDirectionBucle = Sgn(PROTA_Y_EVEN - enemyLinBucle)
                                 end if
                             end if
                         #endif
                         
                         #ifdef ENEMIES_TRAP_HORIZONTAL_ENABLED
-                            if enemyLinBucle = protaY or enemyColEndBucle Then
+                            if enemyLinBucle = PROTA_Y_EVEN or enemyColEndBucle Then
                                 if enemyModeBucle <> ENEMY_MODE_TRAP_VERTICAL Then
-                                    horizontalDirectionBucle = Sgn(protaX - enemyColBucle)
+                                    horizontalDirectionBucle = Sgn(PROTA_X_EVEN - enemyColBucle)
                                 end if
                             end if
                         #endif
 
                         #ifdef ENEMIES_TRAP_DIAGONAL_ENABLED
-                            if ABS(protaX - enemyColBucle) = ABS(protaY - enemyLinBucle) Then
+                            if ABS(PROTA_X_EVEN - enemyColBucle) = ABS(PROTA_Y_EVEN - enemyLinBucle) Then
                                 if enemyModeBucle = ENEMY_MODE_TRAP_DIAGONAL or enemyModeBucle = ENEMY_MODE_TRAP_ALL Then
-                                    verticalDirectionBucle = Sgn(protaY - enemyLinBucle)
-                                    horizontalDirectionBucle = Sgn(protaX - enemyColBucle)
+                                    verticalDirectionBucle = Sgn(PROTA_Y_EVEN - enemyLinBucle)
+                                    horizontalDirectionBucle = Sgn(PROTA_X_EVEN - enemyColBucle)
                                 end if
                             end if
                         #endif
@@ -486,17 +491,17 @@ Sub moveEnemies()
                                     #else
                                     if verticalAxisKeyPressed = -1 Then
                                     #endif
-                                        If (protaY - 1) > (PLAYER_BOUNDS_TOP + 2) and Not CheckCollision(protaX, protaY - 1) Then enemyLinBucle = enemyLinBucle - 1
-                                    ElseIf Not CheckCollision(protaX, protaY + 3) and enemyLinBucle < PLAYER_BOUNDS_BOTTOM Then
+                                        If (protaY - 1) > (PLAYER_BOUNDS_TOP + 4) and Not CheckCollision(protaX, protaY - 1) Then enemyLinBucle = enemyLinBucle - 1
+                                    ElseIf Not CheckCollision(protaX, protaY + 6) and enemyLinBucle < PLAYER_BOUNDS_BOTTOM Then
                                         enemyLinBucle = enemyLinBucle + 1
                                     End If
                                     
                                     enemyColBucle = protaX
-                                    protaY = enemyLinBucle - 4
+                                    protaY = enemyLinBucle - 8
                                     isOnPlatform = tileBucle
                                 Else
                                     If Not CheckCollision(protaX, protaY + verticalDirectionBucle) Then
-                                        protaY = enemyLinBucle - 4
+                                        protaY = enemyLinBucle - 8
                                     End if
                                     
                                     If horizontalDirectionBucle Then
@@ -507,7 +512,7 @@ Sub moveEnemies()
                                 End if
                             #Else
                                 If Not CheckCollision(protaX, protaY + verticalDirectionBucle) Then
-                                    protaY = enemyLinBucle - 4
+                                    protaY = enemyLinBucle - 8
                                 End if
                                 
                                 If horizontalDirectionBucle Then
@@ -594,7 +599,7 @@ Sub moveEnemies()
                                 ' Apuntado: no hace falta estar alineado con el jugador
                                 #ifdef BULLET_ENEMIES_MUST_LOOK
                                     ' solo si se mueve hacia el lado donde esta el jugador
-                                    if (enemyColBucle < protaX and horizontalDirectionBucle = 1) or (enemyColBucle > protaX and horizontalDirectionBucle = -1) or (enemyLinBucle < protaY and verticalDirectionBucle = 1) or (enemyLinBucle > protaY and verticalDirectionBucle = -1) Then
+                                    if (enemyColBucle < PROTA_X_EVEN and horizontalDirectionBucle = 1) or (enemyColBucle > PROTA_X_EVEN and horizontalDirectionBucle = -1) or (enemyLinBucle < PROTA_Y_EVEN and verticalDirectionBucle = 1) or (enemyLinBucle > PROTA_Y_EVEN and verticalDirectionBucle = -1) Then
                                         enemyShoot(enemyId, 0)
                                         continue for
                                     end if
@@ -615,7 +620,7 @@ Sub moveEnemies()
                                 #endif
                             #endif
                             #ifdef BULLET_ENEMIES_DIRECTION_HORIZONTAL
-                                if enemyLinBucle > (protaY-2) and enemyLinBucle < (protaY+4) Then
+                                if enemyLinBucle > (protaY-4) and enemyLinBucle < (protaY+8) Then
                                     #ifndef BULLET_ENEMIES_MUST_LOOK
                                         ' forzar dirección en horizontal
                                         enemyShoot(enemyId, 1)
@@ -643,7 +648,7 @@ Sub moveEnemies()
                                 End if
                             #endif
                             #ifdef BULLET_ENEMIES_DIRECTION_VERTICAL
-                                if enemyColBucle > (protaX-2) and enemyColBucle < (protaX+4) Then
+                                if enemyColBucle > (protaX-4) and enemyColBucle < (protaX+8) Then
                                     #ifndef BULLET_ENEMIES_MUST_LOOK
                                         #ifdef BULLET_ENEMIES_LOOK_AT
                                             Draw2x2Sprite(tileBucle, enemyColBucle, enemyLinBucle)
@@ -667,7 +672,7 @@ Sub moveEnemies()
                                 end if
                             #endif
                             #ifdef BULLET_ENEMIES_DIRECTION_DIAGONAL
-                                if ABS(protaX - enemyColBucle) = ABS(protaY - enemyLinBucle) THEN
+                                if ABS(PROTA_X_EVEN - enemyColBucle) = ABS(PROTA_Y_EVEN - enemyLinBucle) THEN
                                     enemyShoot(enemyId, 0)
                                     continue for
                                 END IF
@@ -709,11 +714,11 @@ Sub checkProtaCollision(enemyId As Ubyte)
         if demoActive then return
     #endif
     
-    If (protaX + 2) < enemyColBucle Or protaX > (enemyColBucle + 2) Then Return
+    If (protaX + 4) < enemyColBucle Or protaX > (enemyColBucle + 4) Then Return
     
     #ifdef SIDE_VIEW
         #ifdef JUMP_ON_ENEMIES
-            If (protaY + 4) > (enemyLinBucle - 2) And (protaY + 4) < (enemyLinBucle + 2) Then
+            If (protaY + 8) > (enemyLinBucle - 4) And (protaY + 8) < (enemyLinBucle + 4) Then
                 #ifdef KILL_JUMPING_ON_TOP
                     if enemyLiveBucle <> -100 Then damageEnemy(enemyId)
                 #endif
@@ -725,7 +730,7 @@ Sub checkProtaCollision(enemyId As Ubyte)
         #endif
     #endif
     
-    If (protaY + 2) < (enemyLinBucle) Or protaY > (enemyLinBucle + 2) Then Return
+    If (protaY + 4) < (enemyLinBucle) Or protaY > (enemyLinBucle + 4) Then Return
     
     #ifdef ENEMY_COLLISION_PROTA_DAMAGE
         if enemyLiveBucle <> -100 Then damageEnemy(enemyId)

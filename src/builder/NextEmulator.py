@@ -17,8 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT_FOLDER = Path(__file__).resolve().parents[2]
-SETTINGS_FILE = ROOT_FOLDER / "src" / "config.json"
+from configuration.project import ROOT_FOLDER, SETTINGS_FILE
 CSPECT_FOLDER = ROOT_FOLDER / "emulators" / "CSpect"
 CSPECT_EXE = "CSpect.exe"
 # opciones de CSpect: Next, ventana x2, sin sonido ni SD (los .nex del build son autocontenidos)

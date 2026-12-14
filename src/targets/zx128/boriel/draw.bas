@@ -276,29 +276,35 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
                     End If
                 #endif
             #endif
+            ' arcade: las puertas no guardan estado: se dibujan como cualquier tile (rama Else)
+            #ifndef ARCADE_MODE
             #ifdef KEYS_ENABLED
             #ifdef DOOR_TILE_RANGE
             Elseif tile >= DOOR_TILE and tile <= DOOR_TILE_END then
             #else
             Elseif tile = DOOR_TILE then
             #endif
-                If getScreenObject(SCREEN_OBJECT_DOOR_INDEX) Then
+                If DOOR_OBJECT Then
                     ' SetTile(tile, tileAttrWithBackground(tile), x, y)
                     SetTileWithBackground(tile, x, y)
                 End If
             #endif
             #ifdef KEYS2_ENABLED
             Elseif IS_DOOR2_TILE(tile) then
-                If getScreenObject(SCREEN_OBJECT_DOOR2_INDEX) Then
+                If DOOR2_OBJECT Then
                     SetTileWithBackground(tile, x, y)
                 End If
             #endif
+            #endif
             #ifdef USE_BREAKABLE_TILE
+            #ifndef BREAKABLE_INDIVIDUAL
+            ' de uno en uno (arcade): el rompible se dibuja siempre (no hay estado guardado)
             ElseIf tile = BREAKABLE_TILE Then
                 If getScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX) Then
                     'SetTileChecked(tile, tileAttrWithBackground(tile), x, y)
                     SetTileWithBackground(tile, x, y)
                 End If
+            #endif
             #endif
             ' #ifdef SCREEN_DARK_ENABLED
             ' #ifdef SWITCHES_ENABLED
@@ -341,7 +347,9 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
         #endif
 
         If tile = ITEM_TILE Then
-            If not getScreenObject(SCREEN_OBJECT_ITEM_INDEX) Then return
+            #ifndef ARCADE_MODE
+                If not getScreenObject(SCREEN_OBJECT_ITEM_INDEX) Then return
+            #endif
 
             #ifdef ITEMS_MULTICOLOR_ENABLED
                 multicolorItem(0) = x
@@ -412,7 +420,13 @@ End Sub
 #endif
 
 Sub moveToScreen(direction As Ubyte)
+    #ifdef LEVELS_COLUMNS
+    If direction = LEVEL_NEXT Then
+        #include "functionsBas/nextLevel.bas"
+    Elseif direction = 6 Then
+    #else
     If direction = 6 Then
+    #endif
         ' EXITING RIGHT
         
         protaX = MAX_SCREEN_LEFT
@@ -432,36 +446,8 @@ Sub moveToScreen(direction As Ubyte)
         currentScreen = currentScreen - 1
     Elseif direction = 2 Then
         ' EXITING BOTTOM
-        #ifdef LEVELS_MODE
-            currentLevel = currentLevel + 1
-            if currentLevel > (SCREENS_COUNT/MAP_SCREENS_WIDTH_COUNT) then
-                moveScreen = 0
-                ending()
-            Else
-                #ifdef LEVEL_COMPLETE_MESSAGE
-                    #include "functionsBas/levelComplete.bas"
-                    #include "functionsBas/levelCompleteEnd.bas"
-                #endif
-                
-                jumpCurrentKey = jumpStopValue
-                
-                currentScreen = (currentLevel * MAP_SCREENS_WIDTH_COUNT )
-                #ifdef LEVEL_RESTART_ON_DEATH
-                    levelStartKeys = currentKeys
-                    levelStartItems = currentItems
-                    #ifdef KEYS2_ENABLED
-                        levelStartKeys2 = currentKeys2
-                    #endif
-                #endif
-                protaX = INITIAL_MAIN_CHARACTER_X
-                protaY = INITIAL_MAIN_CHARACTER_Y
-                
-                #ifdef CHECKPOINTS_ENABLED
-                    protaScreenRespawn = currentScreen
-                    protaXRespawn = INITIAL_MAIN_CHARACTER_X
-                    protaYRespawn = INITIAL_MAIN_CHARACTER_Y
-                #endif
-            End if
+        #ifdef LEVELS_ROWS
+            #include "functionsBas/nextLevel.bas"
         #else
             protaY = SKIP_HEIGHT_SIZE + SCREEN_ADJUSTMENT
             currentScreen = currentScreen + MAP_SCREENS_WIDTH_COUNT

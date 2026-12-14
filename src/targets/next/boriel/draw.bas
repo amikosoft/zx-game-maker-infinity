@@ -19,6 +19,20 @@ Sub mapDraw(withHud as ubyte)
         nextTinted = 0
     end if
     NextReg($07, 3)                     ' 28 MHz mientras se pinta la pantalla: casi no se ve dibujarse
+    #ifdef SCREEN_SCROLL_TRANSITION
+        ' cambio de pantalla con scroll: se guarda la pantalla vieja (y su banco de tiles) y la nueva
+        ' solo se apunta en nextTileMap; al final se desplaza la vieja y entra la nueva
+        Dim scrollOldBank As UByte = nextTileBank
+        if screenScrollDir then
+            ASM
+                ld hl,(_nextTileMap + 2)
+                ld de,(_scrollOldMap + 2)
+                ld bc,768
+                ldir
+            END ASM
+            nextTileRecordOnly = 1
+        end if
+    #endif
     'Ink INK_VALUE: Paper PAPER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
     if withHud Then
         #ifdef HISCORE_ENABLED
@@ -78,8 +92,8 @@ Sub mapDraw(withHud as ubyte)
                 #ifdef TELEPORT_ENABLED
                     if nextTile = TELEPORT_TILE then
                         if moveScreen = 10 then
-                            protaX = x*2
-                            protaY = y*2
+                            protaX = x*4
+                            protaY = y*4
                             #ifdef IDLE_ENABLED
                                 protaLoopCounter = IDLE_TIME
                             #endif
@@ -125,8 +139,8 @@ Sub mapDraw(withHud as ubyte)
                     dim textState as ubyte = textsCoord(texto, 5)
                     
                     if textState Then
-                        dim cordX as ubyte = textsCoord(texto, 1) >> 1
-                        dim cordY as ubyte = textsCoord(texto, 2) >> 1
+                        dim cordX as ubyte = textsCoord(texto, 1) >> 2
+                        dim cordY as ubyte = textsCoord(texto, 2) >> 2
                         
                         #ifdef ADVENTURE_TEXTS_SHOW_TILES
                             if textState >= currentAdventureState Then
@@ -164,6 +178,76 @@ Sub mapDraw(withHud as ubyte)
     #endif
 
     HiddenTilesEnd()
+
+    #ifdef SCREEN_SCROLL_TRANSITION
+        ' Scroll de 2 en 2 columnas o filas: las dos pantallas van seguidas (saliendo por la derecha o por
+        ' abajo, vieja y nueva; por la izquierda o por arriba, nueva y vieja) y se pinta la ventana del
+        ' tamano de la zona de juego que empieza en scrollStep (derecha, abajo) o en el ancho o alto
+        ' menos scrollStep (izquierda, arriba)
+        if screenScrollDir then
+            nextTileRecordOnly = 0
+            Dim prevBank As UByte = GetBank()
+            Dim scrollI, scrollStep, scrollCount, scrollOffX, scrollOffY, scrollCol, scrollRow, scrollSrcX, scrollSrcY, scrollCur As UByte
+            Dim scrollPtr As UInteger
+            ' primera y segunda pantalla
+            Dim scrollFirstPtr As UInteger = @scrollOldMap(0)
+            Dim scrollSecondPtr As UInteger = @nextTileMap(0)
+            Dim scrollFirstBank As UByte = scrollOldBank
+            Dim scrollSecondBank As UByte = nextTileBank
+            if screenScrollDir = 4 or screenScrollDir = 8 then
+                scrollFirstPtr = scrollSecondPtr
+                scrollSecondPtr = @scrollOldMap(0)
+                scrollFirstBank = nextTileBank
+                scrollSecondBank = scrollOldBank
+            end if
+            scrollCount = screenHeight
+            if screenScrollDir = 6 or screenScrollDir = 4 then scrollCount = screenWidth
+            For scrollI = 1 To (scrollCount + 1) >> 1
+                scrollStep = scrollI + scrollI
+                if scrollStep > scrollCount then scrollStep = scrollCount     ' tamano impar: el ultimo paso es de 1
+                scrollOffX = 0
+                scrollOffY = 0
+                if screenScrollDir = 6 then
+                    scrollOffX = scrollStep
+                elseif screenScrollDir = 4 then
+                    scrollOffX = screenWidth - scrollStep
+                elseif screenScrollDir = 2 then
+                    scrollOffY = scrollStep
+                else
+                    scrollOffY = screenHeight - scrollStep
+                end if
+                For scrollCol = 0 To screenWidth - 1
+                    scrollCur = 255                     ' banco por poner
+                    For scrollRow = 0 To screenHeight - 1
+                        scrollSrcX = scrollCol + scrollOffX
+                        scrollSrcY = scrollRow + scrollOffY
+                        if scrollSrcX < screenWidth and scrollSrcY < screenHeight then
+                            scrollPtr = scrollFirstPtr
+                            if scrollCur <> 0 then
+                                SetBank(scrollFirstBank)
+                                scrollCur = 0
+                            end if
+                        else
+                            if scrollSrcX >= screenWidth then
+                                scrollSrcX = scrollSrcX - screenWidth
+                            else
+                                scrollSrcY = scrollSrcY - screenHeight
+                            end if
+                            scrollPtr = scrollSecondPtr
+                            if scrollCur <> 1 then
+                                SetBank(scrollSecondBank)
+                                scrollCur = 1
+                            end if
+                        end if
+                        scrollPtr = scrollPtr + (cast(uinteger, SKIP_HEIGHT_SIZE + scrollSrcY) << 5) + SKIP_WIDTH_SIZE + scrollSrcX
+                        NextGfxTile8(SKIP_WIDTH_SIZE + scrollCol, SKIP_HEIGHT_SIZE + scrollRow, Peek(scrollPtr))
+                    Next scrollRow
+                Next scrollCol
+            Next scrollI
+            SetBank(prevBank)
+            screenScrollDir = 0
+        end if
+    #endif
     NextReg($07, NEXT_CPU_SPEED)        ' la velocidad del juego
 End Sub
 
@@ -280,29 +364,35 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
                     End If
                 #endif
             #endif
+            ' arcade: las puertas no guardan estado: se dibujan como cualquier tile (rama Else)
+            #ifndef ARCADE_MODE
             #ifdef KEYS_ENABLED
             #ifdef DOOR_TILE_RANGE
             Elseif tile >= DOOR_TILE and tile <= DOOR_TILE_END then
             #else
             Elseif tile = DOOR_TILE then
             #endif
-                If getScreenObject(SCREEN_OBJECT_DOOR_INDEX) Then
+                If DOOR_OBJECT Then
                     ' SetTile(tile, tileAttrWithBackground(tile), x, y)
                     SetTileWithBackground(tile, x, y)
                 End If
             #endif
             #ifdef KEYS2_ENABLED
             Elseif IS_DOOR2_TILE(tile) then
-                If getScreenObject(SCREEN_OBJECT_DOOR2_INDEX) Then
+                If DOOR2_OBJECT Then
                     SetTileWithBackground(tile, x, y)
                 End If
             #endif
+            #endif
             #ifdef USE_BREAKABLE_TILE
+            #ifndef BREAKABLE_INDIVIDUAL
+            ' de uno en uno (arcade): el rompible se dibuja siempre (no hay estado guardado)
             ElseIf tile = BREAKABLE_TILE Then
                 If getScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX) Then
                     'SetTileChecked(tile, tileAttrWithBackground(tile), x, y)
                     SetTileWithBackground(tile, x, y)
                 End If
+            #endif
             #endif
             ' #ifdef SCREEN_DARK_ENABLED
             ' #ifdef SWITCHES_ENABLED
@@ -345,7 +435,9 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
         #endif
 
         If tile = ITEM_TILE Then
-            If not getScreenObject(SCREEN_OBJECT_ITEM_INDEX) Then return
+            #ifndef ARCADE_MODE
+                If not getScreenObject(SCREEN_OBJECT_ITEM_INDEX) Then return
+            #endif
 
         #ifdef KEY_TILE_RANGE
         Elseif tile >= KEY_TILE and tile <= KEY_TILE_END then
@@ -412,7 +504,13 @@ End Sub
 #endif
 
 Sub moveToScreen(direction As Ubyte)
+    #ifdef LEVELS_COLUMNS
+    If direction = LEVEL_NEXT Then
+        #include "functionsBas/nextLevel.bas"
+    Elseif direction = 6 Then
+    #else
     If direction = 6 Then
+    #endif
         ' EXITING RIGHT
         
         protaX = MAX_SCREEN_LEFT
@@ -432,38 +530,10 @@ Sub moveToScreen(direction As Ubyte)
         currentScreen = currentScreen - 1
     Elseif direction = 2 Then
         ' EXITING BOTTOM
-        #ifdef LEVELS_MODE
-            currentLevel = currentLevel + 1
-            if currentLevel > (SCREENS_COUNT/MAP_SCREENS_WIDTH_COUNT) then
-                moveScreen = 0
-                ending()
-            Else
-                #ifdef LEVEL_COMPLETE_MESSAGE
-                    #include "functionsBas/levelComplete.bas"
-                    #include "functionsBas/levelCompleteEnd.bas"
-                #endif
-                
-                jumpCurrentKey = jumpStopValue
-                
-                currentScreen = (currentLevel * MAP_SCREENS_WIDTH_COUNT )
-                #ifdef LEVEL_RESTART_ON_DEATH
-                    levelStartKeys = currentKeys
-                    levelStartItems = currentItems
-                    #ifdef KEYS2_ENABLED
-                        levelStartKeys2 = currentKeys2
-                    #endif
-                #endif
-                protaX = INITIAL_MAIN_CHARACTER_X
-                protaY = INITIAL_MAIN_CHARACTER_Y
-                
-                #ifdef CHECKPOINTS_ENABLED
-                    protaScreenRespawn = currentScreen
-                    protaXRespawn = INITIAL_MAIN_CHARACTER_X
-                    protaYRespawn = INITIAL_MAIN_CHARACTER_Y
-                #endif
-            End if
+        #ifdef LEVELS_ROWS
+            #include "functionsBas/nextLevel.bas"
         #else
-            protaY = SKIP_HEIGHT_SIZE + SCREEN_ADJUSTMENT
+            protaY = (SKIP_HEIGHT_SIZE << 1) + SCREEN_ADJUSTMENT
             currentScreen = currentScreen + MAP_SCREENS_WIDTH_COUNT
         #endif
     Elseif direction = 8 Then
@@ -483,6 +553,14 @@ Sub moveToScreen(direction As Ubyte)
         #endif
     #endif
     
+    #ifdef SCREEN_SCROLL_TRANSITION
+        ' Next: los cambios de pantalla se hacen con scroll (mapDraw); en levels por filas, salir por
+        ' abajo es pasar de nivel (sin scroll)
+        if direction = 6 or direction = 4 or direction = 8 then screenScrollDir = direction
+        #ifndef LEVELS_ROWS
+            if direction = 2 then screenScrollDir = 2
+        #endif
+    #endif
     swapScreen(0)
     
     moveScreen = 0

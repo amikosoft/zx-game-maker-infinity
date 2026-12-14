@@ -20,8 +20,10 @@
                 landed = 1
                 jumpCurrentKey = jumpStopValue
                 #ifdef JETPACK_FUEL
-                    jumpEnergy = jumpStepsCount
-                    printHud()
+                    #ifndef JETPACK_INFINITE
+                        jumpEnergy = jumpStepsCount
+                        printHud()
+                    #endif
 
                     If protaY bAND 1 Then protaY = protaY + 1
                 #else

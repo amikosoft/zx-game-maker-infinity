@@ -11,6 +11,14 @@ Dim nextTileMap(767) As UByte
 Dim nextTileBank As UByte = NEXT_TILE_BANK_T0
 ' 1 mientras mapColor tiene tenidos los colores de los tiles (mapDraw los restaura; sin parpadeo)
 Dim nextTinted As UByte = 0
+#ifdef SCREEN_SCROLL_TRANSITION
+' cambio de pantalla con scroll (screenScrollTransition): direccion de salida (4 izquierda, 6 derecha,
+' 0 sin scroll) y 1 mientras mapDraw prepara la pantalla nueva solo en nextTileMap (sin pintarla)
+Dim screenScrollDir As UByte = 0
+Dim nextTileRecordOnly As UByte = 0
+' pantalla vieja mientras dura el scroll
+Dim scrollOldMap(767) As UByte
+#endif
 
 ' Sin sprites por software no hace falta diferir nada: se pinta al momento
 #define SetTileChecked SetTile
@@ -19,9 +27,15 @@ Dim nextTinted As UByte = 0
 Sub SetTile(TileNumber As UByte, Color As UInteger, X As UInteger, Y As UInteger)
     Dim prev As UByte = GetBank()
     nextTileMap((Y << 5) + X) = TileNumber
+    #ifdef SCREEN_SCROLL_TRANSITION
+    If nextTileRecordOnly = 0 Then
+    #endif
     SetBank(nextTileBank)
     NextGfxTile8(X, Y, TileNumber)
     SetBank(prev)
+    #ifdef SCREEN_SCROLL_TRANSITION
+    End If
+    #endif
     ' borra el texto de la ULA en la celda (en 128K el tile lo pisaba)
     ASM
         PROC
@@ -72,7 +86,7 @@ End Sub
 ' Sprites de hardware. Como en GuSprites, cada fotograma el juego pide los sprites que se ven
 ' (Draw2x2Sprite, Draw1x1Sprite) y RenderFrame los muestra despues del halt: el que no se pide
 ' desaparece. Los IDs son los de GuSprites (empiezan en 1): el patron es el ID - 1 (NextGraphics pone
-' los de 8x8 detras de la hoja). X e Y van en pasos de 4 pixels, como en GuSprites.
+' los de 8x8 detras de la hoja). X e Y van en unidades de 2 pixels (en GuSprites, 4).
 ' ----------------------------------------------------------------
 
 ' Sprites como maximo por fotograma (5 bytes de atributos cada uno)
@@ -86,10 +100,10 @@ Sub Draw2x2Sprite(SpriteNumber As UByte, X As UByte, Y As UByte)
     Dim px As UInteger
     If nextSpriteCount = NEXT_SPRITES_MAX Then Return
     p = @nextSpriteAttr(0) + nextSpriteCount * 5
-    px = (CAST(UInteger, X) << 2) + 32          ' (32, 32) = esquina de Layer 2
+    px = (CAST(UInteger, X) << 1) + 32          ' unidades de 2 pixels; (32, 32) = esquina de Layer 2
     SpriteNumber = SpriteNumber - 1
     Poke p, px
-    Poke p + 1, (Y << 2) + 32
+    Poke p + 1, (Y << 1) + 32
     #ifdef SPRITES_ALT_ENABLED
     Poke p + 2, (px >> 8) bOr (spritesAlt << 4)    ' bit 8 de X; desplazamiento de paleta del juego alternativo
     #else
@@ -164,7 +178,7 @@ End Sub
 
 #ifdef NEXT_FLASH_COUNT
 ' Tiles con FLASH (NextGraphics): cada 16 fotogramas sus entradas de la paleta activa de Layer 2 (la
-' segunda, la del HUD) cambian entre su color y el del otro, como el flash del 128K. Solo en la partida:
+' segunda, la del HUD) cambian entre su color y el del otro cada 32 vueltas, como el flash del 128K. Solo en la partida:
 ' RenderFrame es del bucle del juego, y al cargar otra pantalla su paleta sustituye a la del HUD.
 Dim nextFlashFrame As UByte = 0
 
@@ -181,14 +195,33 @@ Sub NextFlashTiles(flashed As UByte)
 End Sub
 #endif
 
-' Un fotograma por vuelta del bucle del juego
+#ifndef MUSIC_ENABLED
+' Interrupcion sin musica: solo cuenta los fotogramas (lo hace IM2Start)
+Sub Fastcall NextFrameTick()
+End Sub
+#endif
+
+' FRAMES (byte bajo) en la vuelta anterior del bucle
+Dim nextLoopFrame As UByte = 0
+' Vueltas del bucle del juego. El bucle va a 50 vueltas por segundo con movimientos de 2 pixels (el
+' doble de vueltas que en 128K, con la mitad de movimiento): los temporizadores y animaciones que
+' cuentan vueltas solo avanzan en una de cada dos (HALF_LOOP = 1), y duran lo mismo que en 128K
+Dim nextLoopTick As UByte = 0
+#define HALF_LOOP (nextLoopTick bAnd 1)
+
+' NEXT_LOOP_FRAMES fotogramas por vuelta del bucle del juego (al menos un halt: los sprites se
+' cambian en el retrazado); si la vuelta ha tardado mas, no espera mas
 Sub RenderFrame()
-    Asm
-        halt
-    End Asm
+    Do
+        Asm
+            halt
+        End Asm
+    Loop While cast(UByte, Peek(23672) - nextLoopFrame) < NEXT_LOOP_FRAMES
+    nextLoopFrame = Peek(23672)
+    nextLoopTick = nextLoopTick + 1
     #ifdef NEXT_FLASH_COUNT
     nextFlashFrame = nextFlashFrame + 1
-    If (nextFlashFrame bAnd 15) = 0 And nextTinted = 0 Then NextFlashTiles((nextFlashFrame bAnd 16) >> 3)  ' 0: normal, 2: parpadeando
+    If (nextFlashFrame bAnd 31) = 0 And nextTinted = 0 Then NextFlashTiles((nextFlashFrame bAnd 32) >> 4)  ' 0: normal, 2: parpadeando
     #endif
     #ifdef SPRITES_ALT_ENABLED
     If spritesAlt <> nextSpritesLoaded Then NextSpritesLoad(spritesAlt)

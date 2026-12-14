@@ -1,33 +1,46 @@
-Información rápida
-
-- Ejecución: Jugar a tu proyecto
-    - Play Normal ejecuta tu última compilación
-    - Play RF ejecuta tu última compilación en modo RF
-    - Play experimental (sólo linux) ejecuta tu última compilación en el ejecutable experimental
-
-- Compilación: Compilar tu proyecto
-    - Build Game compila tu proyecto con salida simple
-    - Build Verbose compila tu proyecto con salida detallada
-    - Build Tiles+Sprites compila los últimos cambios en tiles y sprites para Tiled
-    - Build FX compila los últimos cambios en Fx
-    - Reload Fonts recarga/visualiza los últimos cambios en fuentes
-
-- Configuración del juego: Permite configurar el juego
-    - Open map abre el mapa en Tiled
-    - Edit game texts permite editar los textos del juego en diferentes idiomas
-    - Console mode permite configurar las opciones de este modo de juego
-    
-- Memoria:
-    - Consultar la asignación de RAM por banco
-
-- Emuladores: Configuración > Herramientas externas
-    - Cada plataforma tiene su emulador: tipo "emulator_next" (por defecto CSpect) y "emulator_zx128" (por defecto Fuse)
-    - El botón "Ejecutar en emulador" abre la última compilación del proyecto con el emulador de su plataforma (.nex en Next, .z80 en 128K)
-    - En el comando, {file} es el juego compilado; por ejemplo: fuse "{file}" o wine CSpect.exe -zxnext -w2 "{file_inverted}"
-    - Desde ahí también se añaden editores de gráficos, imágenes (PNG), efectos y música, y programas para el menú Herramientas
-
-- Versiones de Boriel ZX Basic
-    - Por defecto se usa el zxbasic instalado en el entorno de Python (requirements.txt)
-    - Para usar otra versión, descomprime la distribución en binario de Boriel en boriel_dist/<sistema> (linux, windows o macos), de forma que quede boriel_dist/<sistema>/zxbc
-    - Si existe, se usa esa; para volver a la del entorno, renombra o borra esa carpeta
-    - Con Build Verbose, la versión que se usa sale al principio de la compilación ("Using zxbc ...")
+# Menús
+- Proyecto
+    - Proyectos: cambia al proyecto elegido
+    - Nuevo proyecto / Clonar proyecto actual: nombre y motor (ZX 128K o Next) en una sola ventana
+    - Versión: fija la versión del proyecto o ciérrala (zip en backups/)
+    - Versiones cerradas: clona una versión cerrada como proyecto nuevo
+    - Compilaciones guardadas: vuelve a los parámetros de una compilación anterior o bórralos
+    - Borrar proyecto actual (las plantillas default_* no se pueden borrar)
+- Jugar y compilar
+    - Jugar Normal / RF / Experimental (sólo Linux y macOS): ejecuta la última compilación (sólo 128K)
+    - Compilar Juego / Compilar Detallado: compila el proyecto con salida simple o detallada
+    - Compilar Gráficos: genera los tiles y sprites para usarlos en Tiled (en Next no sobrescribe los PNG que ya existen)
+    - Compilar TZX: compilación completa más tres cintas TZX en dist/ (sólo 128K; tarda más):
+      <juego>.tzx (como el TAP), <juego>-turbo.tzx (el resto de bloques tras el programa principal a doble velocidad)
+      y <juego>-turbo-experimental.tzx (también el programa principal en turbo). El turbo es para Spectrum real o TZXDuino.
+      Antes pregunta si llevan pantalla de carga (sin ella no se hace el experimental) y si se hacen los turbo
+    - Ejecutar en emulador: abre la última compilación con el emulador de su plataforma (.z80 en 128K, .nex en Next)
+    - Ejecutar TZX / TZX turbo / TZX turbo experimental en emulador: los TZX de Compilar TZX (sólo 128K)
+- Soporte: esta información, la web, GitHub, Telegram y Discord
+- Docs: la documentación en una ventana aparte, con buscador
+- Configuración
+    - Idioma, tema, tamaño de letra del log e intervalo de revisión de cambios
+    - Herramientas externas: Tiled, editores de gráficos, imágenes, efectos y música, y los emuladores
+      ({file} es el juego compilado; por ejemplo: fuse "{file}" o wine CSpect.exe -zxnext -w2 "{file_inverted}")
+- Barra del log: Compilar Juego, Jugar Normal y Ejecutar en emulador
+# Panel izquierdo
+- Consola
+    - Principal: el log de compilación y de las herramientas
+    - map.txt: el mapa de memoria de la última compilación
+- Juego
+    - Atributos del Juego: todas las opciones del juego (modo, vista, items, HUD...)
+    - Editar Textos Juego: los textos del juego en cada idioma
+    - Opciones Modo Consola: controles y menús para joystick
+- Herramientas
+    - Las herramientas externas configuradas (por ejemplo, el mapa en Tiled)
+    - Gráficos: tiles y sprites
+    - Sonidos: efectos y músicas
+    - Pantallas (SCR): las pantallas del juego (título, final, HUD...)
+    - Recargar/Ver Fuentes (más fuentes en https://damieng.com/typography/zx-origins/)
+    - Editor de salto y Editor de mapa (beta)
+- Diseño de pantallas: editores del HUD, la pantalla de inicio, la de redefinir teclas y la del mapa
+- Memoria: uso de la RAM por banco en la última compilación
+# Compilador
+- El compilador Boriel ZX Basic no viene con el motor: hace falta la versión 1.19 o superior
+- Descarga la distribución en binario de tu sistema y descomprímela en boriel_dist/<sistema> (linux, windows o macos), de forma que quede boriel_dist/<sistema>/zxbc
+- Descargas de Boriel: https://zxbasic.readthedocs.io/en/latest/archive/

@@ -69,7 +69,8 @@ def runCommand(command):
         sys.exit(1)
 
 def getPythonExecutable():
-    return str(Path(sys.executable)) + " "
+    from builder.PythonTools import pythonExecutable
+    return '"' + pythonExecutable() + '" '
 
 def runPythonScript(script):
     global verbose
@@ -77,7 +78,8 @@ def runPythonScript(script):
     # issues on Windows. If a sequence is provided, call subprocess directly
     # with shell=False so paths with backslashes/spaces are handled correctly.
     if isinstance(script, (list, tuple)):
-        cmd = [str(Path(sys.executable))] + list(script)
+        from builder.PythonTools import pythonExecutable
+        cmd = [pythonExecutable()] + list(script)
         if verbose:
             result = subprocess.call(cmd)
         else:

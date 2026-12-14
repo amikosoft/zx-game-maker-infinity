@@ -32,6 +32,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from configuration.project import SRC_ROOT
 from builder.NextGraphics import BANK_SIZE, decode9bit, encode9bit, to8bit, to9bit
 
 SCREEN_WIDTH = 256
@@ -47,7 +48,7 @@ TILED_SCREENS = {"hud", "hud2"}     # pantallas con tiles encima: comparten la p
 # colores de tinta de la paleta por defecto de la ULA de Next (RGB332): normal y brillo
 ULA_INK_RGB332 = {0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF}
 
-COMPRESSOR = Path(__file__).resolve().parent.parent / "bin" / ("salvador.exe" if os.name == "nt" else "salvador")
+COMPRESSOR = SRC_ROOT / "bin" / ("salvador.exe" if os.name == "nt" else "salvador")
 
 
 def scrToImage(data):

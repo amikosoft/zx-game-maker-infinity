@@ -1,0 +1,83 @@
+# Version compilada de ZX Infini7y (sin Python) para Linux y Windows (macOS desactivado, ver la matriz) con PyInstaller (packaging/zxinfinity.spec).
+# - A mano (Actions > Build release > Run workflow): deja un fichero por sistema en los artifacts de la ejecucion.
+# - Al subir una etiqueta v* (p. ej. v7.0.0): ademas crea una release de GitHub con esos ficheros.
+# Boriel no va incluido: cada usuario lo descomprime en boriel_dist/<sistema> (el lanzador avisa si falta).
+name: Build release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux: Ubuntu antigua, para que el binario funcione con versiones de glibc mas viejas
+          - os: ubuntu-22.04
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          # macOS desactivado: no hay binarios de zx0 ni salvador para macOS en src/bin/ (habria que compilarlos)
+          # - os: macos-latest
+          #   platform: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: src/requirements.txt
+
+      # Qt (PySide6) la necesita en X11 y no viene con PySide6: instalada aqui, PyInstaller la mete en el paquete
+      - name: Install system libraries (Linux)
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libxcb-cursor0
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r src/requirements.txt pyinstaller
+
+      - name: Build with PyInstaller
+        run: pyinstaller --noconfirm --distpath release --workpath build-pyinstaller packaging/zxinfinity.spec
+
+      # upload-artifact pierde los permisos de ejecucion: se empaqueta antes (tar.gz en Linux y macOS, zip en Windows)
+      - name: Archive (Linux / macOS)
+        if: matrix.platform != 'windows'
+        run: tar -czf ZXInfini7y-${{ matrix.platform }}.tar.gz -C release ZXInfini7y
+
+      - name: Archive (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: Compress-Archive -Path release/ZXInfini7y -DestinationPath ZXInfini7y-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZXInfini7y-${{ matrix.platform }}
+          path: ZXInfini7y-${{ matrix.platform }}.*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" artifacts/* --repo "${{ github.repository }}" --title "ZX Infini7y ${{ github.ref_name }}" --generate-notes

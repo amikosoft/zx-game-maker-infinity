@@ -4,6 +4,15 @@ from pathlib import Path
 from builder.helper import MAP_FOLDER, OUTPUT_FOLDER, getUlaPlusValidation, screenDarkEnabled
 from . import zxp2gus
 from .zxbasic import findUlaPalette
+from configuration.folders import TARGET
+
+
+def keepPng(name):
+    """En Next los PNG son el grafico del juego (se editan como PNG): si ya existen no se regeneran del .zxp."""
+    exists = TARGET == "next" and Path(MAP_FOLDER + name + ".png").is_file()
+    if exists:
+        print("Keeping " + name + ".png (Next)")
+    return exists
 
 
 def tilesFile(name, ulaplus):
@@ -51,11 +60,13 @@ class TilesGenerator:
 
         # os.system("zxp2gus -t tiles -i " + tilesPath + " -o " + MAP_FOLDER + " -f png")
         # os.system("zxp2gus -t tiles -i " + tilesPath + " -o output -f bin")
-        zxp2gus.generate("tiles",tilesPath, MAP_FOLDER + '/tiles', "png", True)
+        if not keepPng("tiles"):
+            zxp2gus.generate("tiles",tilesPath, MAP_FOLDER + '/tiles', "png", True)
         zxp2gus.generate("tiles",tilesPath, OUTPUT_FOLDER + '/tiles', "bin", True)
 
 
-        zxp2gus.generate("tiles",darkTilesPath, MAP_FOLDER + '/darktiles', "png", True)
+        if not keepPng("darktiles"):
+            zxp2gus.generate("tiles",darkTilesPath, MAP_FOLDER + '/darktiles', "png", True)
         # tiles oscuros solo si el proyecto tiene pantallas oscuras (si no, ocupan ~2,3 KB en el TAP sin usarse)
         if screenDarkEnabled():
             zxp2gus.generate("tiles",darkTilesPath, OUTPUT_FOLDER + '/darktiles', "bin", True)

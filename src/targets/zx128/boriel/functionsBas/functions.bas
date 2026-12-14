@@ -76,9 +76,15 @@ Function checkProtaTop() As Ubyte
             ' 2 por encima del borde de abajo: si el salto termina aqui, la caida no lo devuelve arriba
             protaY = MAX_SCREEN_BOTTOM - 2
         #Else
-            #ifdef LEVELS_MODE
+            #ifdef LEVELS_ROWS
                 protaY = PLAYER_BOUNDS_TOP
             #Else
+                #ifdef LEVELS_COLUMNS
+                    if currentScreen < MAP_SCREENS_WIDTH_COUNT then
+                        protaY = PLAYER_BOUNDS_TOP
+                        Return 1
+                    end if
+                #endif
                 moveScreen = 8
             #endif
         #endif
@@ -228,8 +234,10 @@ sub printHud()
     #endif
     
     #ifdef JETPACK_FUEL
+    #ifndef JETPACK_INFINITE
         PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; TEXT_3_SPACES
         PRINT AT HUD_JETPACK_FUEL_Y, HUD_JETPACK_FUEL_X; jumpEnergy
+    #endif
     #endif
     #ifndef SWORD_COMBINED
         #ifdef WEAPON_ENABLED
@@ -388,7 +396,9 @@ End Function
 
 ' Quita la puerta door de la pantalla actual y sus tiles (sin llave, codigo o abrir)
 sub removeDoorFromScreen()
-    clearScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+    #ifndef ARCADE_MODE
+        clearScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+    #endif
     #ifdef DOOR_TILE_RANGE
         removeTileRangeFromScreen(DOOR_TILE, DOOR_TILE_END)
     #else
@@ -399,7 +409,9 @@ end sub
 #ifdef KEYS2_ENABLED
 ' Quita la puerta door2 de la pantalla actual y sus tiles
 sub removeDoor2FromScreen()
-    clearScreenObject(SCREEN_OBJECT_DOOR2_INDEX)
+    #ifndef ARCADE_MODE
+        clearScreenObject(SCREEN_OBJECT_DOOR2_INDEX)
+    #endif
     #ifdef DOOR2_TILE_RANGE
         removeTileRangeFromScreen(DOOR2_TILE, DOOR2_TILE_END)
     #else
@@ -426,7 +438,7 @@ function isSolidTileByColLin(col as ubyte, lin as ubyte) as ubyte
                     currentKeys = currentKeys - 1
                     
                     #ifdef LEVELS_MODE
-                        moveScreen = 2
+                        moveScreen = LEVEL_NEXT
                     #Else
                         removeDoorFromScreen()
                     #endif
@@ -549,10 +561,35 @@ sub removeTilesFromScreen(tile as ubyte)
                 #else
                     SetTileChecked(0, BACKGROUND_ATTRIBUTE, tmpX, tmpY)
                 #endif
+                #ifdef ARCADE_MODE
+                    clearMapCell(tmpX, tmpY) ' no hay estado guardado: que no vuelva a salir al repintar
+                #endif
             end if
         next tmpY
     next tmpX
 end sub
+
+#ifdef ARCADE_MODE
+#ifdef SCREEN_PASSWORD_ENABLED
+' arcade: 1 si quedan puertas (door / door2) en la pantalla (no se guarda su estado)
+function doorsInScreen() as ubyte
+    for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
+        for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
+            dim diTile as ubyte = GetTile(tmpX, tmpY)
+            #ifdef DOOR_TILE_RANGE
+                if diTile >= DOOR_TILE and diTile <= DOOR_TILE_END then return 1
+            #else
+                if diTile = DOOR_TILE then return 1
+            #endif
+            #ifdef KEYS2_ENABLED
+                if IS_DOOR2_TILE(diTile) then return 1
+            #endif
+        next tmpY
+    next tmpX
+    return 0
+end function
+#endif
+#endif
 
 
 sub updateProtaData(lin as ubyte, col as ubyte, tile as ubyte, directionRight as ubyte)
@@ -567,6 +604,9 @@ end sub
     #ifdef GLIDE_ENABLED
         ' 1 si se puede planear ahora: jumpGlide (siempre) o el item glider (mientras se lleve, o con contador)
         function gliderAvailable() as ubyte
+            #ifdef SCREEN_CENITAL_ENABLED
+                if screenIsTerrain then return 0 ' pantalla cenital: no se planea
+            #endif
             #ifdef JUMP_GLIDE
                 return 1
             #else

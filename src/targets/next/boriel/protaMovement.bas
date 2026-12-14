@@ -30,8 +30,9 @@ End Function
 
 #ifdef SIDE_VIEW
     Function checkIsLadder(y as Ubyte, anim as Ubyte) as ubyte
-        for i=0 to 2
-            dim tile as ubyte = CheckStaticPlatform(protaX+i, y)
+        ' pies del sprite: borde izquierdo, centro y borde derecho (unidades 0, 4 y 7): todas las celdas que pisa
+        for i=0 to 8 step 4
+            dim tile as ubyte = CheckStaticPlatform(protaX + i - (i >> 3), y)
             #ifdef SCREEN_CENITAL_ENABLED
                 if screenIsTerrain then tile = 255
             #endif
@@ -72,7 +73,7 @@ Function canMoveDown() As Ubyte
     #endif
     
     #ifdef SIDE_VIEW
-        If checkIsLadder(protaY + 4, 0) then Return 0
+        If checkIsLadder(protaY + 8, 0) then Return 0
 
         'if protaY bAnd 1 then protaY = protaY - 1
 
@@ -143,11 +144,11 @@ Sub shoot()
     
     bulletDirection = -1
     bulletDirectionVertical = 0
-    bulletPositionY = protaY + 1
+    bulletPositionY = protaY + 2
 
     #ifndef SHOOTING_HORIZONTAL_ONLY
     if not horizontalAxisKeyPressed or verticalAxisKeyPressed then
-        bulletPositionX = protaX + 1
+        bulletPositionX = protaX + 2
 
         if protaDirection = 8 or verticalAxisKeyPressed = 1 Then
             #ifdef OVERHEAD_VIEW
@@ -184,7 +185,7 @@ Sub shoot()
                 currentBulletSpriteId = BULLET_SPRITE_DOWN_ID
             #endif
             
-            bulletPositionY = protaY + 2
+            bulletPositionY = protaY + 4
 
             #ifndef BULLET_DISTANCE_FULL
                 bulletEndPositionY = protaY + BULLET_DISTANCE
@@ -217,7 +218,7 @@ Sub shoot()
             #ifndef BULLET_ANIMATION
                 currentBulletSpriteId = BULLET_SPRITE_RIGHT_ID
             #endif
-            bulletPositionX = protaX + 2
+            bulletPositionX = protaX + 4
             
             #ifndef BULLET_DISTANCE_FULL
                 bulletEndPositionX = protaX + BULLET_DISTANCE
@@ -244,11 +245,11 @@ Sub shoot()
             
             #ifndef BULLET_DISTANCE_FULL
                 bulletEndPositionX = protaX - BULLET_DISTANCE
-                If bulletEndPositionX < (PLAYER_BOUNDS_LEFT+2) Then
-                    bulletEndPositionX = PLAYER_BOUNDS_LEFT+2
+                If bulletEndPositionX < (PLAYER_BOUNDS_LEFT+4) Then
+                    bulletEndPositionX = PLAYER_BOUNDS_LEFT+4
                 End If
             #Else
-                bulletEndPositionX = PLAYER_BOUNDS_LEFT+2
+                bulletEndPositionX = PLAYER_BOUNDS_LEFT+4
             #EndIf
         End If
     #ifndef SHOOTING_HORIZONTAL_ONLY
@@ -286,16 +287,23 @@ End Function
 #ifdef SOUND_STEPS_ENABLED
 ' sonido de pasos (soundSteps): dos sonidos alternos al andar o subir escaleras
 Sub playStepSound()
+    if not HALF_LOOP then return   ' Next: un paso de cada dos (el doble de vueltas)
     #ifdef SOUND_FX_MUSIC_CHECK
         if musicIsPlaying() then return
     #endif
-    if landed or screenIsTerrain then
-        If enemiesFrame band 2 Then
-            BEEP 0.003, SOUND_STEPS_TONE + 5
-        Else
-            BEEP 0.003, SOUND_STEPS_TONE
-        End If
-    end if
+    ' vista lateral: solo en el suelo (o en pantalla cenital); en overhead siempre
+    #ifdef SIDE_VIEW
+        #ifdef SCREEN_CENITAL_ENABLED
+            if not (landed or screenIsTerrain) then return
+        #else
+            if not landed then return
+        #endif
+    #endif
+    If enemiesFrame band 2 Then
+        BEEP 0.003, SOUND_STEPS_TONE + 5
+    Else
+        BEEP 0.003, SOUND_STEPS_TONE
+    End If
 end sub
 #endif
 
@@ -314,7 +322,7 @@ Sub leftKey(animate as ubyte)
     end if
     
     If protaX <= PLAYER_BOUNDS_LEFT Then
-        #ifdef ARCADE_MODE
+        #ifdef SCREEN_WRAP_X
             protaX = MAX_SCREEN_RIGHT
             Return
         #Else
@@ -329,7 +337,7 @@ Sub leftKey(animate as ubyte)
             #ifdef STEPS_TILE_ENABLED
                 if isInStep(protaX) then 
                     protaY = protaY - 1
-                elseIf not screenIsTerrain and landed and (protaY bAND 1) Then 'corregir vista cenital
+                elseIf not screenIsTerrain and landed and (protaY bAND 3) Then 'corregir vista cenital
                     protaY = protaY + 1
                 End If
             #endif
@@ -372,7 +380,7 @@ Sub rightKey(animate as ubyte)
     end if
 
     If protaX >= PLAYER_BOUNDS_RIGHT Then
-        #ifdef ARCADE_MODE
+        #ifdef SCREEN_WRAP_X
             protaX = MAX_SCREEN_LEFT
             Return
         #Else
@@ -382,12 +390,13 @@ Sub rightKey(animate as ubyte)
         #ifdef GLUE_SLOW_DOWN
             if isOnGlue and (enemiesFrame band 1) then return
         #endif    
+
             
         #ifdef SIDE_VIEW
             #ifdef STEPS_TILE_ENABLED
-                if isInStep(protaX+3) then 
+                if isInStep(protaX+7) then 
                     protaY = protaY - 1
-                elseIf not screenIsTerrain and landed and (protaY bAND 1) Then 
+                elseIf not screenIsTerrain and landed and (protaY bAND 3) Then 
                     protaY = protaY + 1
                 End If
             #endif
@@ -415,7 +424,7 @@ End Sub
 function goUp(isPureUp as ubyte) as ubyte
     verticalAxisKeyPressed = isPureUp
 
-    If checkIsLadder(protaY + 3, 1) Then
+    If checkIsLadder(protaY + 6, 1) Then
 
         if not horizontalAxisKeyPressed then protaDirection = 8
         checkProtaTop()
@@ -465,7 +474,7 @@ Sub upKey()
         #ifdef CONSOLE_MODE
             if not goUp(0) then jump()
         #else
-            If checkIsLadder(protaY + 3, 1) Then
+            If checkIsLadder(protaY + 6, 1) Then
                 if not horizontalAxisKeyPressed then protaDirection = 8
                 checkProtaTop()
 
@@ -504,6 +513,10 @@ Sub downKey()
                     protaDirection = 2
                     protaTile = nextVerticalProtaTile(PROTA_TILE_DOWN)
                 end if
+            #ifdef LEVELS_COLUMNS
+                Elseif currentScreen < LAST_ROW_SCREEN then
+                    moveScreen = 2
+            #endif
             #ifndef LEVELS_MODE
                 #ifndef ARCADE_MODE
                     Else
@@ -525,8 +538,10 @@ Sub downKey()
 
         if not screenIsTerrain and protaY bAnd 1 then protaY = protaY + 1
 
-        If not CheckCollision(protaX, protaY + 1) Then
-            protaY = protaY + checkIsLadder(protaY + 4, 2)
+        ' escalera: 2 unidades; pantalla cenital: 1. La colision se mira a la distancia del paso
+        dim downStep as ubyte = checkIsLadder(protaY + 8, 2)
+        If downStep and not CheckCollision(protaX, protaY + downStep) Then
+            protaY = protaY + downStep
             #ifdef SOUND_STEPS_ENABLED
                 playStepSound()
             #endif
@@ -632,9 +647,9 @@ End Sub
             dim cordX as ubyte = textsCoord(texto, 1)
             dim cordY as ubyte = textsCoord(texto, 2)
             
-            If (protaX-1) <= cordX And (protaX+4) >= cordX Then
-                If (protaY-1) <= cordY And (protaY+4) >= cordY Then
-                    dim tileText as ubyte = GetTile(cordX>>1, cordY>>1)
+            If (protaX-2) <= cordX And (protaX+8) >= cordX Then
+                If (protaY-2) <= cordY And (protaY+8) >= cordY Then
+                    dim tileText as ubyte = GetTile(cordX>>2, cordY>>2)
                     
                     if tileText Then
                         ' textFound = 1
@@ -719,7 +734,9 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 #endif
             #endif
 
-            clearScreenObject(SCREEN_OBJECT_ITEM_INDEX)
+            #ifndef ARCADE_MODE
+                clearScreenObject(SCREEN_OBJECT_ITEM_INDEX)
+            #endif
             
             #ifdef HISCORE_ENABLED
                 score = score + 100
@@ -828,7 +845,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     #endif
                     
                     protaXRespawn = protaX
-                    protaYRespawn = protaY - 2
+                    protaYRespawn = protaY - 4
                     protaScreenRespawn = currentScreen
                 #endif
             #endif
@@ -871,6 +888,10 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                             #ifdef LEVEL_COMPLETE_MESSAGE
                                 #include "functionsBas/levelComplete.bas"
                                 #include "functionsBas/levelCompleteEnd.bas"
+                            #endif
+                            #ifdef LANTERN_ENABLED
+                                lanternOn = 0 ' cada pantalla (nivel) empieza sin linterna
+                                printHud()
                             #endif
                             moveScreen = 6
                             Return 1
@@ -1131,7 +1152,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         #endif
                         #ifdef CODE_REMOVES_DOORS
                             #ifdef LEVELS_MODE
-                                moveScreen = 2
+                                moveScreen = LEVEL_NEXT
                             #Else
                                 removeDoorFromScreen()
                                 #ifdef KEYS2_ENABLED
@@ -1342,8 +1363,12 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
 End Function
 
 Sub checkObjectContact(withoutFire as ubyte)
-    for c=protaCol to (protaCol+1)
-        for l=protaLin to (protaLin+1)
+    ' las 2x2 celdas mas cercanas al sprite (redondeando su posicion a la celda): con pasos de 2 px el
+    ' sprite puede pisar 6 px de una tercera fila o columna
+    dim contactCol as ubyte = (protaX + 2) >> 2
+    dim contactLin as ubyte = (protaY + 2) >> 2
+    for c=contactCol to (contactCol+1)
+        for l=contactLin to (contactLin+1)
             If withoutFire and isADamageTile(c, l) Then decrementLife()
 
             #ifdef IN_GAME_TEXT_ENABLED
@@ -1369,6 +1394,10 @@ Sub checkObjectContact(withoutFire as ubyte)
                     #else
                         if withoutFire then SetTileChecked(0, BACKGROUND_ATTRIBUTE, c, l)
                     #endif
+                    #ifdef ARCADE_MODE
+                        ' arcade: el objeto cogido se quita tambien del mapa (no hay estado guardado)
+                        if withoutFire then clearMapCell(c, l)
+                    #endif
                 End if
             #else
                 If checkTileObject(GetTile(c, l), withoutFire) Then
@@ -1388,6 +1417,10 @@ Sub checkObjectContact(withoutFire as ubyte)
                         #endif
                     #else
                         if withoutFire then SetTileChecked(0, BACKGROUND_ATTRIBUTE, c, l)
+                    #endif
+                    #ifdef ARCADE_MODE
+                        ' arcade: el objeto cogido se quita tambien del mapa (no hay estado guardado)
+                        if withoutFire then clearMapCell(c, l)
                     #endif
                 End if
             #endif
@@ -1411,8 +1444,8 @@ Sub protaMovement()
 
     if moveScreen then return
 
-    protaCol = protaX >> 1
-    protaLin = protaY >> 1
+    protaCol = protaX >> 2
+    protaLin = protaY >> 2
     
     #ifdef GLUE_TILE_ENABLED
         isOnGlue = 0

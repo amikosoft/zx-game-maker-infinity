@@ -134,6 +134,7 @@
         "redefineKeysEnabled": true,
         "respawnGlider": false,
         "respawnShield": true,
+        "screenScrollTransition": true,
         "secondCharacter": "shield",
         "shooting": true,
         "shootingMode": "bullet_sword",

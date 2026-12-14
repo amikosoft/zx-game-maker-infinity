@@ -49,7 +49,7 @@
                     for i = 0 to maxFadeTile - 1
                         dim tileStatus as ubyte = fadeTileStatus(i, 2)
                         if tileStatus and fadeTileStatus(i, 0) = c and fadeTileStatus(i, 1) = lin then
-                            tileStatus = tileStatus - 1
+                            tileStatus = tileStatus - HALF_LOOP
                             
                             if not tileStatus then
                                 #ifdef SCREEN_ATTRIBUTES

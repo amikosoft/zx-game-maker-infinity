@@ -1,34 +1,46 @@
-Quick info
-
-- Run: Play your project
-    - Play Normal runs your last compilation
-    - Play RF runs your last compilation in RF mode
-    - Play experimental (only linux) runs your last compilation in experimental executable
-
-- Build: Build your project
-    - Build Game compiles your project with simple output
-    - Build Verbose compiles your project with verbose output
-    - Build Tiles+Sprites build your last changes in tiles and sprites to use in Tiled
-    - Build FX compiles your last changes in Fx
-    - Reload Fonts reload/view your last changes in Fonts
-
-- Game configuration: Allows you to configure the game
-    - Open map opens map in Tiled
-    - Edit game texts allows you to edit game texts in different languages
-    - Console mode allows you to set options for this game mode
-    
-- Memory:
-    - Check RAM allocation per bank
-    
-
-- Emulators: Settings > External tools
-    - Each platform has its emulator: type "emulator_next" (CSpect by default) and "emulator_zx128" (Fuse by default)
-    - The "Run in emulator" button opens the project's last build with its platform's emulator (.nex on Next, .z80 on 128K)
-    - In the command, {file} is the built game; for example: fuse "{file}" or wine CSpect.exe -zxnext -w2 "{file_inverted}"
-    - There you can also add graphics, image (PNG), effects and music editors, and programs for the Tools menu
-
-- Boriel ZX Basic versions
-    - By default the zxbasic installed in the Python environment is used (requirements.txt)
-    - To use another version, unpack Boriel's binary distribution into boriel_dist/<system> (linux, windows or macos), so that boriel_dist/<system>/zxbc exists
-    - If it exists, that one is used; to go back to the environment's one, rename or delete that folder
-    - With Build Verbose, the version in use is shown at the start of the build ("Using zxbc ...")
+# Menus
+- Project
+    - Projects: switch to the chosen project
+    - New project / Clone current project: name and engine (ZX 128K or Next) in a single window
+    - Version: set the project version or close it (zip in backups/)
+    - Closed versions: clone a closed version as a new project
+    - Saved builds: go back to the parameters of a previous build or delete them
+    - Delete current project (the default_* templates cannot be deleted)
+- Play and build
+    - Play Normal / RF / Experimental (Linux and macOS only): run the last build (128K only)
+    - Build Game / Build Verbose: build the project with simple or detailed output
+    - Build Graphics: generate the tiles and sprites to use them in Tiled (on Next existing PNGs are not overwritten)
+    - Build TZX: full build plus three TZX tapes in dist/ (128K only; takes longer):
+      <game>.tzx (same as the TAP), <game>-turbo.tzx (the blocks after the main program at double speed)
+      and <game>-turbo-experimental.tzx (the main program in turbo too). Turbo is for real Spectrums or TZXDuino.
+      It first asks whether they have a loading screen (without it, no experimental one) and whether to build the turbo ones
+    - Run in emulator: open the last build with its platform's emulator (.z80 on 128K, .nex on Next)
+    - Run TZX / turbo TZX / experimental turbo TZX in emulator: the tapes from Build TZX (128K only)
+- Support: this information, the website, GitHub, Telegram and Discord
+- Docs: the documentation in its own window, with search
+- Settings
+    - Language, theme, log font size and change check interval
+    - External tools: Tiled, graphics, image, effects and music editors, and the emulators
+      ({file} is the built game; for example: fuse "{file}" or wine CSpect.exe -zxnext -w2 "{file_inverted}")
+- Log bar: Build Game, Play Normal and Run in emulator
+# Left panel
+- Console
+    - Main: the build and tools log
+    - map.txt: the memory map of the last build
+- Game
+    - Game Attributes: every game option (mode, view, items, HUD...)
+    - Edit Game Texts: the game texts in each language
+    - Console Mode Options: joystick controls and menus
+- Tools
+    - The configured external tools (for example, the map in Tiled)
+    - Graphics: tiles and sprites
+    - Sounds: effects and music
+    - Screens (SCR): the game screens (title, ending, HUD...)
+    - Reload/View Fonts (more fonts at https://damieng.com/typography/zx-origins/)
+    - Jump editor and Map editor (beta)
+- Layout: editors for the HUD, the title screen, the redefine keys screen and the map screen
+- Memory: RAM usage per bank in the last build
+# Compiler
+- The Boriel ZX Basic compiler does not come with the engine: version 1.19 or newer is needed
+- Download the binary distribution for your system and unpack it into boriel_dist/<system> (linux, windows or macos), so that boriel_dist/<system>/zxbc exists
+- Boriel downloads: https://zxbasic.readthedocs.io/en/latest/archive/

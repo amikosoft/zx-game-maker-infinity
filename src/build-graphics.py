@@ -9,7 +9,7 @@ from builder.helper import *
 from builder.TilesGenerator import TilesGenerator
 from builder.SpritesGenerator import SpritesGenerator
 
-if os.getenv('VIRTUAL_ENV') is None:
+if os.getenv('VIRTUAL_ENV') is None and not getattr(sys, "frozen", False):
     print("Please activate the virtual environment before running this script.")
     sys.exit(1)
 

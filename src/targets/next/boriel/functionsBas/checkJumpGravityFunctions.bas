@@ -20,12 +20,14 @@
                 landed = 1
                 jumpCurrentKey = jumpStopValue
                 #ifdef JETPACK_FUEL
-                    jumpEnergy = jumpStepsCount
-                    printHud()
+                    #ifndef JETPACK_INFINITE
+                        jumpEnergy = jumpStepsCount
+                        printHud()
+                    #endif
 
-                    If protaY bAND 1 Then protaY = protaY + 1
+                    protaY = (protaY + 3) bAnd 252   ' alineado con la celda (hacia abajo)
                 #else
-                    If protaY bAND 1 Then protaY = protaY - 1
+                    protaY = protaY bAnd 252         ' alineado con la celda (hacia arriba)
                 #endif
 
                 if protaDirection then

@@ -27,3 +27,9 @@ projects/*/builds/
 # versiones cerradas de proyectos (copias locales)
 backups/
 emulators/
+# version compilada en local (packaging/zxinfinity.spec)
+release/
+build-pyinstaller/
+
+# imagenes de la documentacion (los *.gif se ignoran en el resto del repo)
+!docs/**/*.gif

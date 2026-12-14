@@ -654,9 +654,16 @@ Sub playGame()
 
                         #ifdef LEVEL_RESTART_ON_DEATH
                             #include "functionsBas/levelRestart.bas"
+                            swapScreen(1)
+                        #else
+                            #ifdef BREAKABLE_INDIVIDUAL
+                                ' rompibles de uno en uno sin reinicio: la pantalla sigue como estaba (rompibles
+                                ' rotos, items y enemigos); solo se actualiza el HUD (sin color de muerte que deshacer)
+                                printHud()
+                            #else
+                                swapScreen(1)
+                            #endif
                         #endif
-
-                        swapScreen(1)
                     else
                         protaTile = PROTA_TILE_DEATH 
                     End if

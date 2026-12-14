@@ -13,7 +13,7 @@ import sys
 import shutil
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from configuration.project import getProjectFolder
+from configuration.project import getProjectFolder, getProjectPlatformName
 from builder.MapProperties import spritesDrawModeFrom, gameModeFrom, withRenamedProperties
 from builder.JumpTypes import jumpArrayFor
 from builder.HudLayout import writeConfigDefines, loadLayout, configConstants, TITLE_LAYOUT_FILE, TITLE_ELEMENTS, loadModeChars, modeCharDefines, REDEFINE_LAYOUT_FILE, REDEFINE_ELEMENTS
@@ -39,6 +39,10 @@ f = open(outputDir + 'maps.json')
 data = json.load(f)
 
 ZX0_EXEC="bin/salvador"
+
+# Unidad de las coordenadas del juego: en 128K 4 pixels (media celda); en Next 2 pixels, asi que
+# las posiciones, limites y distancias valen el doble (posScale) y son los mismos pixels
+posScale = 2 if getProjectPlatformName() == "next" else 1
 
 # Screens count per row
 screenWidth = data['editorsettings']['chunksize']['width']
@@ -307,6 +311,10 @@ itemsMulticolor = False
 itemsCountdown = 0
 
 useBreakableTile = 0
+breakableIndividualArcade = True  # arcade: los rompibles se rompen de uno en uno (sin guardar estado)
+breakableCompletesScreen = False  # al romper los rompibles se completa la pantalla (sin muro de enemigos)
+
+screenScrollTransition = False  # Next: cambio de pantalla con scroll
 
 waitPressKeyAfterLoad = 0
 
@@ -321,6 +329,7 @@ spritesAlternativeMode = "screens"
 
 arcadeMode = 0
 levelsMode = 0
+verticalLevels = False  # vertical levels: cada nivel es una columna del mapa
 
 jetPackFuel = 0
 
@@ -586,6 +595,12 @@ if 'properties' in data:
             itemsMulticolor = property['value']
         elif property['name'] == 'useBreakableTile':
             useBreakableTile = 1 if property['value'] else 0
+        elif property['name'] == 'breakableIndividualArcade':
+            breakableIndividualArcade = bool(property['value'])
+        elif property['name'] == 'breakableCompletesScreen':
+            breakableCompletesScreen = bool(property['value'])
+        elif property['name'] == 'screenScrollTransition':
+            screenScrollTransition = bool(property['value'])
         elif property['name'] == 'maxAnimatedTilesPerScreen':
             maxAnimatedTilesPerScreen = property['value']
         elif property['name'] == 'animatedTilesMode':
@@ -883,10 +898,12 @@ if 'properties' in data:
         elif property['name'] == 'levelRestartOnDeath':
             levelRestartOnDeath = property['value']
 
-    # modo de juego (normal, arcade o levels): son excluyentes
+    # modo de juego (normal, arcade, levels o vertical levels): son excluyentes. vertical levels funciona
+    # como levels, pero cada nivel es una columna del mapa
     gameMode = gameModeFrom({property['name']: property['value'] for property in data['properties']})
     arcadeMode = 1 if gameMode == 'arcade' else 0
-    levelsMode = 1 if gameMode == 'levels' else 0
+    levelsMode = 1 if gameMode in ('levels', 'vertical levels') else 0
+    verticalLevels = gameMode == 'vertical levels'
 
     # modo de disparo: bullet, boomerang, sword, bullet_sword o boomerang_sword (la espada es la bala con
     # velocidad 0; en los combinados se usa cuando no queda municion)
@@ -941,6 +958,10 @@ if getProjectPlatformName() == "next":
 
 configStr = "const MAX_ENEMIES_PER_SCREEN as ubyte = " + str(maxEnemiesPerScreen) + "\n"
 
+# cambio de pantalla con scroll (solo Next)
+if screenScrollTransition and getProjectPlatformName() == "next":
+    configStr += "#DEFINE SCREEN_SCROLL_TRANSITION\n"
+
 # sprites de 16x16 de la hoja (filas de 16): las balas van detras
 from builder.SpriteSheet import spriteCount, MAX_SPRITE_ROWS
 spritesCount = spriteCount(str(Path(getProjectFolder(), "assets", "map", "sprites.zxp")))
@@ -972,16 +993,16 @@ if widthSkip > 0:
         print(f"Width overflow: widthSkip({str(widthSkip)}) + screenWidth({str(screenWidth)}) > 32")
         sys.exit(1)
     configStr += "const SKIP_WIDTH_SIZE as ubyte = " + str(widthSkip) + "\n"
-    configStr += "const PLAYER_BOUNDS_LEFT as ubyte = " + str((widthSkip*2)) + "\n"
-    configStr += "const PLAYER_BOUNDS_RIGHT as ubyte = " + str((screenWidth*2)+(widthSkip*2)-4) + "\n"
+    configStr += "const PLAYER_BOUNDS_LEFT as ubyte = " + str(((widthSkip*2)) * posScale) + "\n"
+    configStr += "const PLAYER_BOUNDS_RIGHT as ubyte = " + str(((screenWidth*2)+(widthSkip*2)-4) * posScale) + "\n"
 else:
     configStr += "const SKIP_WIDTH_SIZE as ubyte = 0\n"
     configStr += "const PLAYER_BOUNDS_LEFT as ubyte = 0\n"
-    configStr += "const PLAYER_BOUNDS_RIGHT as ubyte = " + str((screenWidth*2)-4) + "\n"
+    configStr += "const PLAYER_BOUNDS_RIGHT as ubyte = " + str(((screenWidth*2)-4) * posScale) + "\n"
 
 # donde aparece el personaje al entrar por un lado (cambio de pantalla y vuelta al lado contrario en arcade)
-configStr += "const MAX_SCREEN_LEFT as ubyte = " + str((max(widthSkip, 0)*2)+1) + "\n"
-configStr += "const MAX_SCREEN_RIGHT as ubyte = " + str((screenWidth*2)+(max(widthSkip, 0)*2)-5) + "\n"
+configStr += "const MAX_SCREEN_LEFT as ubyte = " + str(((max(widthSkip, 0)*2)+1) * posScale) + "\n"
+configStr += "const MAX_SCREEN_RIGHT as ubyte = " + str(((screenWidth*2)+(max(widthSkip, 0)*2)-5) * posScale) + "\n"
     
 configStr += "const screenHeight as ubyte = " + str(screenHeight) + "\n"
 
@@ -990,18 +1011,18 @@ if heightSkip > 0:
         print(f"Width overflow: heightSkip({str(heightSkip)}) + screenHeight({str(screenHeight)}) > 22")
         sys.exit(1)
     configStr += "const SKIP_HEIGHT_SIZE as ubyte = " + str(heightSkip) + "\n"
-    configStr += "const MAX_SCREEN_TOP as ubyte = " + str(2+(screenHeight*2)) + "\n"
-    configStr += "const MAX_SCREEN_BOTTOM as ubyte = " + str((screenHeight*2)+(heightSkip*2)-4) + "\n"
-    configStr += "const PLAYER_BOUNDS_TOP as ubyte = " + str((heightSkip*2)+2) + "\n"
-    configStr += "const PLAYER_BOUNDS_BOTTOM as ubyte = " + str((screenHeight*2)+(heightSkip*2)-4) + "\n"
-    configStr += "const MAX_SCREEN_BOTTOM_PRINT as ubyte = " + str((screenHeight*2)+(heightSkip*2)-3) + "\n"
+    configStr += "const MAX_SCREEN_TOP as ubyte = " + str((2+(screenHeight*2)) * posScale) + "\n"
+    configStr += "const MAX_SCREEN_BOTTOM as ubyte = " + str(((screenHeight*2)+(heightSkip*2)-4) * posScale) + "\n"
+    configStr += "const PLAYER_BOUNDS_TOP as ubyte = " + str(((heightSkip*2)+2) * posScale) + "\n"
+    configStr += "const PLAYER_BOUNDS_BOTTOM as ubyte = " + str(((screenHeight*2)+(heightSkip*2)-4) * posScale) + "\n"
+    configStr += "const MAX_SCREEN_BOTTOM_PRINT as ubyte = " + str(((screenHeight*2)+(heightSkip*2)-3) * posScale) + "\n"
 else:
     configStr += "const SKIP_HEIGHT_SIZE as ubyte = 0\n"
-    configStr += "const MAX_SCREEN_TOP as ubyte = 2\n"
-    configStr += "const MAX_SCREEN_BOTTOM as ubyte = " + str((screenHeight*2)-4) + "\n"
-    configStr += "const PLAYER_BOUNDS_TOP as ubyte = 2\n"
-    configStr += "const PLAYER_BOUNDS_BOTTOM as ubyte = " + str((screenHeight*2)-4) + "\n"
-    configStr += "const MAX_SCREEN_BOTTOM_PRINT as ubyte = " + str((screenHeight*2)-3) + "\n"
+    configStr += "const MAX_SCREEN_TOP as ubyte = " + str(2 * posScale) + "\n"
+    configStr += "const MAX_SCREEN_BOTTOM as ubyte = " + str(((screenHeight*2)-4) * posScale) + "\n"
+    configStr += "const PLAYER_BOUNDS_TOP as ubyte = " + str(2 * posScale) + "\n"
+    configStr += "const PLAYER_BOUNDS_BOTTOM as ubyte = " + str(((screenHeight*2)-4) * posScale) + "\n"
+    configStr += "const MAX_SCREEN_BOTTOM_PRINT as ubyte = " + str(((screenHeight*2)-3) * posScale) + "\n"
 
 # Zona de juego en caracteres como #DEFINE, para poder usarla en asm (dibujo oculto de GuSprites)
 configStr += "#DEFINE PLAY_AREA_X " + str(max(widthSkip, 0)) + "\n"
@@ -1096,6 +1117,10 @@ if gravityLow == True:
 
 # array de salto: presets o el personalizado del editor de salto (ver builder/JumpTypes.py)
 jumpSteps = jumpArrayFor(jumpType, gravityLow, jumpCustomArray)
+# Next: el bucle da el doble de vueltas con la mitad de movimiento: cada paso del salto son dos pasos
+# de la mitad de pixels (en unidades de 2 px, el mismo valor)
+if posScale == 2:
+    jumpSteps = [step for step in jumpSteps for _ in range(2)]
 jumpArrayCount = len(jumpSteps)
 jumpArray = "{" + ", ".join(str(step) for step in jumpSteps) + "}"
 
@@ -1159,7 +1184,7 @@ if fadeTilesInScreenMax > 0 and fadeTilesFramesCount > 0:
 # configStr += "const LIFE_AMOUNT as ubyte = " + str(lifeAmount) + "\n"
 # configStr += "const INITIAL_LIFE as ubyte = " + str(initialLife) + "\n"
 
-configStr += "const BULLET_DISTANCE as ubyte = " + str(bulletDistance) + "\n"
+configStr += "const BULLET_DISTANCE as ubyte = " + str(bulletDistance * posScale) + "\n"
 
 if bulletDistance == 0:
     configStr += "#DEFINE BULLET_DISTANCE_FULL\n"
@@ -1329,6 +1354,11 @@ if arcadeMode == 1:
 
 if levelsMode == 1:
     configStr += "#DEFINE LEVELS_MODE\n"
+    configStr += "#DEFINE LEVELS_COLUMNS\n" if verticalLevels else "#DEFINE LEVELS_ROWS\n"
+
+# arcade y vertical levels: al salir por la izquierda o la derecha se vuelve por el lado contrario
+if arcadeMode == 1 or verticalLevels:
+    configStr += "#DEFINE SCREEN_WRAP_X\n"
 
 # mensaje de nivel completado (levels: al pasar de nivel; arcade: al coger la llave, durante levelCompleteFrames)
 if levelCompleteBig and (arcadeMode == 1 or levelsMode == 1):
@@ -1493,7 +1523,13 @@ if waitPressKeyAfterLoad == 1:
 if redefineKeysEnabled == 1 and consoleMode == 'No':
     configStr += "#DEFINE REDEFINE_KEYS_ENABLED\n"
 
-if jetPackFuel > 0:
+# jetPackFuel: combustible de cada vuelo (1-255); -1 = jetpack infinito (sin combustible ni contador en el HUD)
+if jetPackFuel == -1:
+    configStr += "#DEFINE JETPACK_FUEL 1\n"
+    configStr += "#DEFINE JETPACK_INFINITE\n"
+elif jetPackFuel > 255:
+    exitWithErrorMessage("jetPackFuel must be between 1 and 255, or -1 for an infinite jetpack")
+elif jetPackFuel > 0:
     configStr += "#DEFINE JETPACK_FUEL "  + str(jetPackFuel) + "\n"
 
 if idleTime > 0:
@@ -1594,12 +1630,13 @@ for layer in data['layers']:
                 elif isInTileRange(tile, 'weapon', weaponTile):
                     screenObjects[idx]['weapon'] = 1
 
-# modo levels: cada nivel (una fila de pantallas del mapa) tiene como mucho una llave, la de su puerta
+# modo levels: cada nivel (una fila de pantallas del mapa; en vertical, una columna) tiene como mucho
+# una llave, la de su puerta
 if levelsMode == 1:
     levelsWithKeys = defaultdict(list)
     for idx in screenObjects:
         if screenObjects[idx]['key']:
-            levelsWithKeys[idx // mapCols].append(str(idx))
+            levelsWithKeys[idx % mapCols if verticalLevels else idx // mapCols].append(str(idx))
     tooMany = [str(level) + " (screens " + ", ".join(screens) + ")" for level, screens in sorted(levelsWithKeys.items()) if len(screens) > 1]
     if tooMany:
         exitWithErrorMessage('Levels mode: only one key per level. Levels with more than one: ' + '; '.join(tooMany))
@@ -1618,9 +1655,15 @@ if weaponOnce is not None and 'weapon' not in respawnExplicit:
 
 # indices de objetos por pantalla: solo los que se guardan. Los de respawn no tienen indice ni byte
 # (el objeto siempre esta en el mapa y la pantalla se vuelve a leer al entrar)
-configStr += "const SCREEN_OBJECT_ITEM_INDEX as ubyte = 0 \n"
-storedObjectKeys = ['item']
-objectIndexNext = 1
+# arcade: no se vuelve a una pantalla, asi que los items no guardan estado (se borran del mapa descomprimido
+# al cogerlos, para que no reaparezcan al repintar)
+if arcadeMode == 1:
+    storedObjectKeys = []
+    objectIndexNext = 0
+else:
+    configStr += "const SCREEN_OBJECT_ITEM_INDEX as ubyte = 0 \n"
+    storedObjectKeys = ['item']
+    objectIndexNext = 1
 
 def allocScreenObject(constName, screenKey, enabled=True):
     global configStr, objectIndexNext
@@ -1630,16 +1673,22 @@ def allocScreenObject(constName, screenKey, enabled=True):
     storedObjectKeys.append(screenKey)
     objectIndexNext += 1
 
+# arcade: no se vuelve a una pantalla (al reiniciarla se recarga del mapa), asi que ningun objeto guarda
+# estado: todos se tratan como respawn y al cogerlos se borran del mapa descomprimido
+if arcadeMode == 1:
+    for respawnName in respawnItems:
+        respawnItems[respawnName] = True
+
 for respawnName, respawnOn in respawnItems.items():
     if respawnOn:
         configStr += "#DEFINE " + respawnName.upper() + "_RESPAWN\n"
 
 allocScreenObject("SCREEN_OBJECT_KEY_INDEX", 'key')
-allocScreenObject("SCREEN_OBJECT_DOOR_INDEX", 'door')
+allocScreenObject("SCREEN_OBJECT_DOOR_INDEX", 'door', arcadeMode != 1)
 allocScreenObject("SCREEN_OBJECT_LIFE_INDEX", 'life')
 allocScreenObject("SCREEN_OBJECT_AMMO_INDEX", 'ammo')
 allocScreenObject("SCREEN_OBJECT_KEY2_INDEX", 'key2', keys2Enabled)
-allocScreenObject("SCREEN_OBJECT_DOOR2_INDEX", 'door2', keys2Enabled)
+allocScreenObject("SCREEN_OBJECT_DOOR2_INDEX", 'door2', keys2Enabled and arcadeMode != 1)
 
 # coinsForWeapon: solo tiene efecto con un arma que se coge (weaponNeedsItem)
 if coinsForWeapon and not (shooting == 1 and weaponNeedsItem):
@@ -1647,8 +1696,8 @@ if coinsForWeapon and not (shooting == 1 and weaponNeedsItem):
     coinsForWeapon = 0
 
 # coinsForGlider: solo tiene efecto con el tile glider y sin jumpGlide (igual que el item glider)
-if coinsForGlider and not (int(gliderTile) > 0 and not jumpGlide):
-    print("WARNING: coinsForGlider has no effect without the glider tile and jumpGlide off")
+if coinsForGlider and not (int(gliderTile) > 0 and not jumpGlide and gameView != 'overhead'):
+    print("WARNING: coinsForGlider has no effect without the glider tile and jumpGlide off (side view)")
     coinsForGlider = 0
 
 if coinsEnabled and hasCoinTiles and int(coinsIncrement) > 0 and (int(coinsForLives) > 0 or int(coinsForAmmo) > 0 or int(coinsForKey) > 0 or int(coinsForShield) > 0 or int(coinsForWeapon) > 0 or int(coinsForGlider) > 0):
@@ -1709,7 +1758,7 @@ for layer in data['layers']:
                 #     exitWithErrorMessage('Main character initial position is out of bounds. X: ' + initialMainCharacterX + ', Y: ' + initialMainCharacterY)
                 
                 if arcadeMode == 1: # posicion de inicio de cada pantalla (indice = pantalla)
-                    arcadeStartPositions[initialScreen] = [int(initialMainCharacterX)+(widthSkip*2), int(initialMainCharacterY)+(heightSkip*2)]
+                    arcadeStartPositions[initialScreen] = [(int(initialMainCharacterX)+(widthSkip*2)) * posScale, (int(initialMainCharacterY)+(heightSkip*2)) * posScale]
 
                 if 'properties' in object and len(object['properties']) > 0:
                     for property in object['properties']:
@@ -1719,6 +1768,10 @@ for layer in data['layers']:
                             livesEnergy = property['value']
                         elif property['name'] == 'color':
                             playerColor = property['value']
+
+# rompibles de uno en uno (arcade con breakableIndividualArcade): no guardan estado, asi que la pantalla no
+# se puede recargar al morir sin reiniciarla (volverian a salir los rotos)
+breakableIndividual = arcadeMode == 1 and useBreakableTile == 1 and not bulletDisableCollisions and breakableIndividualArcade
 
 if livesMode == 1:
     configStr += "#DEFINE LIVES_MODE_ENABLED\n"
@@ -1742,7 +1795,11 @@ elif livesMode == 2:
         configStr += "#DEFINE ENERGY_ENABLED\n"
         configStr += "const INITIAL_ENERGY as ubyte = " + str(livesEnergy) + "\n"
     
-    if livesDeadBackgroundColor > 0:
+    # rompibles de uno en uno sin levelRestartOnDeath: al morir no se recarga la pantalla (volverian a salir
+    # los rompibles rotos), asi que tampoco se puede deshacer el color de muerte
+    if livesDeadBackgroundColor > 0 and breakableIndividual and not levelRestartOnDeath:
+        print("WARNING: livesDeadBackgroundColor has no effect with individual breakable tiles (arcade) without levelRestartOnDeath")
+    elif livesDeadBackgroundColor > 0:
         configStr += "#DEFINE MAP_COLOR_DEAD_ENABLED\n"
         configStr += "const MAP_COLOR_DEAD_COLOR as ubyte = " + str(livesDeadBackgroundColor) + "\n"
 else:
@@ -1822,7 +1879,9 @@ if gameView != 'overhead':
     configStr += "    Dim jumpArray(jumpStepsCount - 1) As Byte = " + jumpArray + "\n"
     configStr += "  #else\n"
     configStr += "    Const jumpStepsCount As Ubyte = JETPACK_FUEL\n"
-    configStr += "    Dim jumpEnergy As Ubyte = jumpStepsCount\n"
+    configStr += "    #ifndef JETPACK_INFINITE\n"
+    configStr += "      Dim jumpEnergy As Ubyte = jumpStepsCount\n"
+    configStr += "    #endif\n"
     configStr += "  #endif\n"
     configStr += "#endif\n"
 
@@ -1964,7 +2023,8 @@ if hasShieldTiles:
         allocScreenObject("SCREEN_OBJECT_SHIELD_INDEX", 'shield')
 
 # bloques rompibles: una vez rotos no vuelven a aparecer en esa pantalla (1 = siguen enteros)
-breakableObjectEnabled = useBreakableTile == 1
+# rompibles de uno en uno (arcade): la pantalla no guarda su estado (no ocupan byte por pantalla)
+breakableObjectEnabled = useBreakableTile == 1 and not breakableIndividual
 if breakableObjectEnabled:
     allocScreenObject("SCREEN_OBJECT_BREAKABLE_INDEX", 'breakable')
 
@@ -2054,6 +2114,12 @@ with open("output/screensStatus.bin", "wb") as f:
 
 if useBreakableTile == 1:
     configStr += "#DEFINE USE_BREAKABLE_TILE\n"
+    if breakableIndividual:
+        configStr += "#DEFINE BREAKABLE_INDIVIDUAL\n"
+    if breakableCompletesScreen:
+        configStr += "#DEFINE BREAKABLE_COMPLETES_SCREEN\n"
+elif breakableCompletesScreen:
+    print("WARNING: breakableCompletesScreen has no effect without useBreakableTile")
 
 for idx, screen in enumerate(screens):
     label = 'screen' + str(idx).zfill(3)
@@ -2217,7 +2283,7 @@ if enemiesRandomMovements:
 
 if enemiesAlert == 1:
     configStr += "#DEFINE ENEMIES_ALERT_ENABLED\n"
-    configStr += "#DEFINE ENEMIES_ALERT_DISTANCE " + str(enemiesAlertDistance) + "\n"
+    configStr += "#DEFINE ENEMIES_ALERT_DISTANCE " + str(enemiesAlertDistance * posScale) + "\n"
 
 
 if enemiesTrap == 1:
@@ -2315,7 +2381,7 @@ for layer in data['layers']:
                                         maxAdventureState = adventureState
 
                         if len(adventureText) >0:
-                            texts.append([str(screenId), str(xScreenPosition+(widthSkip*2)), str(yScreenPosition+(heightSkip*2)), adventureText, adventureItem, adventureState])
+                            texts.append([str(screenId), str((xScreenPosition+(widthSkip*2)) * posScale), str((yScreenPosition+(heightSkip*2)) * posScale), adventureText, adventureItem, adventureState])
 
                             if len(texts) > 250:
                                 exitWithErrorMessage('Total text messages cannot be higher than 250')
@@ -2493,8 +2559,11 @@ if darkObjectEnabled:
     allocScreenObject("SCREEN_OBJECT_DARK_INDEX", 'dark')
 
 # planeador: con el item se puede planear (infinito mientras se lleve, o con contador que se gasta)
-gliderEnabled = int(gliderTile) > 0 and not jumpGlide
-if int(gliderTile) > 0 and jumpGlide:
+# no se planea en vista overhead
+gliderEnabled = int(gliderTile) > 0 and not jumpGlide and gameView != 'overhead'
+if int(gliderTile) > 0 and gameView == 'overhead':
+    print("WARNING: the glider tile is ignored in overhead view")
+elif int(gliderTile) > 0 and jumpGlide:
     print("WARNING: the glider tile is ignored: jumpGlide is already on for every jump")
 if gliderEnabled:
     configStr += "#DEFINE GLIDER_ENABLED\n"
@@ -2518,6 +2587,9 @@ if lanternEnabled:
     configStr += tileRangeConfig("LANTERN_TILE", 'lantern', lanternTile)
     allocScreenObject("SCREEN_OBJECT_LANTERN_INDEX", 'lantern')
 
+if objectIndexNext == 0:
+    # sin ningun objeto guardado (arcade): un byte por pantalla para que la fila no quede vacia
+    allocScreenObject("SCREEN_OBJECT_ITEM_INDEX", 'item')
 totalScreenObjects = objectIndexNext - 1
 configStr += "const MAX_ITEMS_COUNT_INDEX as ubyte = " + str(totalScreenObjects) + "\n"
 MAX_ITEMS_COUNT_OBJECTS = totalScreenObjects + 1   # objetos por pantalla (sin atributos)
@@ -2763,8 +2835,18 @@ for enemyId in objects:
 enemiesPerScreen = []
 
 configStr += "const INITIAL_SCREEN as ubyte = " + str(initialScreen) + "\n"
-configStr += "const INITIAL_MAIN_CHARACTER_X as ubyte = " + str(int(initialMainCharacterX) + (widthSkip*2)) + "\n"
-configStr += "const INITIAL_MAIN_CHARACTER_Y as ubyte = " + str(int(initialMainCharacterY) + (heightSkip*2)) + "\n"
+# vertical levels: el personaje empieza en la primera columna, arriba o abajo; cada nivel empieza en la
+# misma fila de su columna
+if verticalLevels:
+    if screensCount % mapCols:
+        exitWithErrorMessage('Vertical levels mode: the map must be a full rectangle of screens (every column with the same screens)')
+    lastRowScreen = screensCount - mapCols
+    if initialScreen not in (0, lastRowScreen):
+        exitWithErrorMessage('Vertical levels mode: the player must start in the top or bottom screen of the first column (screen 0 or ' + str(lastRowScreen) + '), not in screen ' + str(initialScreen))
+    configStr += "const LAST_ROW_SCREEN as ubyte = " + str(lastRowScreen) + "\n"
+    print("Vertical levels mode: " + str(mapCols) + " levels of " + str(screensCount // mapCols) + " screens, starting at the " + ("top" if initialScreen == 0 else "bottom"))
+configStr += "const INITIAL_MAIN_CHARACTER_X as ubyte = " + str((int(initialMainCharacterX) + (widthSkip*2)) * posScale) + "\n"
+configStr += "const INITIAL_MAIN_CHARACTER_Y as ubyte = " + str((int(initialMainCharacterY) + (heightSkip*2)) * posScale) + "\n"
 
 # configStr += "\n\ntextsData:\n"
 # for i in allTexts:
@@ -2852,18 +2934,19 @@ for layer in data['layers']:
 
                         enemiesPerScreen[idx] = enemiesPerScreen[idx] + 1
                         arrayBuffer.append(int(enemy['tile']))
-                        arrayBuffer.append(int(enemy['linIni']) + (heightSkip*2))
-                        arrayBuffer.append(int(enemy['colIni']) + (widthSkip*2))
+                        arrayBuffer.append((int(enemy['linIni']) + (heightSkip*2)) * posScale)
+                        arrayBuffer.append((int(enemy['colIni']) + (widthSkip*2)) * posScale)
 
                         if enemy['mode'] == '10' or enemy['mode'] == '11' or enemy['mode'] == '12':
+                            # trampas: no son posiciones, son las direcciones que puede tomar
                             arrayBuffer.append(int(enemy['linEnd']))
                             arrayBuffer.append(int(enemy['colEnd']))
                         else:
-                            arrayBuffer.append(int(enemy['linEnd']) + (heightSkip*2))
-                            arrayBuffer.append(int(enemy['colEnd']) + (widthSkip*2))
+                            arrayBuffer.append((int(enemy['linEnd']) + (heightSkip*2)) * posScale)
+                            arrayBuffer.append((int(enemy['colEnd']) + (widthSkip*2)) * posScale)
                         arrayBuffer.append(int(horizontalDirection))
-                        arrayBuffer.append(int(enemy['linIni']) + (heightSkip*2))
-                        arrayBuffer.append(int(enemy['colIni']) + (widthSkip*2))
+                        arrayBuffer.append((int(enemy['linIni']) + (heightSkip*2)) * posScale)
+                        arrayBuffer.append((int(enemy['colIni']) + (widthSkip*2)) * posScale)
                         
                         if enemy['inmortal']:
                             arrayBuffer.append(int(-100))
@@ -2968,7 +3051,7 @@ with open("output/decompressedEnemiesScreen.bin", "wb") as f:
 # changer: alterna entre los dos protagonistas con la tecla de accion. Solo si el tile esta colocado
 # en alguna pantalla; sin changer no se compila nada del segundo personaje (protaCharacter, filas 2-3
 # de la hoja). secondCharacter elige el comportamiento (de momento solo alternative skin).
-if hasChangerTiles and secondCharacter in ("shield", "menu"):
+if hasChangerTiles and secondCharacter in ("shield", "menu", "weapon"):
     print("WARNING: there are changer tiles in the map but secondCharacter is '" + secondCharacter + "': they are ignored")
 elif hasChangerTiles:
     configStr += "#DEFINE CHANGER_ENABLED\n"
@@ -2988,6 +3071,16 @@ if spritesAltByDark:
     configStr += "#DEFINE SPRITES_ALT_DARK\n"
 if spritesAltByScreens or spritesAltByDark:
     configStr += "#DEFINE SPRITES_ALT_ENABLED\n"
+
+# secondCharacter = weapon: aspecto del segundo personaje mientras se lleva el arma (item weapon)
+# o, sin item weapon, mientras quede municion. Se calcula al dibujar (PROTA_DRAW_TILE), sin estado propio.
+if secondCharacter == "weapon":
+    if "#DEFINE WEAPON_ENABLED" in configStr:
+        configStr += "#DEFINE SECOND_CHARACTER_WEAPON\n"
+    elif "#DEFINE AMMO_ENABLED" in configStr:
+        configStr += "#DEFINE SECOND_CHARACTER_AMMO\n"
+    else:
+        print("WARNING: secondCharacter is 'weapon' but there is no weapon item (weaponNeedsItem) nor ammo: it is ignored")
 
 # secondCharacter = menu: en el menu, antes de cada partida, la tecla C elige personaje (1 o 2)
 if secondCharacter == "menu":

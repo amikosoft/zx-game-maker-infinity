@@ -1,41 +1,63 @@
-<img src="https://gm.retrojuegos.org/images/company_logo.png" alt="drawing" width="200" align="center"/>
+# ZX Infini7y
 
-# ZX Spectrum Game Maker
+Herramienta para crear juegos para ZX Spectrum 128K y ZX Spectrum Next de manera visual, usando [Tiled](https://www.mapeditor.org/) para los mapas y el editor de imágenes que prefieras.
 
-Herramienta para crear juegos para ZX Spectrum de manera visual usando [Tiled](https://www.mapeditor.org/) y el editor de imágenes que prefieras.
+Recomendamos [ZX Paintbrush](https://sourcesolutions.itch.io/zx-paintbrush), pero puedes usar el editor que quieras siempre que las imágenes cumplan las restricciones de la máquina (color, tamaño).
 
-Recomendamos usar [ZX Paintbrush](https://sourcesolutions.itch.io/zx-paintbrush), pero puedes usar el editor que quieras siempre y cuando las imágenes cumplan las restricciones del ZX Spectrum (color, tamaño)
+## Tecnología
 
-## Tech
+ZX Infini7y usa [Boriel's ZX Basic](https://zxbasic.readthedocs.io/en/latest/), la librería de sprites [GuSprites](https://github.com/gusmanb/GuSprites) y Python para el lanzador y los scripts de compilación.
 
-ZX Game Maker usa [Boriel's ZX Basic](https://zxbasic.readthedocs.io/en/docs/), [GuSprites sprites library](https://github.com/gusmanb/GuSprites) y python para scripting
+## Instalación
 
-## Como empezar
+Descarga la última versión para tu sistema desde las [releases de GitHub](https://github.com/amikosoft/zx-game-maker-infinity/releases):
 
-Puedes aprender como usar el ZX Game Maker en la siguiente documentación
+- Linux: `ZXInfini7y-linux.tar.gz`
+- Windows: `ZXInfini7y-windows.zip`
 
-[Documentation](https://gm.retrojuegos.org/)
+Descomprímela y abre `ZXInfini7y` (`ZXInfini7y.exe` en Windows). No necesitas instalar Python: todo lo que usa el motor va incluido.
 
-Grupo de Telegram: [https://t.me/zx_spectrum_game_maker](https://t.me/zx_spectrum_game_maker)
+Además, instala por tu cuenta:
+
+- [Tiled](https://www.mapeditor.org/), para los mapas (el motor lo usa para exportarlos al compilar).
+- El compilador [Boriel ZX Basic](https://zxbasic.readthedocs.io/en/latest/), versión 1.19 o superior: no viene con el motor. Descarga la distribución en binario de tu sistema desde las [descargas de Boriel](https://zxbasic.readthedocs.io/en/latest/archive/) y descomprímela en la carpeta `boriel_dist/<sistema>` (`linux` o `windows`) del motor, de forma que quede `boriel_dist/<sistema>/zxbc`. Si no lo encuentra, el lanzador te avisa y te lleva a la página de descargas.
+
+El código BASIC del juego (`src/targets/`) se puede editar: se compila con Boriel cada vez que compilas tu juego.
+
+Si quieres modificar el motor, consulta [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Puedes encontrar más fuentes para tus juegos en [ZX Origins](https://damieng.com/typography/zx-origins/).
+
+## Cómo empezar
+
+Desde el lanzador, en **Soporte → Info Rápida**, tienes un resumen de los menús y las herramientas. La documentación completa está en la web:
+
+- Web y documentación: [https://zxinfinitydocs.great-site.net/](https://zxinfinitydocs.great-site.net/)
+- GitHub: [https://github.com/amikosoft/zx-game-maker-infinity](https://github.com/amikosoft/zx-game-maker-infinity)
+- Telegram: [https://t.me/+R5PUBeHV0WhlMjQ0](https://t.me/+R5PUBeHV0WhlMjQ0)
+- Discord: [https://discord.com/channels/942735294359277578/1390332022630907945](https://discord.com/channels/942735294359277578/1390332022630907945)
+
+Si quieres apoyar el proyecto, puedes hacer una [donación](https://www.paypal.com/donate/?hosted_button_id=TF4WN7542U5KE).
 
 ## Créditos
 
-* [Raül Torralba](https://github.com/rtorralba) (Autor)
-* [Juan J. Martínez](https://github.com/reidrac) png2src
+* Amikosoft (Autor)
 * [Einar Saukas](https://github.com/einar-saukas) ZX0
+* [Emmanuel Marty](https://github.com/emmanuel-marty) Salvador
 * [PixelArtM](https://twitter.com/PixelArtM) Sprites
 * [Jimmy Devesa](https://twitter.com/Jimmy_Devesa) Música In Game
 * [Beyker](https://twitter.com/Jimmy_Devesa) Música menú
 * [Isaías](https://isaiasdiaz.itch.io/) make-game.bat
 * [shiru8bit](http://shiru.untergrund.net) Beeper FX Sounds
-* [Juan Antonio](https://x.com/JuanAntonio1072) bin2tap example and loader.bin and Improved Beeper player
+* [Juan Antonio](https://x.com/JuanAntonio1072) bin2tap example, loader.bin e Improved Beeper player
 * [r-lyeh](https://github.com/r-lyeh) Spectral emulator
+* [Damien Guard](https://damieng.com/) Fuentes ZX Origins
 
-## Special Thanks
+## Agradecimientos
 
 * [Jose Rodriguez](https://github.com/boriel)
 * [Agustín Gimenez Bernad](https://github.com/gusmanb)
-* [Tiled](https://www.mapeditor.org/) specially to **eishiya**
+* [Tiled](https://www.mapeditor.org/), especialmente a **eishiya**
 * [Duefectu](https://twitter.com/Duefectu)
 * [cmgonzalez](https://github.com/cmgonzalez)
 * [Augusto Ruiz](https://github.com/AugustoRuiz)
@@ -49,15 +71,11 @@ Y a todo el grupo de ZX Basic de Boriel de Telegram
 
 ## Licencia
 
-El ZX Spectrum Game Maker se distribuye bajo una licencia GNU AFFERO GENERAL PUBLIC LICENSE. Puedes hacer juegos como quieras, pero incluye en un lugar visible el logo en la pantalla de inicio del juego, y en la web donde lo distribuyas, tanto el logo como el enlace a esta página, así otras personas podrán beneficiarse del uso del motor:
+ZX Infini7y se distribuye bajo la licencia [GNU AFFERO GENERAL PUBLIC LICENSE](LICENSE). Puedes hacer los juegos que quieras con él.
 
-<img src="https://gm.retrojuegos.org/images/logo_spectrum.png" alt="Logo ZX Spectrum Game Maker para ZX Spectrum">
+**Si modificas el código del motor, debes publicar tu versión de acuerdo con la licencia GNU AFFERO GENERAL PUBLIC LICENSE.**
 
-**Si haces modificaciones sobre el código del motor en tu versión debes públicarla de acuerdo a la licencia GNU AFFERO GENERAL PUBLIC LICENSE**
-
-Si usas assets del motor, cosa que desaconsejamos por aquello de la originalidad, debes mencionar en los créditos en funcion de lo que uses:
+Si usas assets del motor, cosa que desaconsejamos por aquello de la originalidad, menciona en los créditos, según lo que uses:
 
 * Gráficos: al motor y a [PixelArtM](https://twitter.com/PixelArtM)
 * Efectos de sonido: a [shiru8bit](http://shiru.untergrund.net)
-
-Si quieres hacer copias físicas sólo tienes que añadir también el logo en un lugar visible y avisarnos, siempre es agradable saber de estos nuevos desarrollos.

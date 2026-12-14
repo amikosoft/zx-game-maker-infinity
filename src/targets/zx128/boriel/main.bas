@@ -21,7 +21,11 @@
         IM2Start(@VortexTracker_NextNote)
     #endif
 
-#include "functionsBas/dataLoader.bas"
+#ifdef TURBO_LOAD
+    #include "../../../output/dataLoaderTurbo.bas"
+#else
+    #include "functionsBas/dataLoader.bas"
+#endif
 'loadDataFromTape()
 
 ' #include "graphicsInitializer.bas"
@@ -117,3 +121,6 @@ SetTileset(@tileSet(0,0))
 
 showMenu()
 
+#ifdef TURBO_LOAD
+    #include "functionsBas/turboLoad.bas"
+#endif

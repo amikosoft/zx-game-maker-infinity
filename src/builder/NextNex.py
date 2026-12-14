@@ -10,6 +10,8 @@ import struct
 import sys
 from pathlib import Path
 
+from configuration.project import SRC_ROOT
+
 HEADER_SIZE = 512
 BANK_SIZE = 16384
 MAX_BANK = 111
@@ -97,7 +99,7 @@ NEXT_BANK_GAME = 0              # gameBank: fx del beeper y files.bin
 NEXT_BANK_MAPS = 1              # mapsBank: mapas comprimidos
 NEXT_BANK_TEXTS = 3             # textsBank: textos de aventura, titulos de pantalla y mensajes
 NEXT_BANK_MUSIC = 4             # musicBank: reproductor PT3 (bin/vtplayer.tap) y canciones
-VTPLAYER_TAP = Path(__file__).resolve().parent.parent / "bin" / "vtplayer.tap"
+VTPLAYER_TAP = SRC_ROOT / "bin" / "vtplayer.tap"
 NEXT_BANK_T0 = 6
 NEXT_BANK_T1 = 7
 # 8-11: Layer 2 (la pantalla de carga la deja el cargador en 8-10 o 9-11; el juego usa 8-10): no van datos

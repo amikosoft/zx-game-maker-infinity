@@ -13,8 +13,8 @@ tamano de letra de los ajustes.
 """
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox,
-                               QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout,
+                               QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 # Colores de cada tema
 THEMES = {
@@ -337,3 +337,45 @@ def askText(parent, title, prompt, initial=""):
     """Texto introducido (sin espacios alrededor) o None si se cancela."""
     text, ok = QInputDialog.getText(parent, title, prompt, QLineEdit.EchoMode.Normal, initial)
     return text.strip() if ok else None
+
+
+def askNameAndChoice(parent, title, prompt, nameLabel, choiceLabel, items, current=0, name="", note=None):
+    """Una sola ventana con un nombre y una opcion de items. note(indice) da el texto de ayuda de la opcion
+    elegida (se actualiza al cambiarla). Devuelve (nombre sin espacios alrededor, indice) o None si se cancela."""
+    dialog = QDialog(parent)
+    dialog.setWindowTitle(title)
+    dialog.setMinimumWidth(460)
+    layout = QVBoxLayout(dialog)
+    text = QLabel(prompt)
+    text.setWordWrap(True)
+    layout.addWidget(text)
+    form = QFormLayout()
+    nameEdit = QLineEdit(name)
+    combo = QComboBox()
+    combo.addItems(items)
+    combo.setCurrentIndex(current)
+    form.addRow(nameLabel, nameEdit)
+    form.addRow(choiceLabel, combo)
+    layout.addLayout(form)
+    noteLabel = QLabel()
+    noteLabel.setWordWrap(True)
+    layout.addWidget(noteLabel)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    layout.addWidget(buttons)
+    okButton = buttons.button(QDialogButtonBox.StandardButton.Ok)
+
+    def refresh():
+        okButton.setEnabled(bool(nameEdit.text().strip()))
+        noteText = note(combo.currentIndex()) if note else ""
+        noteLabel.setText(noteText)
+        noteLabel.setVisible(bool(noteText))
+
+    nameEdit.textChanged.connect(refresh)
+    combo.currentIndexChanged.connect(refresh)
+    refresh()
+    nameEdit.setFocus()
+    if dialog.exec() != QDialog.DialogCode.Accepted:
+        return None
+    return nameEdit.text().strip(), combo.currentIndex()

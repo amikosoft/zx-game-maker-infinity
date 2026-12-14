@@ -7,7 +7,9 @@
 #include "functionsBas/nextMemory.bas"
 
 ' Velocidad de CPU de Next (NextReg $07): 0 = 3.5 MHz, 1 = 7 MHz, 2 = 14 MHz, 3 = 28 MHz
-#define NEXT_CPU_SPEED 0
+#define NEXT_CPU_SPEED 1
+' Fotogramas por vuelta del bucle del juego: la velocidad no depende de la CPU (RenderFrame espera)
+#define NEXT_LOOP_FRAMES 1
 
 #include "definitions.bas"
 
@@ -37,8 +39,11 @@ NextReg($07, NEXT_CPU_SPEED)
     pauseUntilPressKey()                ' con la pantalla de carga del .nex en Layer 2 (NextGfxInit la borra)
 #endif
 NextGfxInit()
+' La IM2 cuenta los fotogramas (FRAMES) para el ritmo del bucle: sin musica no hace nada mas
 #ifdef MUSIC_ENABLED
     IM2Start(@VortexTracker_NextNote)
+#else
+    IM2Start(@NextFrameTick)
 #endif
 
 #ifdef CUSTOM_FONT_ENABLED

@@ -241,7 +241,17 @@ Dim animatedFrame As Ubyte = 1
     #endif
     #define PROTA_DRAW_TILE (protaTile + (protaCharacter << 5))
 #else
-    #define PROTA_DRAW_TILE protaTile
+    #ifdef SECOND_CHARACTER_WEAPON
+        ' secondCharacter = weapon: aspecto del segundo personaje mientras lleva el arma
+        #define PROTA_DRAW_TILE (protaTile + (hasWeapon << 5))
+    #else
+        #ifdef SECOND_CHARACTER_AMMO
+            ' secondCharacter = weapon sin item weapon: aspecto del segundo mientras le quede municion
+            #define PROTA_DRAW_TILE (protaTile + (((currentAmmo <> 0) bAND 1) << 5))
+        #else
+            #define PROTA_DRAW_TILE protaTile
+        #endif
+    #endif
 #endif
 
 #ifdef PREVENT_JUMP_ON_FIRE
@@ -300,6 +310,10 @@ Dim decompressedEnemiesScreen(MAX_ENEMIES_PER_SCREEN, ENEMIES_ATTRIBUTES_TOTAL) 
 Dim screensOffsets(SCREENS_COUNT) As Uinteger at SCREEN_OFFSETS_DATA_ADDRESS
 
 dim decompressedMap(SCREEN_LENGTH) as ubyte
+#ifdef ARCADE_MODE
+    ' arcade: quita un tile del mapa descomprimido (lo que se usa al repintar la pantalla)
+    #define clearMapCell(c, l) decompressedMap(cast(uinteger, (l) - SKIP_HEIGHT_SIZE) * screenWidth + (c) - SKIP_WIDTH_SIZE) = 0
+#endif
 
 dim firstTimeEnemiesScreen as ubyte = 1
 
@@ -529,10 +543,17 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #endif
 
 ' el codigo correcto actua sobre door y door2 de la pantalla actual
-#ifdef KEYS2_ENABLED
-    #define CODE_DOORS_PRESENT (getScreenObject(SCREEN_OBJECT_DOOR_INDEX) or getScreenObject(SCREEN_OBJECT_DOOR2_INDEX))
+#ifdef ARCADE_MODE
+    ' arcade: las puertas no guardan estado (se dibujan siempre que esten en el mapa)
+    #define CODE_DOORS_PRESENT doorsInScreen()
 #else
-    #define CODE_DOORS_PRESENT getScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+    #define DOOR_OBJECT getScreenObject(SCREEN_OBJECT_DOOR_INDEX)
+    #define DOOR2_OBJECT getScreenObject(SCREEN_OBJECT_DOOR2_INDEX)
+    #ifdef KEYS2_ENABLED
+        #define CODE_DOORS_PRESENT (DOOR_OBJECT or DOOR2_OBJECT)
+    #else
+        #define CODE_DOORS_PRESENT DOOR_OBJECT
+    #endif
 #endif
 
 
@@ -657,6 +678,11 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #endif
 
 #ifdef LEVELS_MODE
+    #ifdef LEVELS_COLUMNS
+        #define LEVEL_NEXT 3
+    #else
+        #define LEVEL_NEXT 2
+    #endif
     Dim currentLevel As Ubyte = 0
     #ifdef LEVEL_RESTART_ON_DEATH
         ' llaves e items al empezar el nivel (se recuperan al reiniciarlo)

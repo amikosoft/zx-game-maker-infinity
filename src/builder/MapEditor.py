@@ -10,17 +10,20 @@
 - Rejilla de caracteres (8x8) sobre toda la pantalla, activable.
 - Deshacer (Ctrl+Z) y guardar (Ctrl+S). Guardar escribe maps.tmx tal como lo deja Tiled.
 """
+import copy
 import os
 import re
 import xml.etree.ElementTree as ET
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QPen, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout,
-                               QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem,
-                               QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtGui import QColor, QCursor, QImage, QKeySequence, QPainter, QPen, QShortcut
+from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import (QAbstractItemView, QMessageBox, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
+                               QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTabWidget, QTableWidget, QTableWidgetItem,
+                               QSizePolicy, QVBoxLayout, QMenu, QWidget)
 
 from builder.GameAttributes import getGameAttribute
+from builder.PropertyCatalog import ENUM_VALUES, categoryOf, knownProperties
 from builder.helper import MAPS_FILE, SCREENS_FOLDER
 from builder.QtUi import EditorPage, askYesNoCancel, button, colors, confirm, error, floatingPanel, label, separator, warning
 from builder.ScrImage import HEIGHT as SCR_H, WIDTH as SCR_W, loadScrRgb
@@ -29,13 +32,21 @@ from builder.TmxMap import EMPTY_TILE, FLIP_MASK, SCREEN_ATTRIBUTES, TILE, TmxEr
 TEXTS = {
     "es": {
         "grid_size": "{cols} × {rows} pantallas",
-        "row_add": "+ FILA", "row_del": "− FILA", "col_add": "+ COLUMNA", "col_del": "− COLUMNA",
-        "what_row": "una fila", "what_col": "una columna",
-        "added": "Añadida {what}: {n} pantalla(s) nuevas.",
-        "removed": "Quitada {what}: {screens} pantalla(s) y {objs} objeto(s).",
-        "confirm_remove": "Se borrarán {screens} pantalla(s) con sus tiles y {objs} objeto(s). ¿Continuar?",
+        "other_prop": "Otra propiedad…",
+        "confirm_sprite": "¿Borrar este sprite?",
+        "confirm_sprite_refs": "¿Borrar este sprite y sus {n} punto(s) referenciado(s)?",
+        "copied": "Sprite copiado (con su punto referenciado). Ctrl+V lo pega.",
+        "add_point": "+ Punto referenciado", "remove_point": "− Punto referenciado",
+        "stack": "Objetos en esta posición:",
+        "cell_title": "Celda ({x}, {y})",
+        "tab_screen": "Pantalla", "tab_objects": "Objetos", "tab_tiles": "Tiles",
+        "help_screen": "Pulsa un objeto para ver sus propiedades. Las propiedades de la pantalla están aquí.",
+        "resize_btn": "TAMAÑO…", "resize_title": "Tamaño de la rejilla",
+        "resize_cols": "Columnas", "resize_rows": "Filas",
+        "resize_hint": "Las filas se añaden o quitan abajo y las columnas a la derecha.",
+        "resize_confirm": "La rejilla pasará de {oldCols} × {oldRows} a {newCols} × {newRows} pantallas. Se añadirán {added} pantalla(s) y se borrarán {screens} pantalla(s) con {objs} objeto(s). ¿Aplicar?",
+        "resized": "Rejilla: {cols} × {rows} pantallas.",
         "not_full": "La rejilla no es rectangular: no se pueden añadir ni quitar filas o columnas.",
-        "min_size": "No se puede quitar la última fila o columna: el mapa quedaría sin pantallas.",
         "refuse_player": "El personaje está en las pantallas que quieres quitar.",
         "refuse_teleport": "Hay teletransportes que apuntan a esas pantallas. Cámbialos antes.",
         "refuse_enemy": "Hay enemigos cuyo recorrido está en esas pantallas. Bórralos o muévelos antes.",
@@ -43,6 +54,11 @@ TEXTS = {
         "title": "Editor de mapa (beta)",
         "badge": "BETA · SOLO LECTURA",
         "readonly": "Solo lectura: los cambios no se guardan.",
+        "badge_edit": "BETA · EDICIÓN", "unlock": "Desbloquear edición", "lock": "Bloquear edición",
+        "unlock_ask": "Al desbloquear podrás modificar el mapa y guardarlo en maps.tmx. ¿Desbloquear?",
+        "unlock_remember": "No volver a preguntar",
+        "lock_dirty": "Hay cambios sin guardar: guárdalos o deshaz los cambios antes de bloquear.",
+        "unlocked": "Edición desbloqueada: los cambios se guardan en maps.tmx.",
         "help_tiles": "Pinta con el botón izquierdo (arrastrando) y borra con el derecho. Elige el tile en la paleta.",
         "help_objects": "Clic izquierdo: selecciona un objeto, o coloca el sprite elegido en la paleta. Arrastra para "
                         "mover (ajuste de 8 px). Clic derecho: borra el objeto.",
@@ -53,7 +69,7 @@ TEXTS = {
         "screen_title": "Pantalla {n} · {title}",
         "object_title": "Objeto {name} · {kind}",
         "kind_tile": "gid {gid}", "kind_marker": "punto {type}",
-        "props": "Propiedades", "key": "Clave", "value": "Valor",
+        "props": "Propiedades", "key": "Clave", "type": "Tipo", "value": "Valor",
         "add_prop": "+ PROPIEDAD", "remove_prop": "− PROPIEDAD", "apply": "APLICAR", "delete": "BORRAR OBJETO",
         "create_attrs": "CREAR ATRIBUTOS DE PANTALLA", "name": "Nombre:", "x": "X:", "y": "Y:",
         "undo": "DESHACER", "save": "GUARDAR",
@@ -61,7 +77,7 @@ TEXTS = {
         "undone": "Deshecho", "nothing_undo": "Nada que deshacer",
         "unsaved": "Hay cambios sin guardar. ¿Guardarlos antes de salir?",
         "bad_name": "Hay una propiedad sin nombre o repetida.",
-        "bad_value": "El valor de '{name}' debe ser {type}.", "bool": "true o false", "int": "un número entero",
+        "bad_value": "El valor de '{name}' debe ser {type}.", "bool": "true o false", "int": "un número entero", "color": "un color #AARRGGBB", "object": "un id de objeto (entero)",
         "float": "un número", "no_tile": "Elige un tile en la paleta.", "no_sprite": "Elige un sprite en la paleta.",
         "error_load": "No se pudo leer maps.tmx: {error}", "error_save": "No se pudo guardar: {error}",
         "status": "Pantalla {n} · {w}x{h} tiles en ({sx},{sy}) · {objs} objetos",
@@ -70,13 +86,21 @@ TEXTS = {
     },
     "en": {
         "grid_size": "{cols} × {rows} screens",
-        "row_add": "+ ROW", "row_del": "− ROW", "col_add": "+ COLUMN", "col_del": "− COLUMN",
-        "what_row": "a row", "what_col": "a column",
-        "added": "Added {what}: {n} new screen(s).",
-        "removed": "Removed {what}: {screens} screen(s) and {objs} object(s).",
-        "confirm_remove": "{screens} screen(s) with their tiles and {objs} object(s) will be deleted. Continue?",
+        "other_prop": "Other property…",
+        "confirm_sprite": "Delete this sprite?",
+        "confirm_sprite_refs": "Delete this sprite and its {n} referenced point(s)?",
+        "copied": "Sprite copied (with its referenced point). Ctrl+V pastes it.",
+        "add_point": "+ Referenced point", "remove_point": "− Referenced point",
+        "stack": "Objects at this position:",
+        "cell_title": "Cell ({x}, {y})",
+        "tab_screen": "Screen", "tab_objects": "Objects", "tab_tiles": "Tiles",
+        "help_screen": "Click an object to see its properties. The screen properties are here.",
+        "resize_btn": "SIZE…", "resize_title": "Grid size",
+        "resize_cols": "Columns", "resize_rows": "Rows",
+        "resize_hint": "Rows are added or removed at the bottom and columns on the right.",
+        "resize_confirm": "The grid will change from {oldCols} × {oldRows} to {newCols} × {newRows} screens. {added} screen(s) will be added and {screens} screen(s) with {objs} object(s) will be deleted. Apply?",
+        "resized": "Grid: {cols} × {rows} screens.",
         "not_full": "The grid is not rectangular: rows or columns cannot be added or removed.",
-        "min_size": "The last row or column cannot be removed: the map would have no screens.",
         "refuse_player": "The character is in the screens you want to remove.",
         "refuse_teleport": "Some teleports point to those screens. Change them first.",
         "refuse_enemy": "Some enemies have their path in those screens. Delete or move them first.",
@@ -84,6 +108,11 @@ TEXTS = {
         "title": "Map editor (beta)",
         "badge": "BETA · READ-ONLY",
         "readonly": "Read-only: changes are not saved.",
+        "badge_edit": "BETA · EDITING", "unlock": "Unlock editing", "lock": "Lock editing",
+        "unlock_ask": "Unlocking lets you change the map and save it to maps.tmx. Unlock?",
+        "unlock_remember": "Do not ask again",
+        "lock_dirty": "There are unsaved changes: save them or undo them before locking.",
+        "unlocked": "Editing unlocked: changes are saved to maps.tmx.",
         "help_tiles": "Paint with the left button (drag) and erase with the right one. Pick the tile in the palette.",
         "help_objects": "Left click: select an object, or place the sprite picked in the palette. Drag to move it "
                         "(snaps to 8 px). Right click: delete the object.",
@@ -94,7 +123,7 @@ TEXTS = {
         "screen_title": "Screen {n} · {title}",
         "object_title": "Object {name} · {kind}",
         "kind_tile": "gid {gid}", "kind_marker": "point {type}",
-        "props": "Properties", "key": "Key", "value": "Value",
+        "props": "Properties", "key": "Key", "type": "Type", "value": "Value",
         "add_prop": "+ PROPERTY", "remove_prop": "− PROPERTY", "apply": "APPLY", "delete": "DELETE OBJECT",
         "create_attrs": "CREATE SCREEN ATTRIBUTES", "name": "Name:", "x": "X:", "y": "Y:",
         "undo": "UNDO", "save": "SAVE",
@@ -102,7 +131,7 @@ TEXTS = {
         "undone": "Undone", "nothing_undo": "Nothing to undo",
         "unsaved": "There are unsaved changes. Save them before leaving?",
         "bad_name": "A property has no name or is repeated.",
-        "bad_value": "The value of '{name}' must be {type}.", "bool": "true or false", "int": "an integer",
+        "bad_value": "The value of '{name}' must be {type}.", "bool": "true or false", "int": "an integer", "color": "a color #AARRGGBB", "object": "an object id (integer)",
         "float": "a number", "no_tile": "Pick a tile in the palette.", "no_sprite": "Pick a sprite in the palette.",
         "error_load": "Could not read maps.tmx: {error}", "error_save": "Could not save: {error}",
         "status": "Screen {n} · {w}x{h} tiles at ({sx},{sy}) · {objs} objects",
@@ -114,8 +143,10 @@ TEXTS = {
 ZOOM = 2                       # pixeles de pantalla por pixel del mapa
 CHARS_W, CHARS_H = 32, 24      # pantalla del Spectrum en caracteres
 # Conjuntos de la paleta: los de tiles pintan el mapa; los de sprites colocan objetos
-SET_NAMES = ("tiles", "dark tileset", "sprites", "sprites alt")
-SPRITE_SETS = ("sprites", "sprites alt")
+TILED_TYPES = ("string", "int", "float", "bool", "color", "file", "object")
+COLOR_RE = re.compile(r"^#[0-9a-fA-F]{8}$")
+TILE_SET_NAMES = ("tiles", "dark tileset")       # pestaña TILES
+OBJECT_SET_NAMES = ("sprites", "sprites alt")    # pestaña OBJETOS
 SNAP = 8                       # rejilla al mover objetos
 # Beta: el editor solo muestra el mapa (seleccionar y navegar). No modifica ni guarda maps.tmx.
 # Ponlo a False para permitir editar y guardar.
@@ -387,6 +418,9 @@ class MapCanvas(QWidget):
         if obj.get("type") == "text":
             # el juego activa el texto con el tile que contiene el punto: celda 8x8 alineada
             return (x // TILE) * TILE, (y // TILE) * TILE, TILE, TILE
+        if self._enemyId(obj) is not None:
+            # punto referenciado de un enemigo: se pinta con un ajuste de +1 en x e y
+            return x - TILE // 2 + 1, y - TILE // 2 + 1, TILE, TILE
         return x - TILE // 2, y - TILE // 2, TILE, TILE
 
 
@@ -402,6 +436,36 @@ class FitScrollArea(QScrollArea):
         self._onResize(self.viewport().width(), self.viewport().height())
 
 
+class GridSizeDialog(QDialog):
+    """Popup para fijar columnas y filas de la rejilla de pantallas."""
+    MAX = 64
+
+    def __init__(self, parent, texts, cols, rows):
+        super().__init__(parent)
+        self.setWindowTitle(texts["resize_title"])
+        layout = QVBoxLayout(self)
+        layout.addWidget(label(texts["resize_hint"], "muted", wrap=True))
+        grid = QGridLayout()
+        self.colsSpin = QSpinBox()
+        self.colsSpin.setRange(1, self.MAX)
+        self.colsSpin.setValue(cols)
+        self.rowsSpin = QSpinBox()
+        self.rowsSpin.setRange(1, self.MAX)
+        self.rowsSpin.setValue(rows)
+        grid.addWidget(label(texts["resize_cols"]), 0, 0)
+        grid.addWidget(self.colsSpin, 0, 1)
+        grid.addWidget(label(texts["resize_rows"]), 1, 0)
+        grid.addWidget(self.rowsSpin, 1, 1)
+        layout.addLayout(grid)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def values(self):
+        return self.colsSpin.value(), self.rowsSpin.value()
+
+
 class MapEditor(EditorPage):
     def __init__(self, app, parent=None):
         self.lang = "es" if app.current_lang == "Spanish" else "en"
@@ -409,8 +473,12 @@ class MapEditor(EditorPage):
         super().__init__(app, self.texts["title"], parent)
         self.tmx = None
         self.key = None
+        self.readOnly = READ_ONLY     # se puede desbloquear desde la cabecera
         self.mode = "tiles"
         self.target = None            # objeto (o atributos de pantalla) que edita el panel
+        self.cell = None              # celda (ax, ay) seleccionada en la pestaña Tiles
+        self.clipboard = None         # (sprite, puntos referenciados) copiados con Ctrl+C
+        self.lastPoint = None         # ultimo clic en la pestaña Objetos: donde se pega
         self.selectedGid = {"tiles": None, "objects": None}
         self.stroke = None
         self.gridOn = True
@@ -418,7 +486,6 @@ class MapEditor(EditorPage):
         self._viewport = (760, 700)
         self._images = {}
         self._backgrounds = {}
-        self._propMeta = {}
         try:
             self.tmx = TmxMap(MAPS_FILE)
         except (OSError, TmxError, ET.ParseError) as e:
@@ -426,21 +493,22 @@ class MapEditor(EditorPage):
             return
         self._buildUi()
         self.setScreen(self.tmx.chunkKeys()[0])
-        self.onSetChanged(self.setCombo.currentIndex())
-        if READ_ONLY:
-            self.setStatus(self.texts["readonly"], "warn")
-        else:
-            self.addFooterButton(self.texts["save"], "primary", self.save)
-            self.addFooterButton(self.texts["undo"], None, self.undo, left=True)
-            for sequence, action in (("Ctrl+Z", self.undo), ("Ctrl+S", self.save)):
-                shortcut = QShortcut(QKeySequence(sequence), self)
-                shortcut.activated.connect(action)
+        self.saveBtn = self.addFooterButton(self.texts["save"], "primary", self.save)
+        self.undoBtn = self.addFooterButton(self.texts["undo"], None, self.undo, left=True)
+        self.screenPrevBtn = self.addFooterButton("◀", None, lambda: self.stepScreen(-1), left=True)
+        self.footerLeft.addWidget(self.screenCombo)
+        self.screenNextBtn = self.addFooterButton("▶", None, lambda: self.stepScreen(1), left=True)
+        for sequence, action in (("Ctrl+Z", self.undo), ("Ctrl+S", self.save),
+                                 ("Ctrl+C", self.copySprite), ("Ctrl+V", self.pasteSprite)):
+            shortcut = QShortcut(QKeySequence(sequence), self)
+            shortcut.activated.connect(action)
+        self.setReadOnly(self.readOnly)
 
     # ------------------------------------------------------------------ interfaz
 
     def _buildUi(self):
-        badge = label(self.texts["badge"], "warn")
-        self.headerLayout.insertWidget(1, badge)
+        self.badgeLabel = label("", "warn")
+        self.headerLayout.insertWidget(1, self.badgeLabel)
         self.headerLayout.addWidget(self._screenCombo())
         gridCheck = QCheckBox(self.texts["grid"])
         gridCheck.setChecked(self.gridOn)
@@ -451,6 +519,8 @@ class MapEditor(EditorPage):
         self.overviewBox.setToolTip(self.texts["overview_tip"])
         self.overviewBox.toggled.connect(self.setOverview)
         self.headerLayout.addWidget(self.overviewBox)
+        self.lockBtn = button("", None, self.toggleReadOnly)
+        self.headerLayout.addWidget(self.lockBtn)
 
         columns = QHBoxLayout()
         columns.setSpacing(14)
@@ -463,17 +533,29 @@ class MapEditor(EditorPage):
         canvasScroll.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         columns.addWidget(canvasScroll, 1)
 
-        # derecha: un solo panel flotante: propiedades arriba y paleta debajo
+        # derecha: un panel flotante con tres pestañas. Las propiedades y la paleta se
+        # colocan en la pestaña activa (una sola instancia de cada una).
         panel = floatingPanel(QFrame())
         panel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)
         sideLayout = QVBoxLayout(panel)
         sideLayout.setContentsMargins(14, 12, 14, 14)
         sideLayout.setSpacing(8)
-        sideLayout.addWidget(label(self.texts["props"], "heading"))
-        sideLayout.addWidget(self._propertiesTab(), 1)
-        sideLayout.addWidget(separator())
-        sideLayout.addWidget(label(self.texts["palette"], "heading"))
-        sideLayout.addWidget(self._paletteTab())
+        self.propsBox = self._propertiesTab()
+        self.paletteBox = self._paletteTab()
+        self.sep = separator()
+        self.tabs = QTabWidget()
+        self.pageLayouts = []
+        for name in ("tab_screen", "tab_objects", "tab_tiles"):
+            page = QWidget()
+            layout = QVBoxLayout(page)
+            layout.setContentsMargins(0, 8, 0, 0)
+            layout.setSpacing(8)
+            self.pageLayouts.append(layout)
+            self.tabs.addTab(page, self.texts[name])
+        self.tabs.setCurrentIndex(2)          # al abrir, la pestaña TILES (modo por defecto)
+        self.tabs.currentChanged.connect(self.onTabChanged)
+        sideLayout.addWidget(self.tabs, 1)
+        self.onTabChanged(self.tabs.currentIndex())
 
         sideScroll = QScrollArea()
         sideScroll.setWidget(panel)
@@ -484,13 +566,51 @@ class MapEditor(EditorPage):
         columns.addWidget(sideScroll)
 
         self.body.addLayout(columns, 1)
-        if READ_ONLY:
-            for btn in self.gridButtons + [self.addPropBtn, self.removePropBtn, self.createAttrsBtn,
-                                           self.applyBtn, self.deleteBtn]:
-                btn.setEnabled(False)
-            for widget in (self.nameEdit, self.xSpin, self.ySpin):
-                widget.setReadOnly(True)
-            self.propTable.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+
+    def setReadOnly(self, on):
+        """Bloquea o desbloquea la edicion: botones, campos de propiedades y la insignia de cabecera."""
+        self.readOnly = on
+        t = self.texts
+        for btn in [self.resizeBtn, self.addPropBtn, self.removePropBtn, self.createAttrsBtn,
+                                       self.applyBtn, self.deleteBtn]:
+            btn.setEnabled(not on)
+        for widget in (self.nameEdit, self.xSpin, self.ySpin):
+            widget.setReadOnly(on)
+        self.propTable.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers if on else
+                                       QAbstractItemView.EditTrigger.DoubleClicked |
+                                       QAbstractItemView.EditTrigger.EditKeyPressed)
+        self.badgeLabel.setText(t["badge"] if on else t["badge_edit"])
+        self.lockBtn.setText(t["unlock"] if on else t["lock"])
+        self.saveBtn.setVisible(not on)
+        self.undoBtn.setVisible(not on)
+        if on:
+            self.setStatus(t["readonly"], "warn")
+        if self.key is not None:
+            self.refreshPanel()
+
+    def unlockRemembered(self):
+        """True si el usuario marco "No volver a preguntar" al desbloquear (ajuste guardado en el equipo)."""
+        return QSettings("zx-infinity", "map_editor").value("unlock_remembered", False, type=bool)
+
+    def toggleReadOnly(self):
+        if self.readOnly:
+            if not self.unlockRemembered():
+                box = QMessageBox(QMessageBox.Icon.Warning, self.texts["title"], self.texts["unlock_ask"],
+                                  QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+                box.setDefaultButton(QMessageBox.StandardButton.No)
+                remember = QCheckBox(self.texts["unlock_remember"])
+                box.setCheckBox(remember)
+                if box.exec() != QMessageBox.StandardButton.Yes:
+                    return
+                if remember.isChecked():
+                    QSettings("zx-infinity", "map_editor").setValue("unlock_remembered", True)
+            self.setReadOnly(False)
+            self.setStatus(self.texts["unlocked"], "ok")
+        else:
+            if self.tmx is not None and self.tmx.dirty:
+                warning(self, self.texts["title"], self.texts["lock_dirty"])
+                return
+            self.setReadOnly(True)
 
     def _screenCombo(self):
         """Listado de pantallas (cabecera) y controles para anadir o quitar filas y columnas."""
@@ -500,15 +620,11 @@ class MapEditor(EditorPage):
         layout.setSpacing(6)
         self.screenCombo = QComboBox()
         self.screenCombo.setMinimumWidth(200)
-        self.screenCombo.currentIndexChanged.connect(self.onScreenPicked)
-        layout.addWidget(self.screenCombo)
+        self.screenCombo.currentIndexChanged.connect(self.onScreenPicked)   # se coloca en la barra inferior
         self.gridLabel = label("", "muted")
         layout.addWidget(self.gridLabel)
-        self.gridButtons = []
-        for op in ("row_add", "row_del", "col_add", "col_del"):
-            btn = button(self.texts[op], None, lambda o=op: self.changeGrid(o))
-            self.gridButtons.append(btn)
-            layout.addWidget(btn)
+        self.resizeBtn = button(self.texts["resize_btn"], None, self.resizeGrid)
+        layout.addWidget(self.resizeBtn)
         return container
 
     def _paletteTab(self):
@@ -516,9 +632,7 @@ class MapEditor(EditorPage):
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        self.setCombo = QComboBox()
-        for name in SET_NAMES:
-            self.setCombo.addItem(self.texts["sets"][name], name)
+        self.setCombo = QComboBox()          # los conjuntos dependen de la pestaña (ver fillSets)
         self.setCombo.currentIndexChanged.connect(self.onSetChanged)
         layout.addWidget(self.setCombo)
         self.palette = TilePalette()
@@ -531,6 +645,49 @@ class MapEditor(EditorPage):
         layout.addWidget(self.helpLabel)
         return tab
 
+    def onTabChanged(self, index):
+        """La pestaña decide el modo: pantalla (propiedades de la pantalla), objetos (sprites) o tiles."""
+        self.target = None               # al cambiar de pestaña se deselecciona
+        self.cell = None
+        for layout in self.pageLayouts:
+            for widget in (self.propsBox, self.sep, self.paletteBox):
+                layout.removeWidget(widget)
+                widget.hide()
+        if index == 0:
+            self.mode = "screen"
+            self.target = self.defaultTarget()
+            self.pageLayouts[0].addWidget(self.propsBox, 1)
+            self.propsBox.show()
+            self.helpLabel.setText(self.texts["help_screen"])
+        elif index == 1:
+            self.mode = "objects"
+            self.pageLayouts[1].addWidget(self.propsBox, 1)
+            self.pageLayouts[1].addWidget(self.sep)
+            self.pageLayouts[1].addWidget(self.paletteBox)
+            for widget in (self.propsBox, self.sep, self.paletteBox):
+                widget.show()
+            self.fillSets(OBJECT_SET_NAMES)
+        else:
+            self.mode = "tiles"
+            self.pageLayouts[2].addWidget(self.propsBox, 1)
+            self.pageLayouts[2].addWidget(self.sep)
+            self.pageLayouts[2].addWidget(self.paletteBox)
+            for widget in (self.propsBox, self.sep, self.paletteBox):
+                widget.show()
+            self.fillSets(TILE_SET_NAMES)
+        if not self.fitsTab(self.target):
+            self.target = None               # el objeto seleccionado no es de esta pestaña
+        self.canvas.update()
+        self.refreshPanel()
+
+    def fillSets(self, names):
+        self.setCombo.blockSignals(True)
+        self.setCombo.clear()
+        for name in names:
+            self.setCombo.addItem(self.texts["sets"][name], name)
+        self.setCombo.blockSignals(False)
+        self.onSetChanged(0)
+
     def _propertiesTab(self):
         tab = QWidget()
         layout = QVBoxLayout(tab)
@@ -540,6 +697,16 @@ class MapEditor(EditorPage):
         layout.addWidget(self.panelTitle)
         self.panelHint = label(self.texts["panel_none"], "muted", wrap=True)
         layout.addWidget(self.panelHint)
+        self.stackWidget = QWidget()          # alterna entre los objetos que ocupan la misma posicion
+        stackRow = QHBoxLayout(self.stackWidget)
+        stackRow.setContentsMargins(0, 0, 0, 0)
+        stackRow.addWidget(label(self.texts["stack"], "muted"))
+        stackRow.addWidget(button("‹", None, lambda: self.cycleStack(-1)))
+        self.stackLabel = label("", "muted")
+        stackRow.addWidget(self.stackLabel)
+        stackRow.addWidget(button("›", None, lambda: self.cycleStack(1)))
+        self.stackWidget.hide()
+        layout.addWidget(self.stackWidget)
 
         xyRow = QHBoxLayout()
         self.nameEdit = QLineEdit()
@@ -557,10 +724,12 @@ class MapEditor(EditorPage):
         self.xyWidget.setLayout(xyRow)
         layout.addWidget(self.xyWidget)
 
-        self.propTable = QTableWidget(0, 2)
+        self.propTable = QTableWidget(0, 3)
         self.propTable.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)
-        self.propTable.setHorizontalHeaderLabels([self.texts["key"], self.texts["value"]])
-        self.propTable.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.propTable.setHorizontalHeaderLabels([self.texts["key"], self.texts["type"], self.texts["value"]])
+        self.propTable.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.propTable.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.propTable.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.propTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         layout.addWidget(self.propTable, 1)
 
@@ -573,6 +742,8 @@ class MapEditor(EditorPage):
 
         self.createAttrsBtn = button(self.texts["create_attrs"], None, self.createAttributes)
         layout.addWidget(self.createAttrsBtn)
+        self.pointBtn = button("", None, self.togglePoint)     # punto de recorrido de un sprite
+        layout.addWidget(self.pointBtn)
         actionRow = QHBoxLayout()
         self.applyBtn = button(self.texts["apply"], "primary", self.apply)
         self.deleteBtn = button(self.texts["delete"], "danger", self.deleteTarget)
@@ -580,6 +751,13 @@ class MapEditor(EditorPage):
         actionRow.addWidget(self.deleteBtn)
         layout.addLayout(actionRow)
         return tab
+
+    def stepScreen(self, step):
+        """Pasa a la pantalla anterior (-1) o siguiente (+1), en el orden de la rejilla."""
+        keys = self.tmx.chunkKeys()
+        i = keys.index(self.key) + step
+        if 0 <= i < len(keys):
+            self.setScreen(keys[i])
 
     def onScreenPicked(self, index):
         key = self.screenCombo.itemData(index)
@@ -600,57 +778,71 @@ class MapEditor(EditorPage):
         self.overviewBox.setChecked(False)
         self.setScreen(key)
 
-    def changeGrid(self, op):
-        """Anade o quita una fila (abajo) o una columna (derecha) de pantallas."""
-        if READ_ONLY:
+    def resizeGrid(self):
+        """Popup para fijar el numero de columnas y filas; se confirma antes de aplicar."""
+        if self.readOnly:
             return
         t, tmx = self.texts, self.tmx
         if not tmx.isGridFull():
             warning(self, t["title"], t["not_full"])
             return
         xs, ys = tmx.grid()
-        oldCols = len(xs)
-        if op in ("row_add", "col_add"):
-            axis = "row" if op == "row_add" else "col"
-            tmx.pushUndo()
-            keys = tmx.addRow() if axis == "row" else tmx.addColumn()
-            if axis == "col":
-                tmx.remapTeleports(oldCols, oldCols + 1)
-            msg = t["added"].format(what=t["what_" + axis], n=len(keys))
-        else:
-            axis = "row" if op == "row_del" else "col"
-            if (axis == "row" and len(ys) <= 1) or (axis == "col" and len(xs) <= 1):
-                warning(self, t["title"], t["min_size"])
-                return
-            problems = tmx.removalProblems(axis)
-            if problems:
-                warning(self, t["title"], "\n".join(t["refuse_" + p] for p in problems))
-                return
-            keys = tmx.edgeKeys(axis)
-            objs = sum(len(tmx.objectsIn(k)) for k in keys)
-            if not confirm(self, t["title"], t["confirm_remove"].format(screens=len(keys), objs=objs), warn=True):
-                return
-            tmx.pushUndo()
-            screens, removed = tmx.removeEdge(axis)
-            if axis == "col":
-                tmx.remapTeleports(oldCols, oldCols - 1)
-            msg = t["removed"].format(what=t["what_" + axis], screens=screens, objs=removed)
+        oldCols, oldRows = len(xs), len(ys)
+        dlg = GridSizeDialog(self, t, oldCols, oldRows)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        newCols, newRows = dlg.values()
+        if (newCols, newRows) == (oldCols, oldRows):
+            return
+        keepCols, keepRows = min(newCols, oldCols), min(newRows, oldRows)
+        gone = [k for k in tmx.chunkKeys() if xs.index(k[0]) >= newCols or ys.index(k[1]) >= newRows]
+        objs = sum(len(tmx.objectsIn(k)) for k in gone)
+        added = newCols * newRows - keepCols * keepRows
+        text = t["resize_confirm"].format(oldCols=oldCols, oldRows=oldRows, newCols=newCols, newRows=newRows,
+                                          added=added, screens=len(gone), objs=objs)
+        if not confirm(self, t["title"], text, warn=bool(gone)):
+            return
+
+        tmx.pushUndo()
+        cols, rows = oldCols, oldRows
+        refusal = None
+        while rows < newRows:
+            tmx.addRow()
+            rows += 1
+        while cols < newCols:
+            tmx.addColumn()
+            tmx.remapTeleports(cols, cols + 1)
+            cols += 1
+        while rows > newRows and refusal is None:
+            refusal = tmx.removalProblems("row") or None
+            if refusal is None:
+                tmx.removeEdge("row")
+                rows -= 1
+        while cols > newCols and refusal is None:
+            refusal = tmx.removalProblems("col") or None
+            if refusal is None:
+                tmx.removeEdge("col")
+                tmx.remapTeleports(cols, cols - 1)
+                cols -= 1
+        if refusal:
+            tmx.undo()
+            warning(self, t["title"], "\n".join(t["refuse_" + p] for p in refusal))
+            return
+
         self.target = None
         self.stroke = None
         key = self.key if self.key in tmx.chunkKeys() else tmx.chunkKeys()[0]
         self.canvas.fit(*self._viewport)
         self.setScreen(key)
-        self.setStatus(msg, "ok")
+        self.setStatus(t["resized"].format(cols=newCols, rows=newRows), "ok")
 
     def setGrid(self, on):
         self.gridOn = on
         self.canvas.update()
 
     def onSetChanged(self, _index):
-        """El conjunto elegido decide el modo: tiles pinta el mapa, sprites coloca objetos."""
-        name = self.setCombo.currentData()
-        self.mode = "objects" if name in SPRITE_SETS else "tiles"
-        self.helpLabel.setText(self.texts["help_" + self.mode])
+        if self.mode in ("tiles", "objects"):
+            self.helpLabel.setText(self.texts["help_" + self.mode])
         self.showSet()
         self.canvas.update()
 
@@ -714,7 +906,8 @@ class MapEditor(EditorPage):
 
     def setScreen(self, key):
         self.key = key
-        self.target = self.defaultTarget()
+        self.cell = None
+        self.target = self.defaultTarget() if self.mode != "tiles" else None
         self.canvas.update()
         self.refreshScreenButtons()
         self.refreshPanel()
@@ -726,10 +919,12 @@ class MapEditor(EditorPage):
         attrs = self.tmx.screenAttributes(key)
         if attrs is None:
             return ""
-        for prop in self.tmx.properties(attrs):
-            if prop.get("name") == "title":
-                return prop.get("value", "")
-        return ""
+        # igual que el build: title_<idioma del juego> tiene prioridad sobre title
+        props = {prop.get("name"): prop.get("value", "") for prop in self.tmx.properties(attrs)}
+        lang = str(getGameAttribute("gameLanguage", "en", MAPS_FILE)).lower()
+        if "title_" + lang in props:
+            return props["title_" + lang]
+        return props.get("title", "")
 
     def refreshScreenButtons(self):
         """Reconstruye el selector de pantallas (numero y titulo) y elige la actual."""
@@ -751,6 +946,19 @@ class MapEditor(EditorPage):
         if self.key is None:
             return
         n = self.screenNumber(self.key)
+        self.stackWidget.hide()
+        self.pointBtn.hide()
+        if t is None and self.mode == "tiles" and self.cell is not None:
+            self.panelTitle.setText(texts["cell_title"].format(x=self.cell[0], y=self.cell[1]))
+            self.panelHint.hide()
+            self.xyWidget.hide()
+            self.createAttrsBtn.hide()
+            self.setTableEnabled(True)
+            self.applyBtn.setEnabled(not self.readOnly)
+            self.deleteBtn.setEnabled(False)
+            self.propTable.setRowCount(0)
+            self.refreshStatus()
+            return
         if t is None:
             self.panelTitle.setText(texts["screen_title"].format(n=n, title=self.screenTitle(self.key) or texts["empty"]))
             self.panelHint.setText(texts["panel_none"])
@@ -771,11 +979,19 @@ class MapEditor(EditorPage):
                 else texts["kind_marker"].format(type=t.get("type") or "")
             self.panelTitle.setText(texts["object_title"].format(name=t.get("name") or ("#" + t.get("id", "")), kind=kind))
         self.panelHint.hide()
+        if t.get("gid") is not None:
+            self.pointBtn.setText(texts["remove_point"] if self.tmx.pointsFor(t) else texts["add_point"])
+            self.pointBtn.setEnabled(not self.readOnly)
+            self.pointBtn.show()
+        stack = self.stackOf(t)
+        if len(stack) > 1:
+            self.stackLabel.setText(f"{stack.index(t) + 1} / {len(stack)}")
+            self.stackWidget.show()
         self.xyWidget.show()
         self.createAttrsBtn.hide()
         self.setTableEnabled(True)
-        self.applyBtn.setEnabled(not READ_ONLY)
-        self.deleteBtn.setEnabled(not READ_ONLY)
+        self.applyBtn.setEnabled(not self.readOnly)
+        self.deleteBtn.setEnabled(not self.readOnly)
 
         w, h = self.tmx.chunkSize(self.key)
         sw, sh = self.skip
@@ -791,14 +1007,13 @@ class MapEditor(EditorPage):
         self.ySpin.blockSignals(False)
 
         props = self.tmx.properties(t)
-        self._propMeta = {p["name"]: p for p in props if "name" in p}
         self.propTable.setRowCount(0)
         for p in props:
-            self._appendRow(p.get("name", ""), p.get("value", ""))
+            self._appendRow(p.get("name", ""), p.get("value", ""), p.get("type", "string"))
         self.refreshStatus()
 
     def setTableEnabled(self, enabled):
-        editable = enabled and not READ_ONLY
+        editable = enabled and not self.readOnly
         self.propTable.setEnabled(enabled)
         self.addPropBtn.setEnabled(editable)
         self.removePropBtn.setEnabled(editable)
@@ -816,28 +1031,80 @@ class MapEditor(EditorPage):
         else:
             self.setStatus(text)
 
-    def _appendRow(self, name, value):
+    def _appendRow(self, name, value, ptype="string"):
         row = self.propTable.rowCount()
         self.propTable.insertRow(row)
         self.propTable.setItem(row, 0, QTableWidgetItem(name))
-        self.propTable.setItem(row, 1, QTableWidgetItem(value))
+        typeBox = QComboBox()
+        typeBox.addItems(TILED_TYPES)
+        typeBox.setCurrentIndex(TILED_TYPES.index(ptype) if ptype in TILED_TYPES else 0)
+        typeBox.setEnabled(not self.readOnly)
+        self.propTable.setCellWidget(row, 1, typeBox)
+        if name in ENUM_VALUES and ptype == "string":      # lista cerrada: desplegable
+            combo = QComboBox()
+            items = ENUM_VALUES[name] + ([value] if value and value not in ENUM_VALUES[name] else [])
+            combo.addItems(items)
+            combo.setCurrentIndex(items.index(value) if value in items else 0)
+            combo.setEnabled(not self.readOnly)
+            self.propTable.setCellWidget(row, 2, combo)
+        else:
+            self.propTable.setItem(row, 2, QTableWidgetItem(value))
+
+    def _valueOf(self, row):
+        widget = self.propTable.cellWidget(row, 2)
+        if isinstance(widget, QComboBox):
+            return widget.currentText().strip()
+        item = self.propTable.item(row, 2)
+        return item.text().strip() if item else ""
 
     def addProperty(self):
-        if READ_ONLY:
+        """+ prop: menu con las propiedades que admite el objeto (con su tipo) y que aun no tiene."""
+        if self.readOnly:
             return
+        if self.target is not None:
+            category = categoryOf(self.target)
+        else:
+            category = "text" if self.cell is not None else None     # celda sin texto: se creara un texto
+        present = {self.propTable.item(r, 0).text().strip() for r in range(self.propTable.rowCount())
+                   if self.propTable.item(r, 0)}
+        options = [(n, t) for n, t in knownProperties(category, self.tmx.observedProperties())
+                   if n not in present] if category else []
+        menu = QMenu(self)
+        for name, ptype in options:
+            action = menu.addAction(f"{name}  ({ptype})")
+            action.triggered.connect(lambda _c=False, n=name, t=ptype: self._addNamedRow(n, t))
+        if options:
+            menu.addSeparator()
+        other = menu.addAction(self.texts["other_prop"])
+        other.triggered.connect(lambda _c=False: self._addBlankRow())
+        menu.exec(QCursor.pos())
+
+    def _addNamedRow(self, name, ptype):
+        """Propiedad del catalogo: nombre y tipo fijados, valor inicial valido para ese tipo."""
+        row = self.propTable.rowCount()
+        self._appendRow(name, ENUM_VALUES[name][0] if name in ENUM_VALUES
+                        else {"bool": "false", "int": "0", "float": "0"}.get(ptype, ""), ptype)
+        self.propTable.setCurrentCell(row, 2)
+        widget = self.propTable.cellWidget(row, 2)
+        if isinstance(widget, QComboBox):
+            widget.setFocus()
+        else:
+            self.propTable.editItem(self.propTable.item(row, 2))
+
+    def _addBlankRow(self):
         self._appendRow("", "")
         self.propTable.setCurrentCell(self.propTable.rowCount() - 1, 0)
         self.propTable.editItem(self.propTable.item(self.propTable.rowCount() - 1, 0))
 
     def removeProperty(self):
-        if READ_ONLY:
+        if self.readOnly:
             return
         rows = sorted({i.row() for i in self.propTable.selectedIndexes()}, reverse=True)
         for row in rows:
             self.propTable.removeRow(row)
 
     def createAttributes(self):
-        if READ_ONLY:
+        if self.readOnly:
             return
         if self.key is None:
             return
@@ -850,29 +1117,30 @@ class MapEditor(EditorPage):
     # ------------------------------------------------------------------ acciones del panel
 
     def apply(self):
-        if READ_ONLY:
+        if self.readOnly:
             return
         t = self.target
-        if t is None:
+        cellMode = self.mode == "tiles" and self.cell is not None
+        if t is None and not cellMode:
             return
         props = []
         names = set()
         for row in range(self.propTable.rowCount()):
             name = (self.propTable.item(row, 0).text() if self.propTable.item(row, 0) else "").strip()
-            value = (self.propTable.item(row, 1).text() if self.propTable.item(row, 1) else "").strip()
+            value = self._valueOf(row)
+            ptype = self.propTable.cellWidget(row, 1).currentText()
             if not name or name in names:
                 warning(self, self.texts["title"], self.texts["bad_name"])
                 return
             names.add(name)
-            meta = dict(self._propMeta.get(name, {}))
-            ptype = meta.get("type") or self._inferType(value)
             if ptype == "bool":
                 if value.lower() not in ("true", "false"):
                     warning(self, self.texts["title"], self.texts["bad_value"].format(name=name, type=self.texts["bool"]))
                     return
                 value = value.lower()
             elif ptype in ("int", "object") and not INT_RE.match(value):
-                warning(self, self.texts["title"], self.texts["bad_value"].format(name=name, type=self.texts["int"]))
+                warning(self, self.texts["title"], self.texts["bad_value"].format(
+                    name=name, type=self.texts["int"] if ptype == "int" else self.texts["object"]))
                 return
             elif ptype == "float":
                 try:
@@ -880,39 +1148,53 @@ class MapEditor(EditorPage):
                 except ValueError:
                     warning(self, self.texts["title"], self.texts["bad_value"].format(name=name, type=self.texts["float"]))
                     return
+            elif ptype == "color" and value and not COLOR_RE.match(value):
+                warning(self, self.texts["title"], self.texts["bad_value"].format(name=name, type=self.texts["color"]))
+                return
             prop = {"name": name, "value": value}
             if ptype != "string":
                 prop["type"] = ptype
-            if meta.get("propertytype"):
-                prop["propertytype"] = meta["propertytype"]
             props.append(prop)
 
+        if cellMode and t is None and not props:
+            return
         self.tmx.pushUndo()
-        newName = self.nameEdit.text().strip()
-        if newName:
-            t.set("name", newName)
-        elif "name" in t.attrib:
-            del t.attrib["name"]
-        self.tmx.moveObject(t, self.xSpin.value(), self.ySpin.value())
+        if t is None:                        # la celda aun no tenia texto: se crea
+            ax, ay = self.cell
+            t = self.tmx.addMarker(self.key, ax * TILE, ay * TILE, type="text")
+            self.target = t
+        elif cellMode and not props:         # sin propiedades el texto de la celda sobra
+            self.tmx.removeObject(t)
+            self.target = None
+            self.afterChange(self.texts["applied"])
+            return
+        else:
+            newName = self.nameEdit.text().strip()
+            if newName:
+                t.set("name", newName)
+            elif "name" in t.attrib:
+                del t.attrib["name"]
+            self.tmx.moveObject(t, self.xSpin.value(), self.ySpin.value())
         self.tmx.setProperties(t, props)
         self.afterChange(self.texts["applied"])
 
-    def _inferType(self, value):
-        if value.lower() in ("true", "false"):
-            return "bool"
-        if INT_RE.match(value):
-            return "int"
-        return "string"
-
     def deleteTarget(self):
-        if READ_ONLY:
+        if self.readOnly:
             return
         t = self.target
         if t is None:
             return
+        if t.get("gid") is not None:         # un sprite se lleva sus puntos referenciados: se pregunta antes
+            refs = self.tmx.pointsFor(t)
+            text = self.texts["confirm_sprite_refs"].format(n=len(refs)) if refs else self.texts["confirm_sprite"]
+            if not confirm(self, self.texts["title"], text, warn=True):
+                return
         self.tmx.pushUndo()
+        if t.get("gid") is not None:
+            for point in self.tmx.pointsFor(t):
+                self.tmx.removeObject(point)
         self.tmx.removeObject(t)
-        self.target = self.defaultTarget()
+        self.target = None if self.mode == "tiles" and self.cell is not None else self.defaultTarget()
         self.afterChange(self.texts["applied"])
 
     def afterChange(self, message):
@@ -931,17 +1213,113 @@ class MapEditor(EditorPage):
         return 0 <= col < w and 0 <= row < h
 
     def hitObject(self, mx, my):
-        hit = None
+        """Objeto bajo el punto. Si hay varios (p. ej. textos en la misma celda), cada clic pasa al siguiente."""
+        hits = []
         for _group, obj in self.tmx.objectsIn(self.key):
             x0, y0, rw, rh = self.canvas._rectOf(obj)
-            if x0 <= mx < x0 + rw and y0 <= my < y0 + rh:
-                hit = obj              # el ultimo dibujado queda encima
-        return hit
+            if x0 <= mx < x0 + rw and y0 <= my < y0 + rh and self.fitsTab(obj):
+                hits.append(obj)       # el ultimo dibujado queda encima
+        if not hits:
+            return None
+        if self.target in hits:
+            return hits[(hits.index(self.target) + 1) % len(hits)]
+        return hits[-1]
+
+    def selectCell(self, mx, my):
+        """Pestaña Tiles: la celda pulsada pasa a ser la seleccionada. Sus propiedades son el objeto texto
+        de esa celda (si no existe, el panel aparece vacio y se crea al aplicar una propiedad)."""
+        ax, ay = int(mx // TILE), int(my // TILE)
+        if not self.inside(ax - self.key[0], ay - self.key[1]):
+            return
+        self.cell = (ax, ay)
+        self.target = self.tmx.textAt(self.key, ax, ay)
+        self.refreshPanel()
+        self.canvas.update()
+
+    def fitsTab(self, obj):
+        """Pantalla: solo atributos de pantalla. Tiles: solo textos de celda. Objetos: todo salvo atributos."""
+        if obj is None:
+            return True
+        if self.mode == "screen":
+            return obj.get("type") == SCREEN_ATTRIBUTES
+        if self.mode == "tiles":
+            return obj.get("type") == "text"
+        return obj.get("type") != SCREEN_ATTRIBUTES
+
+    def copySprite(self):
+        """Ctrl+C: copia el sprite seleccionado con sus puntos referenciados."""
+        t = self.target
+        if t is None or t.get("gid") is None:
+            return
+        self.clipboard = (copy.deepcopy(t), [copy.deepcopy(p) for p in self.tmx.pointsFor(t)])
+        self.setStatus(self.texts["copied"], "ok")
+
+    def pasteSprite(self):
+        """Ctrl+V: pega el sprite copiado (con su punto) en el ultimo punto pulsado de la pestaña Objetos."""
+        if self.readOnly or self.clipboard is None or self.mode != "objects" or self.key is None:
+            return
+        sprite, points = self.clipboard
+        if self.lastPoint is not None:
+            x, y = (int(self.lastPoint[0] // SNAP) * SNAP, int(self.lastPoint[1] // SNAP) * SNAP)
+        else:
+            x, y = int(float(sprite.get("x", "0"))) + TILE * 2, int(float(sprite.get("y", "0")))
+        self.tmx.pushUndo()
+        self.target = self.tmx.pasteSprite(sprite, points, x, y)
+        self.afterChange(self.texts["applied"])
+
+    def togglePoint(self):
+        """Sprite sin punto: crea el punto referenciado (16 px a la derecha). Con punto: lo quita."""
+        t = self.target
+        if self.readOnly or t is None or t.get("gid") is None:
+            return
+        self.tmx.pushUndo()
+        refs = self.tmx.pointsFor(t)
+        if refs:
+            for point in refs:
+                self.tmx.removeObject(point)
+        else:
+            x, y = int(float(t.get("x", "0"))), int(float(t.get("y", "0")))
+            point = self.tmx.addMarker(self.key, x + TILE * 2, y)
+            self.tmx.setProperties(point, [{"name": "enemy", "value": t.get("id"), "type": "object"}])
+        self.afterChange(self.texts["applied"])
+
+    def stackOf(self, obj):
+        """Objetos que ocupan la misma posicion que obj, en el orden de dibujo."""
+        if obj is None or self.key is None:
+            return []
+        x0, y0, rw, rh = self.canvas._rectOf(obj)
+        cx, cy = x0 + rw / 2, y0 + rh / 2
+        out = []
+        for _g, o in self.tmx.objectsIn(self.key):
+            ox, oy, ow, oh = self.canvas._rectOf(o)
+            if ox <= cx < ox + ow and oy <= cy < oy + oh and self.fitsTab(o):
+                out.append(o)
+        return out
+
+    def cycleStack(self, step):
+        stack = self.stackOf(self.target)
+        if self.target not in stack:
+            return
+        self.target = stack[(stack.index(self.target) + step) % len(stack)]
+        self.refreshPanel()
+        self.canvas.update()
+
+    def startDrag(self, obj, mx, my):
+        """Selecciona el objeto y empieza a arrastrarlo desde el punto pulsado."""
+        self.target = obj
+        x0, y0, _w, _h = self.canvas._rectOf(obj)
+        self.tmx.pushUndo()
+        self.stroke = {"kind": "drag", "obj": obj, "ox": mx, "oy": my, "x": x0, "y": y0, "changed": False}
+        self.refreshPanel()
+        self.canvas.update()
 
     def onPress(self, mx, my, button):
-        if READ_ONLY:
-            hit = self.hitObject(mx, my) if self.mode == "objects" and button == Qt.MouseButton.LeftButton else None
-            if hit is not None:
+        if self.readOnly or self.mode == "screen":
+            if self.mode == "tiles" and button == Qt.MouseButton.LeftButton:
+                self.selectCell(mx, my)
+                return
+            hit = self.hitObject(mx, my) if self.mode != "tiles" and button == Qt.MouseButton.LeftButton else None
+            if hit is not None and self.fitsTab(hit):
                 self.target = hit
                 self.refreshPanel()
                 self.canvas.update()
@@ -950,6 +1328,11 @@ class MapEditor(EditorPage):
         if not self.inside(col, row):
             return                     # fuera de la zona de juego (fondo del HUD): no se edita
         if self.mode == "tiles":
+            hit = self.hitObject(mx, my)
+            if hit is not None and hit.get("type") == "text" and button == Qt.MouseButton.LeftButton:
+                self.startDrag(hit, mx, my)     # un texto se mueve; en el resto de celdas se pinta
+                return
+            self.selectCell(mx, my)
             gid = self.selectedGid["tiles"] if button == Qt.MouseButton.LeftButton else \
                 (EMPTY_TILE if button == Qt.MouseButton.RightButton else None)
             if gid is None:
@@ -961,8 +1344,19 @@ class MapEditor(EditorPage):
             self.paintAt(mx, my)
             return
 
+        self.lastPoint = (mx, my)
         hit = self.hitObject(mx, my)
         if button == Qt.MouseButton.RightButton:
+            if hit is not None and hit.get("gid") is not None:
+                gid = self.selectedGid["objects"]          # sprite: lo reemplaza por el de la paleta
+                if gid is None:
+                    self.setStatus(self.texts["no_sprite"], "error")
+                    return
+                self.tmx.pushUndo()
+                self.tmx.setSpriteGid(hit, gid)
+                self.target = hit
+                self.afterChange(self.texts["applied"])
+                return
             if hit is not None:
                 self.tmx.pushUndo()
                 self.tmx.removeObject(hit)
@@ -971,12 +1365,7 @@ class MapEditor(EditorPage):
                 self.afterChange(self.texts["applied"])
             return
         if hit is not None:
-            self.target = hit
-            x0, y0, _w, _h = self.canvas._rectOf(hit)
-            self.tmx.pushUndo()
-            self.stroke = {"kind": "drag", "obj": hit, "ox": mx, "oy": my, "x": x0, "y": y0, "changed": False}
-            self.refreshPanel()
-            self.canvas.update()
+            self.startDrag(hit, mx, my)
             return
         gid = self.selectedGid["objects"]
         if gid is None:
@@ -1021,7 +1410,7 @@ class MapEditor(EditorPage):
     # ------------------------------------------------------------------ deshacer, guardar, salir
 
     def undo(self):
-        if READ_ONLY:
+        if self.readOnly:
             return
         if not self.tmx.canUndo():
             self.setStatus(self.texts["nothing_undo"], "muted")
@@ -1035,7 +1424,7 @@ class MapEditor(EditorPage):
         self.setStatus(self.texts["undone"], "ok")
 
     def save(self):
-        if READ_ONLY:
+        if self.readOnly:
             self.setStatus(self.texts["readonly"], "warn")
             return
         if self.tmx is None:
@@ -1048,7 +1437,7 @@ class MapEditor(EditorPage):
         self.setStatus(self.texts["saved"], "ok")
 
     def canLeave(self):
-        if READ_ONLY or self.tmx is None or not self.tmx.dirty:
+        if self.readOnly or self.tmx is None or not self.tmx.dirty:
             return True
         answer = askYesNoCancel(self, self.texts["title"], self.texts["unsaved"])
         if answer is None:

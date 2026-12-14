@@ -1,10 +1,8 @@
 Pillow
 matplotlib
 bin2tap
-zxp2gus
-zxbasic
 skoolkit
 zxtaputils
 PySide6-Essentials
 pyfiglet
-ffpyplayer
+markdown

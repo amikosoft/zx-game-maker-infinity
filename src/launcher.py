@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Launcher de ZXGM Infinity (PySide6 / Qt).
+"""Launcher de ZX Infini7y (PySide6 / Qt).
 
-Ventana: cabecera (proyecto + logo), barra de menus (Proyecto, Soporte, Ajustes, Donar, Salir),
+Ventana: cabecera (proyecto + logo), barra de menus (Proyecto, Jugar, Soporte, Ajustes, Docs, Donar, Salir),
 panel izquierdo siempre visible (Consola, Juego, Herramientas, Memoria) y area central que muestra
 el log o el editor abierto. Los editores son paginas QWidget (builder/QtUi.EditorPage) y usan esta
 ventana como 'app': current_lang, script_running, show_log, show_page, log_write, set_status,
@@ -10,19 +10,22 @@ run_script, save_and_build, show_image.
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
-import threading
 import time
 import webbrowser
 
-# las rutas del builder son relativas a src/
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+# las rutas del builder son relativas a src/ (en la version compilada, la de junto al ejecutable)
+FROZEN = getattr(sys, "frozen", False)
+os.chdir(os.path.join(os.path.dirname(sys.executable), "src") if FROZEN else os.path.dirname(os.path.abspath(__file__)))
+# version compilada: la compilacion y las herramientas las hace zxinfinity (ver zxinfinity.py)
+FROZEN_SCRIPTS = {"make-game": "build", "make-graphics": "graphics", "sprites-preview": "sprites-preview"}
 
 import pyfiglet
 from PySide6.QtCore import QEvent, QObject, QProcess, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QMovie, QPixmap, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout,
                                QWidget)
 
@@ -30,13 +33,13 @@ from builder import QtUi
 from builder.GameAttributes import gameAttributesFile, getProjectPlatform, platformName
 from builder.helper import DIST_FOLDER, PROJECT_NAME, getMapGameFileName, getProjectFileName
 from builder.ExternalTools import appLogger, emulatorTool, runTool
-from configuration.project import (DEFAULT_PROJECT, TEMPLATE_PROJECTS, PROJECT_ENV, ProjectError, closeProjectVersion, cloneProject,
+from configuration.project import (DEFAULT_PROJECT, DEFAULT_PLATFORM, SUPPORTED_PLATFORMS, getProjectPlatformName, TEMPLATE_PROJECTS, PROJECT_ENV, ProjectError, closeProjectVersion, cloneProject,
                                    createProject, deleteProject, formatSemver, getProjectBuild, getProjectVersion,
                                    listBackups, listBuildParameters, deleteBuildParameters, listProjects, parseSemver, restoreBackup, restoreBuildParameters,
                                    setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-version = "7.0.0 RC2"
+version = "7.0.0 RC3"
 RESTART_EXIT_CODE = 3
 
 # Secciones: clave -> (icono, clave de traduccion)
@@ -60,7 +63,6 @@ KONAMI_KEYS = {Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down", Qt.Key.Key_Left: "L
                Qt.Key.Key_B: "b", Qt.Key.Key_A: "a", Qt.Key.Key_Return: "Return", Qt.Key.Key_Enter: "Return"}
 
 SUPPORT_LINKS = [
-    ("Docs", "docs", None),
     ("Web", "website", "https://zxinfinitydocs.great-site.net/"),
     ("GitHub", "github", "https://github.com/amikosoft/zx-game-maker-infinity"),
     ("Telegram", "telegram", "https://t.me/+R5PUBeHV0WhlMjQ0"),
@@ -126,6 +128,25 @@ class ImageDialog(QDialog):
         self.accept()
 
 
+class LogView(QPlainTextEdit):
+    """Log de solo lectura en el que las URLs se abren con un clic."""
+
+    def __init__(self):
+        super().__init__()
+        self.viewport().setMouseTracking(True)
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        link = self.anchorAt(event.position().toPoint())
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if link else Qt.CursorShape.IBeamCursor)
+
+    def mouseReleaseEvent(self, event):
+        link = self.anchorAt(event.position().toPoint())
+        if link and event.button() == Qt.MouseButton.LeftButton and not self.textCursor().hasSelection():
+            webbrowser.open(link)
+        super().mouseReleaseEvent(event)
+
+
 class ZXInfinityApp(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -142,9 +163,10 @@ class ZXInfinityApp(QMainWindow):
         self.restart_requested = False   # al cerrar, pedir a zxsgm-infinity.py que relance (cambio de proyecto)
         self.process = None
         self.editor = None               # pagina de editor abierta (None = log)
+        self.docs_window = None          # ventana de la documentacion (Soporte > Docs)
         self.color_index = 0
 
-        self.setWindowTitle(f"ZXGM - Infinity Forever v{version}")
+        self.setWindowTitle(f"ZX Infini7y v{version}")
         icon = os.path.join(os.getcwd(), "ui/logo.png")
         if os.path.exists(icon):
             self.setWindowIcon(QIcon(icon))
@@ -172,7 +194,8 @@ class ZXInfinityApp(QMainWindow):
         QApplication.instance().installEventFilter(self.konami)
 
         self.update_ui_texts()
-        self.show_project_info()
+        self.show_help_info()
+        QTimer.singleShot(0, self.check_boriel)  # con la ventana ya visible
 
         # avisa de cambios sin compilar: revisa las fechas de los ficheros cada pocos segundos
         self.build_check_timer = QTimer(self)
@@ -236,11 +259,14 @@ class ZXInfinityApp(QMainWindow):
         self.project_button = self.menu_button(self.project_menu)
         self.support_button = self.menu_button(self.support_menu)
         self.settings_button = self.menu_button(self.settings_menu)
+        self.docs_button = self.menu_button(None)
+        self.docs_button.clicked.connect(self.open_docs)
         for btn in (self.project_button, self.play_button, self.support_button, self.settings_button):
             layout.addWidget(btn)
         layout.addStretch(1)
         self.donate_button = QtUi.button("", "donate", lambda: webbrowser.open(DONATE_URL))
         self.exit_button = QtUi.button("", "menu", self.close)
+        layout.addWidget(self.docs_button)
         layout.addWidget(self.donate_button)
         layout.addWidget(self.exit_button)
         return bar
@@ -249,7 +275,8 @@ class ZXInfinityApp(QMainWindow):
         btn = QPushButton()
         btn.setProperty("kind", "menu")
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setMenu(menu)
+        if menu is not None:
+            btn.setMenu(menu)
         return btn
 
     def create_side_panel(self):
@@ -386,9 +413,7 @@ class ZXInfinityApp(QMainWindow):
         actions.addStretch(1)
         self.quick_buttons = []
         for key, kind, command in (("build_game", "primary", lambda: self.run_script("make-game")),
-                                   ("build_verbose", None, lambda: self.run_script("make-game", ["--verbose"])),
-                                   ("play_normal", None, lambda: self.open_game_variant("normal")),
-                                   ("play_rf", None, lambda: self.open_game_variant("rf"))):
+                                   ("play_normal", None, lambda: self.open_game_variant("normal"))):
             btn = QtUi.button(self.texts().get(key, key), kind, command)
             actions.addWidget(btn)
             self.quick_buttons.append((btn, key))
@@ -401,7 +426,7 @@ class ZXInfinityApp(QMainWindow):
         row.addWidget(self.progress_bar, 1)
         row.addWidget(self.quick_actions, 1)
         layout.addWidget(header)
-        self.output_text = QPlainTextEdit()
+        self.output_text = LogView()
         self.output_text.setObjectName("log")
         self.output_text.setReadOnly(True)
         self.output_text.setFont(QtUi.monoFont(self.log_font_size * 0.85))
@@ -545,17 +570,18 @@ class ZXInfinityApp(QMainWindow):
         self.quick_emulator_button.setEnabled(ready)
         # las variantes de juego de 128K no existen en Next: se ocultan
         for btn, key in getattr(self, "quick_buttons", []):
-            if key in ("play_normal", "play_rf"):
+            if key == "play_normal":
                 btn.setVisible(not isNextProject())
 
-    def run_emulator(self):
+    def run_emulator(self, suffix=None):
+        """Abre el juego en el emulador de la plataforma. suffix: otro fichero de dist (".tzx", "-turbo.tzx")."""
         platform = emulatorPlatform()
         tool = emulatorTool(self.app_settings, platform) if platform else None
         if tool is None:
             QtUi.error(self, "Error", self.texts().get("run_emulator_none", "Configura el emulador en Herramientas externas."))
             return
         # Next abre el .nex y 128K el .z80 que genera el build
-        name = getProjectFileName() + (".nex" if platform == "next" else ".z80")
+        name = getProjectFileName() + (suffix or (".nex" if platform == "next" else ".z80"))
         gameFile = os.path.join(os.getcwd(), DIST_FOLDER, name)
         if not os.path.exists(gameFile):
             QtUi.error(self, "Error", self.texts().get("run_emulator_missing", "No game file built yet."))
@@ -621,6 +647,7 @@ class ZXInfinityApp(QMainWindow):
             icon, label_key = MENU_LABELS[key]
             btn.setText(f"{icon} {texts.get(label_key, key)}")
         self.settings_button.setText(f"⚙️ {texts.get('settings', 'Settings')}")
+        self.docs_button.setText(f"📖 {texts.get('docs', 'Docs')}")
         self.donate_button.setText(texts.get("donate", "Donate"))
         self.update_emulator_buttons()  # al arrancar: el boton depende de la plataforma del proyecto
         self.exit_button.setText(texts.get("exit", "EXIT"))
@@ -665,11 +692,51 @@ class ZXInfinityApp(QMainWindow):
         self.add_action(menu, texts.get("build_verbose", "Build Verbose"),
                         lambda: self.run_script("make-game", ["--verbose"]), free)
         self.add_action(menu, texts.get("build_graphics", "Build Graphics"), lambda: self.run_script("make-graphics"), free)
+        if not isNextProject():
+            self.add_action(menu, texts.get("build_tzx", "Build TZX"), self.build_tzx, free)
         if emulatorPlatform():
             menu.addSeparator()
             tool = emulatorTool(self.app_settings, emulatorPlatform())
-            self.add_action(menu, texts.get("run_emulator", "Run in emulator"), self.run_emulator,
-                            tool is not None and bool(tool["command"].strip()))
+            ready = tool is not None and bool(tool["command"].strip())
+            self.add_action(menu, texts.get("run_emulator", "Run in emulator"), self.run_emulator, ready)
+            if emulatorPlatform() == "zx128":
+                # los TZX solo si se han generado (Compilar TZX)
+                for suffix, key, label in ((".tzx", "run_emulator_tzx", "Run TZX in emulator"),
+                                           ("-turbo.tzx", "run_emulator_tzx_turbo", "Run turbo TZX in emulator"),
+                                           ("-turbo-experimental.tzx", "run_emulator_tzx_experimental",
+                                            "Run experimental turbo TZX in emulator")):
+                    built = os.path.exists(os.path.join(DIST_FOLDER, getProjectFileName() + suffix))
+                    self.add_action(menu, texts.get(key, label), lambda s=suffix: self.run_emulator(s), ready and built)
+
+    def build_tzx(self):
+        """Compilar TZX: avisa (compilacion completa mas los TZX) y pregunta si llevan pantalla de carga y si
+        se hacen tambien los turbo. La eleccion se recuerda para la proxima vez."""
+        texts = self.texts()
+        dialog = QDialog(self)
+        dialog.setWindowTitle(texts.get("build_tzx", "Build TZX"))
+        layout = QVBoxLayout(dialog)
+        info = QLabel(texts.get("build_tzx_confirm", ""))
+        info.setWordWrap(True)
+        layout.addWidget(info)
+        screen = QCheckBox(texts.get("build_tzx_screen", "Loading screen"))
+        screen.setChecked(self.app_settings.get("tzx_screen", True))
+        turbo = QCheckBox(texts.get("build_tzx_turbo", "Turbo TZX files"))
+        turbo.setChecked(self.app_settings.get("tzx_turbo", True))
+        layout.addWidget(screen)
+        layout.addWidget(turbo)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.setMinimumWidth(460)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.app_settings["tzx_screen"] = screen.isChecked()
+        self.app_settings["tzx_turbo"] = turbo.isChecked()
+        self.save_settings()
+        args = ["--tzx"] + ([] if screen.isChecked() else ["--tzx-no-screen"]) + \
+               ([] if turbo.isChecked() else ["--tzx-no-turbo"])
+        self.run_script("make-game", args)
 
     def fill_project_menu(self):
         """Proyectos, versiones y versiones cerradas, separados por divisores (se rehace al abrirlo)."""
@@ -717,8 +784,6 @@ class ZXInfinityApp(QMainWindow):
         texts = self.texts()
         self.add_action(menu, texts.get("quick_info", "Quick Info"), self.show_help_info)
         for label, key, url in SUPPORT_LINKS:
-            if url is None:
-                url = "file://" + os.path.abspath(os.path.join(os.getcwd(), "../site", "index.html"))
             self.add_action(menu, texts.get(key, label), lambda u=url: webbrowser.open(u))
 
     def check_interval_ms(self):
@@ -863,6 +928,17 @@ class ZXInfinityApp(QMainWindow):
         from builder.FontsList import FontsListPage
         self.show_page(FontsListPage(self), "reload_fonts")
 
+    def open_docs(self):
+        """La documentacion, en una ventana aparte (una sola: si ya esta abierta, se trae al frente)."""
+        from builder.DocsView import DocsWindow
+        if self.docs_window is None:
+            self.docs_window = DocsWindow(self)
+            self.docs_window.destroyed.connect(lambda: setattr(self, "docs_window", None))
+            self.docs_window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self.docs_window.show()
+        self.docs_window.raise_()
+        self.docs_window.activateWindow()
+
     def open_memory_charts(self):
         from builder.MemoryChartsView import MemoryChartsView
         self.show_page(MemoryChartsView(self), "memory")
@@ -880,7 +956,16 @@ class ZXInfinityApp(QMainWindow):
         fmt = QTextCharFormat()
         if color:
             fmt.setForeground(QColor(color))
-        cursor.insertText(text, fmt)
+        # las URLs se escriben como enlaces (LogView las abre con un clic)
+        for i, part in enumerate(re.split(r"(https?://\S+)", text)):
+            if i % 2:
+                link = QTextCharFormat(fmt)
+                link.setAnchor(True)
+                link.setAnchorHref(part)
+                link.setFontUnderline(True)
+                cursor.insertText(part, link)
+            elif part:
+                cursor.insertText(part, fmt)
         self.output_text.setTextCursor(cursor)
         self.output_text.ensureCursorVisible()
 
@@ -906,45 +991,78 @@ class ZXInfinityApp(QMainWindow):
                 self.log_write_color(line + "\n", color)
         except Exception:
             self.log_write("····::::: ZX Infini7y :::::····\n")
-        self.log_write(f"-= by Amikosoft =- Ver. {version}\n\n")
 
-    def show_project_info(self):
-        """Log de inicio: el proyecto (nombre y version), la maquina, el modo de juego y la vista."""
+    def project_info_rows(self):
+        """Datos del proyecto activo: nombre y version, maquina, nombre e idioma del juego, modo de juego y vista."""
         from builder.GameAttributes import getGameAttribute
         from builder.helper import MAPS_FILE
         from builder.MapProperties import gameModeFrom
         texts = self.texts()
-        self.show_log()
-        self.log_clear()
-        self.printBanner()
         attribute = lambda name, default: getGameAttribute(name, default, MAPS_FILE)
         mode = gameModeFrom({key: attribute(key, None) for key in ("gameMode", "arcadeMode", "levelsMode")
                              if attribute(key, None) is not None})
         view = str(attribute("gameView", "side"))
-        rows = [
+        return [
             (texts.get("info_project", "Project"), f"{PROJECT_NAME}  v{formatSemver(getProjectVersion(PROJECT_NAME))} "
                                                    f"({texts.get('project_build_label', 'build')} {getProjectBuild(PROJECT_NAME)})"),
             (texts.get("info_machine", "Machine"), platformName(getProjectPlatform(gameAttributesFile()))),
+            (texts.get("info_game_name", "Game name"), str(attribute("gameName", ""))),
+            (texts.get("info_language", "Language"), str(attribute("gameLanguage", "en"))),
             (texts.get("info_mode", "Game mode"), texts.get("info_mode_" + mode, mode)),
             (texts.get("info_view", "View"), texts.get("info_view_" + view, view)),
         ]
+
+    def log_rows(self, rows):
         width = max(len(name) for name, _ in rows)
         for name, value in rows:
             self.log_write(f"{name.ljust(width)} : {value}\n")
 
+    def log_heading(self, text, gap=True):
+        light = self.app_settings.get("theme", "light") == "light"
+        self.log_write_color(("\n" if gap else "") + f"{text}\n", "#0000D7" if light else "#00D7D7")
+
     def show_help_info(self):
+        """Info rapida: logo, motor y version, lo que hay en los menus y el panel izquierdo
+        (de ui/quick_info_<idioma>.txt) y, al final, los datos del juego."""
+        from builder.BorielTools import borielVersion
+        texts = self.texts()
         self.show_log()
         self.log_clear()
         self.printBanner()
+        self.log_heading(texts.get("quick_engine", "Engine and version"), gap=False)
+        self.log_rows([(texts.get("quick_engine_name", "Engine"), f"ZX Infini7y {version}"),
+                       (texts.get("quick_author", "Author"), "Amikosoft"),
+                       (texts.get("quick_compiler", "Compiler"), borielVersion() or texts.get("quick_compiler_missing", "not found"))])
         suffix = "_es" if self.current_lang == "Spanish" else "_en"
         info_path = os.path.join(os.getcwd(), f"ui/quick_info{suffix}.txt")
         if not os.path.exists(info_path):
             info_path = os.path.join(os.getcwd(), "ui/quick_info.txt")
         try:
             with open(info_path, "r", encoding="utf-8") as f:
-                self.log_write(f.read())
+                for line in f.read().splitlines():
+                    # las lineas "# titulo" son encabezados de seccion
+                    if line.startswith("# "):
+                        self.log_heading(line[2:])
+                    else:
+                        self.log_write(line + "\n")
         except OSError:
-            self.log_write(f"{self.texts().get('quick_info', 'Quick Info')}\n")
+            pass
+        self.log_heading(texts.get("quick_game", "Game data"))
+        self.log_rows(self.project_info_rows())
+
+    def check_boriel(self):
+        """Boriel no va con el motor: si no esta en boriel_dist/<sistema>/ (o es anterior a la minima), avisa y
+        ofrece abrir la pagina de descargas. Devuelve si se puede compilar."""
+        from builder.BorielTools import BORIEL_DOWNLOADS, borielFolder, borielMinVersion, borielProblem, borielVersionNumber
+        problem = borielProblem()
+        if not problem:
+            return True
+        texts = self.texts()
+        text = texts.get("boriel_" + problem, "Boriel: {folder}").format(
+            folder=borielFolder(), version=borielVersionNumber(), min=borielMinVersion())
+        if QtUi.confirm(self, texts.get("boriel_title", "Boriel ZX Basic"), text, warn=True):
+            webbrowser.open(BORIEL_DOWNLOADS)
+        return False
 
     def set_status(self, text, role="muted", temporary=False):
         self.status_label.setText(text)
@@ -957,13 +1075,20 @@ class ZXInfinityApp(QMainWindow):
 
     # ------------------------------------------------------------------ scripts
     def run_script(self, script_name, extra_args=None):
-        """Lanza scripts/<nombre>.sh (.ps1 en Windows) y vuelca su salida en el log."""
+        """Lanza scripts/<nombre>.sh (.ps1 en Windows), o en la version compilada zxinfinity, y vuelca su
+        salida en el log."""
         if self.script_running:
+            return
+        if script_name == "make-game" and not self.check_boriel():
             return
         if not self.show_log():
             return
         windows = platform.system() == "Windows"
-        script_path = os.path.join(os.getcwd(), "scripts", script_name + (".ps1" if windows else ".sh"))
+        if FROZEN:
+            from builder.PythonTools import CLI_EXE
+            script_path = CLI_EXE
+        else:
+            script_path = os.path.join(os.getcwd(), "scripts", script_name + (".ps1" if windows else ".sh"))
         self.log_clear()
         self.printBanner()
         if not os.path.exists(script_path):
@@ -982,7 +1107,9 @@ class ZXInfinityApp(QMainWindow):
         self.process.finished.connect(self.on_process_finished)
         self.process.errorOccurred.connect(self.on_process_error)
         args = [script_path] + list(extra_args or [])
-        if windows:
+        if FROZEN:
+            self.process.start(script_path, [FROZEN_SCRIPTS[script_name]] + list(extra_args or []))
+        elif windows:
             self.process.start("powershell", ["-ExecutionPolicy", "Bypass", "-File"] + args)
         else:
             self.process.start("bash", args)
@@ -1055,7 +1182,7 @@ class ZXInfinityApp(QMainWindow):
         if name == PROJECT_NAME:
             return
         if self.script_running:
-            QtUi.warning(self, "ZXGM", self.texts()["project_switch_busy"])
+            QtUi.warning(self, "ZX Infini7y", self.texts()["project_switch_busy"])
             return
         texts = self.texts()
         if ask and not QtUi.confirm(self, texts.get("project_switch_title", "Switch project"),
@@ -1075,20 +1202,52 @@ class ZXInfinityApp(QMainWindow):
             # zxsgm-infinity.py vuelve a lanzar el launcher al salir con este codigo
             self.restart_requested = True
             self.close()
-        elif platform.system() == "Windows":
-            subprocess.Popen([sys.executable] + sys.argv)
-            self.close()
         else:
-            os.execv(sys.executable, [sys.executable] + sys.argv)
+            # compilado, sys.argv[0] es el propio ejecutable; si no, launcher.py
+            args = [sys.executable] + (sys.argv[1:] if FROZEN else sys.argv)
+            if platform.system() == "Windows":
+                subprocess.Popen(args)
+                self.close()
+            else:
+                os.execv(sys.executable, args)
 
     def new_project(self):
         texts = self.texts()
-        self.ask_and_create_project(texts["project_new_prompt"], texts["project_new"], createProject)
+        self.ask_project_and_engine(texts["project_new"], texts["project_new_prompt"], DEFAULT_PLATFORM,
+                                    lambda p: texts["project_new_engine"].format(template=f"default_{p}"),
+                                    lambda name, p: createProject(name, f"default_{p}"))
 
     def clone_current_project(self):
         texts = self.texts()
-        self.ask_and_create_project(texts["project_clone_prompt"].format(name=PROJECT_NAME), texts["project_clone"],
-                                    lambda name: cloneProject(PROJECT_NAME, name))
+        current = getProjectPlatformName(PROJECT_NAME)
+        self.ask_project_and_engine(texts["project_clone"], texts["project_clone_prompt"].format(name=PROJECT_NAME), current,
+                                    lambda p: "" if p == current else texts["project_clone_engine"].format(template=f"default_{p}"),
+                                    lambda name, p: cloneProject(PROJECT_NAME, name, p))
+
+    def ask_project_and_engine(self, title, prompt, platform, note, create):
+        """Nuevo / clonar proyecto: nombre y motor en una sola ventana. Si falla (nombre no valido o ya
+        existe), se vuelve a abrir con lo escrito."""
+        texts = self.texts()
+        platforms = list(SUPPORTED_PLATFORMS)
+        index = platforms.index(platform) if platform in platforms else 0
+        name = ""
+        while True:
+            answer = QtUi.askNameAndChoice(self, title, prompt, texts["project_name_label"], texts["project_engine_label"],
+                                           [texts["platform_" + p] for p in platforms], index, name,
+                                           lambda i: note(platforms[i]))
+            if answer is None:
+                return
+            name, index = answer
+            try:
+                create(name, platforms[index])
+            except ProjectError as e:
+                QtUi.error(self, texts["project_error"], texts.get(e.key, str(e)))
+                continue
+            except OSError as e:
+                QtUi.error(self, texts["project_error"], str(e))
+                continue
+            self.switch_project(name)
+            return
 
     def restore_build(self, build):
         """Vuelve a los parametros guardados de una compilacion (sobrescribe los actuales)."""
@@ -1201,7 +1360,6 @@ class ZXInfinityApp(QMainWindow):
 
     # ------------------------------------------------------------------ easter egg
     def play_easter_egg(self):
-        sound_path = os.path.join(os.getcwd(), "builder/sonido.ogg")
         image_path = os.path.join(os.getcwd(), "builder/8999825375b0e6d5.gif")
         if not self.show_log():
             return
@@ -1211,8 +1369,6 @@ class ZXInfinityApp(QMainWindow):
                              "proclamando el inicio de una nueva era\n\n", "#FFD700")
         if os.path.exists(image_path):
             self.show_fullscreen_gif(image_path)
-        if os.path.exists(sound_path):
-            threading.Thread(target=self.play_sound, args=(sound_path,), daemon=True).start()
 
     def show_fullscreen_gif(self, path):
         overlay = QLabel(self.centralWidget())
@@ -1234,28 +1390,6 @@ class ZXInfinityApp(QMainWindow):
         movie.start()
         QTimer.singleShot(15000, lambda: overlay.deleteLater() if overlay else None)
 
-    @staticmethod
-    def play_sound(path):
-        try:
-            try:
-                import time
-                from ffpyplayer.player import MediaPlayer
-                player = MediaPlayer(path)
-                time.sleep(0.2)
-                metadata = player.get_metadata()
-                duration = metadata.get("duration", 0) if metadata else 0
-                if duration > 0:
-                    while player.get_pts() < duration:
-                        time.sleep(0.1)
-                else:
-                    time.sleep(3.0)
-                player.close_player()
-            except ImportError:
-                command = ["ffplay", "-nodisp", "-autoexit", path] if platform.system() == "Windows" else ["paplay", path]
-                subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
-
     # ------------------------------------------------------------------ salida
     def closeEvent(self, event):
         # mientras se compila no se puede salir
@@ -1270,12 +1404,15 @@ class ZXInfinityApp(QMainWindow):
             if not QtUi.confirm(self, texts.get("exit_title", "Exit"), texts.get("exit_confirm", "Exit?")):
                 event.ignore()
                 return
+        # la ventana de la documentacion se cierra con el launcher (y guarda su tamano)
+        if self.docs_window is not None:
+            self.docs_window.close()
         event.accept()
 
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("ZXGM Infinity")
+    app.setApplicationName("ZX Infini7y")
     window = ZXInfinityApp()
     window.show()
     app.exec()

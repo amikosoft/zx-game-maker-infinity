@@ -6,6 +6,7 @@ recorrido y atributos de pantalla) van en los objectgroup con coordenadas en pix
 
 El XML se escribe igual que lo deja Tiled: si no se toca nada, guardar produce el mismo fichero.
 """
+import copy
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -299,7 +300,9 @@ class TmxMap:
         obj = self.screenAttributes(key)
         if obj is None:
             group = self.groups[0]
-            obj = self._newObject(group, key[0] * TILE + TILE, key[1] * TILE + TILE, type=SCREEN_ATTRIBUTES)
+            w, h = self.chunkSize(key)     # en el centro de la pantalla
+            obj = self._newObject(group, key[0] * TILE + w * TILE // 2, key[1] * TILE + h * TILE // 2,
+                                  type=SCREEN_ATTRIBUTES)
             ET.SubElement(obj, "point")
             self.dirty = True
         return obj
@@ -333,6 +336,67 @@ class TmxMap:
         obj = self._newObject(group, x, y, gid=gid, width=width, height=height)
         self.dirty = True
         return obj
+
+    def textAt(self, key, ax, ay):
+        """Objeto texto de la celda (ax, ay) en tiles del mapa, o None."""
+        for _, obj in self.objectsIn(key):
+            if obj.get("type") == "text" and int(float(obj.get("x", "0"))) // TILE == ax \
+                    and int(float(obj.get("y", "0"))) // TILE == ay:
+                return obj
+        return None
+
+    def observedProperties(self):
+        """Propiedades que ya usa el mapa, por categoria del catalogo: {categoria: {nombre: tipo}}."""
+        from builder.PropertyCatalog import categoryOf
+        observed = {}
+        for group in self.groups:
+            for o in group.findall("object"):
+                category = categoryOf(o)
+                for p in o.findall("properties/property"):
+                    observed.setdefault(category, {}).setdefault(p.get("name"), p.get("type", "string"))
+        return observed
+
+    def pointsFor(self, obj):
+        """Puntos (sin gid) cuya propiedad enemy apunta al id de obj."""
+        objId = obj.get("id")
+        out = []
+        for group in self.groups:
+            for o in group.findall("object"):
+                if o.get("gid") is None and any(p.get("name") == "enemy" and p.get("value") == objId
+                                                for p in o.findall("properties/property")):
+                    out.append(o)
+        return out
+
+    def pasteSprite(self, sprite, points, x, y):
+        """Pega una copia de un sprite y de sus puntos referenciados con el sprite en (x, y).
+        Los puntos conservan su distancia al sprite y apuntan a la nueva copia."""
+        group = self.groups[0]
+        baseX, baseY = float(sprite.get("x", "0")), float(sprite.get("y", "0"))
+        new = copy.deepcopy(sprite)
+        new.set("id", str(self._newId()))
+        new.set("x", str(int(x)))
+        new.set("y", str(int(y)))
+        group.append(new)
+        for point in points:
+            pc = copy.deepcopy(point)
+            pc.set("id", str(self._newId()))
+            pc.set("x", str(int(x + float(point.get("x", "0")) - baseX)))
+            pc.set("y", str(int(y + float(point.get("y", "0")) - baseY)))
+            for prop in pc.findall("properties/property"):
+                if prop.get("name") == "enemy":
+                    prop.set("value", new.get("id"))
+            group.append(pc)
+        self.dirty = True
+        return new
+
+    def setSpriteGid(self, obj, gid):
+        """Cambia el sprite de un objeto con gid (conserva posicion, nombre y propiedades)."""
+        ts = self.tilesetOf(gid)
+        width, height = (ts.tileWidth, ts.tileHeight) if ts else (16, 16)
+        obj.set("gid", str(gid))
+        obj.set("width", str(width))
+        obj.set("height", str(height))
+        self.dirty = True
 
     def addMarker(self, key, x, y, name=None, type=None):
         """Objeto puntual (texto, punto de recorrido...) sin gid."""

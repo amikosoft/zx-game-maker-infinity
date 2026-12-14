@@ -250,7 +250,7 @@
 
 #ifdef IDLE_ENABLED
     If not horizontalAxisKeyPressed and not verticalAxisKeyPressed Then
-        If protaLoopCounter < IDLE_TIME Then protaLoopCounter = protaLoopCounter + 1
+        If protaLoopCounter < IDLE_TIME Then protaLoopCounter = protaLoopCounter + HALF_LOOP
     Else
         protaLoopCounter = 0
     End If

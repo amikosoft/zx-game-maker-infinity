@@ -95,7 +95,7 @@ USED_WHEN = {
     # HUD
     "energy":         [("ENERGY_ENABLED", True), ("HUD_PROTA_ENERGY_BAR", False)],
     "energyBar":      [("ENERGY_ENABLED", True), ("HUD_PROTA_ENERGY_BAR", True)],
-    "jetpackFuel":    [("JETPACK_FUEL", True)],
+    "jetpackFuel":    [("JETPACK_FUEL", True), ("JETPACK_INFINITE", False)],
     "weapon":         [("WEAPON_ENABLED", True), ("SWORD_COMBINED", False)],
     "ammo":           [("AMMO_ENABLED", True)],
     "keys":           [("KEYS_ENABLED", True), ("ARCADE_MODE", False)],

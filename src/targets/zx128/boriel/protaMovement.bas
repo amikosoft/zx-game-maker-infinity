@@ -289,13 +289,19 @@ Sub playStepSound()
     #ifdef SOUND_FX_MUSIC_CHECK
         if musicIsPlaying() then return
     #endif
-    if landed or screenIsTerrain then
-        If enemiesFrame band 2 Then
-            BEEP 0.003, SOUND_STEPS_TONE + 5
-        Else
-            BEEP 0.003, SOUND_STEPS_TONE
-        End If
-    end if
+    ' vista lateral: solo en el suelo (o en pantalla cenital); en overhead siempre
+    #ifdef SIDE_VIEW
+        #ifdef SCREEN_CENITAL_ENABLED
+            if not (landed or screenIsTerrain) then return
+        #else
+            if not landed then return
+        #endif
+    #endif
+    If enemiesFrame band 2 Then
+        BEEP 0.003, SOUND_STEPS_TONE + 5
+    Else
+        BEEP 0.003, SOUND_STEPS_TONE
+    End If
 end sub
 #endif
 
@@ -314,7 +320,7 @@ Sub leftKey(animate as ubyte)
     end if
     
     If protaX <= PLAYER_BOUNDS_LEFT Then
-        #ifdef ARCADE_MODE
+        #ifdef SCREEN_WRAP_X
             protaX = MAX_SCREEN_RIGHT
             Return
         #Else
@@ -372,7 +378,7 @@ Sub rightKey(animate as ubyte)
     end if
 
     If protaX >= PLAYER_BOUNDS_RIGHT Then
-        #ifdef ARCADE_MODE
+        #ifdef SCREEN_WRAP_X
             protaX = MAX_SCREEN_LEFT
             Return
         #Else
@@ -504,6 +510,10 @@ Sub downKey()
                     protaDirection = 2
                     protaTile = nextVerticalProtaTile(PROTA_TILE_DOWN)
                 end if
+            #ifdef LEVELS_COLUMNS
+                Elseif currentScreen < LAST_ROW_SCREEN then
+                    moveScreen = 2
+            #endif
             #ifndef LEVELS_MODE
                 #ifndef ARCADE_MODE
                     Else
@@ -719,7 +729,9 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 #endif
             #endif
 
-            clearScreenObject(SCREEN_OBJECT_ITEM_INDEX)
+            #ifndef ARCADE_MODE
+                clearScreenObject(SCREEN_OBJECT_ITEM_INDEX)
+            #endif
             
             #ifdef ITEMS_MULTICOLOR_ENABLED
                 multicolorItem(0) = 0
@@ -875,6 +887,10 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                             #ifdef LEVEL_COMPLETE_MESSAGE
                                 #include "functionsBas/levelComplete.bas"
                                 #include "functionsBas/levelCompleteEnd.bas"
+                            #endif
+                            #ifdef LANTERN_ENABLED
+                                lanternOn = 0 ' cada pantalla (nivel) empieza sin linterna
+                                printHud()
                             #endif
                             moveScreen = 6
                             Return 1
@@ -1135,7 +1151,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         #endif
                         #ifdef CODE_REMOVES_DOORS
                             #ifdef LEVELS_MODE
-                                moveScreen = 2
+                                moveScreen = LEVEL_NEXT
                             #Else
                                 removeDoorFromScreen()
                                 #ifdef KEYS2_ENABLED
@@ -1373,6 +1389,10 @@ Sub checkObjectContact(withoutFire as ubyte)
                     #else
                         if withoutFire then SetTileChecked(0, BACKGROUND_ATTRIBUTE, c, l)
                     #endif
+                    #ifdef ARCADE_MODE
+                        ' arcade: el objeto cogido se quita tambien del mapa (no hay estado guardado)
+                        if withoutFire then clearMapCell(c, l)
+                    #endif
                 End if
             #else
                 If checkTileObject(GetTile(c, l), withoutFire) Then
@@ -1392,6 +1412,10 @@ Sub checkObjectContact(withoutFire as ubyte)
                         #endif
                     #else
                         if withoutFire then SetTileChecked(0, BACKGROUND_ATTRIBUTE, c, l)
+                    #endif
+                    #ifdef ARCADE_MODE
+                        ' arcade: el objeto cogido se quita tambien del mapa (no hay estado guardado)
+                        if withoutFire then clearMapCell(c, l)
                     #endif
                 End if
             #endif

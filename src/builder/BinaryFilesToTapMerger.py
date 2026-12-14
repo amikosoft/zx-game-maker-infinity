@@ -77,4 +77,5 @@ class BinaryFilesToTapMerger:
         if not makeTap:
             return
 
-        runCommand("bin2tap " + output_file + " " + OUTPUT_FOLDER + "files.tap " + str(tapAddress))
+        from builder.PythonTools import toolShell
+        runCommand(toolShell("bin2tap") + " " + output_file + " " + OUTPUT_FOLDER + "files.tap " + str(tapAddress))

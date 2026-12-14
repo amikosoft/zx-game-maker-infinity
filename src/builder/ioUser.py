@@ -1,7 +1,7 @@
 import sys
 import os.path
-import cv2
 import numpy
+from PIL import Image
 
 from . import zxlib
 
@@ -9,8 +9,8 @@ def getTiles(inFile, tileWidth, tileHeight):
     if not os.path.isfile(inFile):
         print("File '{}' does not exist. Exiting.".format(inFile))
         sys.exit(2)
-    img = cv2.imread(inFile)
-    rgbImg = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    # RGB sin alfa (como hacia cv2.imread + BGR2RGB)
+    rgbImg = numpy.asarray(Image.open(inFile).convert("RGB"))
 
     imgHeight = rgbImg.shape[0]
     imgWidth = rgbImg.shape[1]

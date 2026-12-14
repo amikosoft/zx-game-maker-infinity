@@ -1,11 +1,17 @@
+"""Compilador Boriel ZX Basic: la distribucion en binario de Boriel en boriel_dist/<sistema>/ (no va en el motor;
+cada usuario la descarga de BORIEL_DOWNLOADS). Hace falta la version BORIEL_MIN_VERSION o superior."""
 import os
 import platform
+import re
 import subprocess
-from pathlib import Path
 
-# Raiz del proyecto: src/builder/BorielTools.py -> ../..
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-BORIEL_DIST_FOLDER = PROJECT_ROOT / "boriel_dist"
+from configuration.project import ROOT_FOLDER
+
+BORIEL_DIST_FOLDER = ROOT_FOLDER / "boriel_dist"
+BORIEL_MIN_VERSION = (1, 19)
+BORIEL_DOWNLOADS = "https://zxbasic.readthedocs.io/en/latest/archive/"
+
+_versionCache = {}
 
 
 def _platformFolder():
@@ -16,38 +22,58 @@ def _platformFolder():
     return "linux"
 
 
-def findBorielTool(name):
-    """Devuelve la ruta de una herramienta de Boriel (zxbc, zxbasm, zxbpp).
+def borielFolder():
+    """Carpeta donde se espera Boriel en este sistema: boriel_dist/<linux|windows|macos>."""
+    return BORIEL_DIST_FOLDER / _platformFolder()
 
-    Si existe boriel_dist/<sistema>/<herramienta> (la distribucion en binario de Boriel,
-    p. ej. la 1.19 con su Python incluido o la 2.0) se usa esa; si no, se devuelve el
-    nombre tal cual para usar la del entorno de Python (paquete zxbasic de requirements.txt).
-    """
-    executable = name + (".exe" if os.name == "nt" else "")
-    candidate = BORIEL_DIST_FOLDER / _platformFolder() / executable
-    if candidate.is_file():
-        return str(candidate)
-    return name
+
+def findBorielTool(name):
+    """Ruta de una herramienta de Boriel (zxbc, zxbasm, zxbpp) en boriel_dist/<sistema>/, o None si no esta."""
+    candidate = borielFolder() / (name + (".exe" if os.name == "nt" else ""))
+    return str(candidate) if candidate.is_file() else None
+
+
+def borielCommand(name):
+    """Orden (lista de argumentos) para ejecutar una herramienta de Boriel."""
+    return [findBorielTool(name) or name]
 
 
 def borielToolForShell(name):
-    """Igual que findBorielTool, pero entrecomillado para usar en una orden de shell."""
-    tool = findBorielTool(name)
-    if tool == name:
-        return tool
-    return '"' + tool + '"'
+    """Igual que borielCommand, como texto para una orden de shell."""
+    return '"' + (findBorielTool(name) or name) + '"'
 
 
 def borielVersion():
-    """Texto de version del compilador que se va a usar (p. ej. 'zxbc 2.0.0')."""
-    try:
-        result = subprocess.run([findBorielTool("zxbc"), "--version"], capture_output=True, text=True)
-        return (result.stdout or result.stderr).strip().splitlines()[0]
-    except Exception:
-        return "zxbc (version desconocida)"
+    """Texto de version del compilador (p. ej. 'zxbc.py 1.19.0'), o None si no esta en boriel_dist/.
+    Se guarda por ruta y fecha del fichero: si se cambia la version de boriel_dist/, se vuelve a leer."""
+    tool = findBorielTool("zxbc")
+    if not tool:
+        return None
+    key = (tool, os.path.getmtime(tool))
+    if key not in _versionCache:
+        try:
+            result = subprocess.run([tool, "--version"], capture_output=True, text=True)
+            _versionCache[key] = (result.stdout or result.stderr).strip().splitlines()[0]
+        except Exception:
+            _versionCache[key] = "zxbc (?)"
+    return _versionCache[key]
 
 
 def borielVersionNumber():
-    """Solo el numero de version del compilador (p. ej. '2.0.0'), o '?' si no se puede saber."""
-    parts = borielVersion().split()
-    return parts[-1] if len(parts) >= 2 and parts[-1][0].isdigit() else "?"
+    """Solo el numero de version del compilador (p. ej. '1.19.0'), o '?' si no se puede saber."""
+    match = re.search(r"\d+\.\d+(?:\.\d+)?", borielVersion() or "")
+    return match.group(0) if match else "?"
+
+
+def borielMinVersion():
+    return ".".join(str(part) for part in BORIEL_MIN_VERSION)
+
+
+def borielProblem():
+    """None si Boriel esta listo; si no, "missing" (no esta en boriel_dist/) u "old" (anterior a la minima)."""
+    if not findBorielTool("zxbc"):
+        return "missing"
+    match = re.match(r"(\d+)\.(\d+)", borielVersionNumber())
+    if match and tuple(int(part) for part in match.groups()) < BORIEL_MIN_VERSION:
+        return "old"
+    return None

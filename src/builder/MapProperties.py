@@ -26,8 +26,8 @@ MAP_PROPERTY_CATEGORIES = [
          "Vista del juego: side (plataformas, con gravedad) u overhead (vista cenital).",
          "Game view: side (platformer, with gravity) or overhead (top-down)."),
         ("gameMode", "enum:gameMode", "normal",
-         "Modo de juego. normal: mapa libre. arcade: hay que limpiar cada pantalla (matar enemigos / coger objetos) para pasar a la siguiente. levels: el juego se organiza por niveles y al abrir la puerta del nivel se pasa al siguiente.",
-         "Game mode. normal: free map. arcade: each screen must be cleared (enemies / items) to move to the next one. levels: the game is organised in levels and opening the level door takes you to the next one."),
+         "Modo de juego. normal: mapa libre. arcade: hay que limpiar cada pantalla (matar enemigos / coger objetos) para pasar a la siguiente. levels: el juego se organiza por niveles (cada fila del mapa es un nivel) y al abrir la puerta del nivel se pasa al siguiente. vertical levels: como levels, pero cada columna del mapa es un nivel; arriba y abajo se cambia de pantalla y por los lados se vuelve por el lado contrario. El personaje empieza arriba o abajo de la primera columna y cada nivel empieza en la misma fila.",
+         "Game mode. normal: free map. arcade: each screen must be cleared (enemies / items) to move to the next one. levels: the game is organised in levels (each map row is a level) and opening the level door takes you to the next one. vertical levels: like levels, but each map column is a level; up and down change screen and leaving through a side brings you back on the opposite side. The player starts at the top or bottom of the first column and every level starts on the same row."),
         ("consoleMode", "enum:consoleMode", "No",
          "Modo consola (The Spectrum): controles y menús adaptados a joystick, sin redefinir teclas.",
          "Console mode (The Spectrum): joystick-friendly controls and menus, no key redefinition."),
@@ -162,8 +162,8 @@ MAP_PROPERTY_CATEGORIES = [
          "Vida que dan los items de vida.",
          "Life given by life items."),
         ("secondCharacter", "enum:secondCharacterModes", "disabled",
-         "Segundo protagonista (filas 2 y 3 de la hoja de sprites). alternative skin: el tile changer alterna entre los dos. shield: el tile shield da un escudo (otra barra de energía completa, en azul) con el aspecto del segundo; requiere energía. Sin esos tiles en el mapa no se activa. menu: se elige personaje en el menú con la tecla C antes de cada partida.",
-         "Second main character (rows 2 and 3 of the sprite sheet). alternative skin: the changer tile switches between both. shield: the shield tile gives a shield (another full energy bar, in blue) with the second look; needs energy. Without those tiles in the map it is not enabled. menu: the character is chosen in the menu with the C key before each game."),
+         "Segundo protagonista (filas 2 y 3 de la hoja de sprites). alternative skin: el tile changer alterna entre los dos. shield: el tile shield da un escudo (otra barra de energía completa, en azul) con el aspecto del segundo; requiere energía. Sin esos tiles en el mapa no se activa. menu: se elige personaje en el menú con la tecla C antes de cada partida. weapon: lleva el aspecto del segundo mientras tiene el arma (item weapon) o, sin item weapon, mientras le quede munición.",
+         "Second main character (rows 2 and 3 of the sprite sheet). alternative skin: the changer tile switches between both. shield: the shield tile gives a shield (another full energy bar, in blue) with the second look; needs energy. Without those tiles in the map it is not enabled. menu: the character is chosen in the menu with the C key before each game. weapon: it has the second look while it carries the weapon (weapon item) or, without the weapon item, while it has ammo left."),
         ("livesMode", "enum:livesMode", "disabled",
          "Modo vidas: cada daño quita una vida. instant respawn reaparece al momento; show graveyard muestra la tumba.",
          "Lives mode: each hit costs a life. instant respawn respawns at once; show graveyard shows a grave."),
@@ -171,8 +171,8 @@ MAP_PROPERTY_CATEGORIES = [
          "Energía por vida en modo vidas, para que no se pierda una vida a cada golpe.",
          "Energy per life in lives mode, so a single hit doesn't cost a life."),
         ("livesDeadBackgroundColor", "int", 0,
-         "Color del escenario al morir (solo con vidas show graveyard).",
-         "Scenery colour when dying (only with show graveyard lives)."),
+         "Color del escenario al morir (solo con vidas show graveyard). En arcade con breakableIndividualArcade necesita levelRestartOnDeath: sin él la pantalla no se recarga al morir (los bloques rotos siguen rotos).",
+         "Scenery colour when dying (only with show graveyard lives). In arcade with breakableIndividualArcade it needs levelRestartOnDeath: without it the screen is not reloaded on death (broken blocks stay broken)."),
         ("checkpointsEnabled", "bool", False,
          "En modo vidas, revive desde la última bandera por la que haya pasado el jugador. No funciona en modo arcade ni levels.",
          "In lives mode, respawns at the last flag the player went through. Not available in arcade or levels mode."),
@@ -218,8 +218,8 @@ MAP_PROPERTY_CATEGORIES = [
          "Gravedad más baja: el personaje flota.",
          "Lower gravity: the character floats."),
         ("jetPackFuel", "int", 0,
-         "Combustible del jetpack. Distinto de 0: el personaje no salta, se impulsa con el jetpack.",
-         "Jetpack fuel. Non-zero: the character doesn't jump, it flies with the jetpack."),
+         "Combustible del jetpack (1-255, se recarga al aterrizar). Distinto de 0: el personaje no salta, se impulsa con el jetpack. -1: jetpack infinito, sin contador en el HUD.",
+         "Jetpack fuel (1-255, refilled when landing). Non-zero: the character doesn't jump, it flies with the jetpack. -1: infinite jetpack, with no counter in the HUD."),
         ("stepsCount", "int", 4,
          "Cuántos tiles se reservan para las escaleras en diagonal (rampas que el personaje sube andando). Solo vista lateral.",
          "How many tiles are reserved for diagonal steps (ramps the character walks up). Side view only."),
@@ -366,6 +366,12 @@ MAP_PROPERTY_CATEGORIES = [
         ("useBreakableTile", "bool", False,
          "Permite usar tiles rompibles.",
          "Allows breakable tiles."),
+        ("breakableIndividualArcade", "bool", True,
+         "Modo arcade: los tiles rompibles se rompen de uno en uno y no se guarda su estado (ahorra un byte por pantalla; sin levelRestartOnDeath la pantalla no se recarga al morir). Desactivado: como en los demás modos, al romper uno se rompen todos los de la pantalla.",
+         "Arcade mode: breakable tiles break one by one and their state is not stored (saves one byte per screen; without levelRestartOnDeath the screen is not reloaded on death). Disabled: as in the other modes, breaking one breaks all the screen's breakable tiles."),
+        ("breakableCompletesScreen", "bool", False,
+         "Al romper los tiles rompibles de la pantalla (si se rompen de uno en uno, al romper el último) se da por completada y se quita el muro de enemigos, como al matar a todos los enemigos. Requiere useBreakableTile.",
+         "Breaking the screen's breakable tiles (if they break one by one, breaking the last one) completes the screen and removes the enemy wall, as when killing all enemies. Requires useBreakableTile."),
         ("transpasableItems", "int", 16,
          "Cuántos tiles traspasables hay en la zona reservada tras el tile unlockable.",
          "How many passable tiles there are in the reserved area after the unlockable tile."),
@@ -619,6 +625,9 @@ MAP_PROPERTY_CATEGORIES = [
         ("nextTileFlash", "bool", True,
          "Los tiles con FLASH en su atributo de tiles.zxp / tiles_dark.zxp parpadean durante la partida, como en 128K (intercambiando sus dos colores en la paleta). Solo tiles de 2 colores.",
          "Tiles with FLASH in their tiles.zxp / tiles_dark.zxp attribute blink during the game, as on 128K (swapping their two colours in the palette). 2-colour tiles only."),
+        ("screenScrollTransition", "bool", False,
+         "Al cambiar de pantalla, la pantalla vieja se desplaza y entra la nueva con scroll (de 16 en 16 píxeles), en horizontal o en vertical según por dónde se salga. El HUD no se mueve. No se hace al pasar de nivel ni en arcade.",
+         "When changing screen, the old screen scrolls out and the new one scrolls in (16 pixels at a time), horizontally or vertically depending on where you leave it. The HUD does not move. Not done when passing a level nor in arcade mode."),
     ]),
 ]
 
@@ -704,7 +713,7 @@ def withRenamedProperties(values):
 
 
 def gameModeFrom(values):
-    """Modo de juego (normal, arcade o levels) a partir de los atributos {nombre: valor}.
+    """Modo de juego (normal, arcade, levels o vertical levels) a partir de los atributos {nombre: valor}.
     Los proyectos antiguos sin gameMode usan los booleanos arcadeMode / levelsMode."""
     if "gameMode" in values:
         return values["gameMode"]

@@ -44,7 +44,8 @@
         "values": [
             "normal",
             "arcade",
-            "levels"
+            "levels",
+            "vertical levels"
         ],
         "valuesAsFlags": false
     },
@@ -593,6 +594,16 @@
                 "value": 16
             },
             {
+                "name": "breakableCompletesScreen",
+                "type": "bool",
+                "value": false
+            },
+            {
+                "name": "breakableIndividualArcade",
+                "type": "bool",
+                "value": true
+            },
+            {
                 "name": "useBreakableTile",
                 "type": "bool",
                 "value": false
@@ -688,7 +699,8 @@
             "disabled",
             "alternative skin",
             "shield",
-            "menu"
+            "menu",
+            "weapon"
         ],
         "valuesAsFlags": false
     },

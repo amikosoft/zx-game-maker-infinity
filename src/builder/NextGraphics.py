@@ -2,7 +2,7 @@
 
 Diseno minimo (2 bancos de tiles y 2 de sprites):
   tiles.png        -> T0: tiles 8x8 a 8 bits (64 bytes por tile, hasta 256 tiles = 16K)
-  tiles_dark.png   -> T1: igual que T0 (variante oscura)
+  darktiles.png    -> T1: igual que T0 (variante oscura)
   sprites.png      -> S0: sprites 16x16 a 4 bits (128 bytes por sprite, hasta 128 = 16K)
   sprites_alt.png  -> S1: igual que S0 (juego alternativo)
 

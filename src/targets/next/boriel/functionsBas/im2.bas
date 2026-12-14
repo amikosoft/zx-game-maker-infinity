@@ -76,11 +76,9 @@ IM2_Tick:
     push bc
     push de
 
-#ifdef DEMO_MODE_ENABLED
-    ld hl,(23672)         ; contador FRAMES de la ROM (el modo demo mide el tiempo con el)
+    ld hl,(23672)         ; contador FRAMES de la ROM (ritmo del bucle del juego y modo demo)
     inc hl
     ld (23672),hl
-#endif
 
     ld hl,IM2_Tick_End    ; Set return address
     push hl
