@@ -752,5 +752,16 @@
             "screens&darkness"
         ],
         "valuesAsFlags": false
+    },
+    {
+        "id": 23,
+        "name": "goalModes",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "victory",
+            "darkness"
+        ],
+        "valuesAsFlags": false
     }
 ]

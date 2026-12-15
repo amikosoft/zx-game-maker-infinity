@@ -90,14 +90,14 @@ def gameMapSize(mapsFile, screenWidth):
 
 
 # Cuando usa el juego cada elemento: defines de config.bas que tienen que estar (True) o no (False).
-# Los que no aparecen se usan siempre. Sirve para que los editores muestren solo lo que imprime el juego.
+# Varios nombres separados por | : basta con que este uno. Los que no aparecen se usan siempre. Sirve para que los editores muestren solo lo que imprime el juego.
 USED_WHEN = {
     # HUD
     "energy":         [("ENERGY_ENABLED", True), ("HUD_PROTA_ENERGY_BAR", False)],
     "energyBar":      [("ENERGY_ENABLED", True), ("HUD_PROTA_ENERGY_BAR", True)],
     "jetpackFuel":    [("JETPACK_FUEL", True), ("JETPACK_INFINITE", False)],
     "weapon":         [("WEAPON_ENABLED", True), ("SWORD_COMBINED", False)],
-    "ammo":           [("AMMO_ENABLED", True)],
+    "ammo":           [("AMMO_ENABLED|AMMO_DISTANCE", True)],
     "keys":           [("KEYS_ENABLED", True), ("ARCADE_MODE", False)],
     "keys2":          [("KEYS2_ENABLED", True), ("ARCADE_MODE", False)],
     "lantern":        [("LANTERN_ENABLED", True)],
@@ -145,7 +145,7 @@ def usedElements(elements, path=CONFIG_DEFINES_FILE):
         return None
     defines = set(data.get("defines", []))
     return {key for key, *_ in elements
-            if all((name in defines) == wanted for name, wanted in USED_WHEN.get(key, []))}
+            if all(any(n in defines for n in name.split("|")) == wanted for name, wanted in USED_WHEN.get(key, []))}
 
 
 # Caracteres del indicador de modo (se guardan en la seccion "title", clave "modeChars")

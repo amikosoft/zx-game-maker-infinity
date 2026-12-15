@@ -93,6 +93,40 @@ Sub loadScreen(screen_address as Integer)
     Else
         CLS256(0)
     End If
+    #ifdef NEXT_HUD_BACKGROUND
+        ' el HUD (o HUD2) recien cargado se copia a NEXT_HUD_BG_BANK: de ahi sale el tile 0
+        #ifdef HUD2_SCREEN_ENABLED
+        If screen_address = HUD_SCREEN_ADDRESS or screen_address = HUD2_SCREEN_ADDRESS Then
+        #else
+        If screen_address = HUD_SCREEN_ADDRESS Then
+        #endif
+            Dim k As UByte
+            Dim saved As UByte = GetBank()
+            For k = 0 To 2
+                SetBank(NEXT_HUD_BG_BANK + k)
+                #ifndef MUSIC_ENABLED
+                ASM
+                DI
+                END ASM
+                #endif
+                NextGfxMapBank(NEXT_MMU_0000, NEXT_LAYER2_BANK + k)
+                ASM
+                ld hl,0
+                ld de,$C000
+                ld bc,16384
+                ldir
+                END ASM
+                NextRegA(NEXT_MMU_0000, $FF)          ' ROM de nuevo en $0000-$3FFF
+                NextRegA(NEXT_MMU_0000 + 1, $FF)
+                #ifndef MUSIC_ENABLED
+                ASM
+                EI
+                END ASM
+                #endif
+            Next k
+            SetBank(saved)
+        End If
+    #endif
 end sub
 
 #ifdef HUD2_SCREEN_ENABLED
@@ -191,7 +225,7 @@ sub decrementLife()
                 protaCharacter = 0
                 currentEnergy = INITIAL_ENERGY
                 #ifdef HUD_SHOW_SHIELD_LOST_MESSAGE
-                    printMessage(MSG_SHIELD_LOST, 2, 7)
+                    printMessage(MSG_SHIELD_LOST, HUD_MESSAGE_BAD_ATTR)
                 #endif
             elseif not currentEnergy Then
             #else
@@ -207,6 +241,10 @@ sub decrementLife()
 
         #ifdef WEAPON_ENABLED
             hasWeapon = 0 ' el arma (espada) se pierde al morir
+        #endif
+        #ifdef AMMO_DISTANCE
+            ammoLevel = 1 ' la distancia de disparo ganada se pierde al morir
+            currentBulletDistance = BULLET_DISTANCE_PART
         #endif
         #ifdef LANTERN_ENABLED
             lanternOn = 0 ' la linterna tambien se pierde al morir
@@ -262,20 +300,21 @@ sub decrementLife()
     BeepFX_Play(1)
 end sub
 
-' fullColor: color de la parte llena (4 verde; 1 azul para el escudo)
+' fullColor: color de la parte llena (HUD_ENERGY_BAR_FULL_COLOR; HUD_ENERGY_BAR_SHIELD_COLOR con escudo)
 sub printEnergyBar(partial as ubyte, total as ubyte, x as ubyte, y as ubyte, fullColor as ubyte)
-    dim percent as uinteger = (partial*10)/total
+    ' partial * HUD_ENERGY_BAR_LENGTH en 8 bits: tiled-build comprueba que no pase de 255
+    dim percent as ubyte = (partial*HUD_ENERGY_BAR_LENGTH)/total
 
     ' if percent < 4 then flash 1
     ' Next: el papel de la ULA es transparente, asi que la barra es un bloque lleno con el color en la tinta
-    for posX=0 to 9
+    for posX=0 to HUD_ENERGY_BAR_LENGTH - 1
         if posX < percent then
             INK fullColor
         else
-            INK 2
+            INK HUD_ENERGY_BAR_EMPTY_COLOR
         end if
 
-        PRINT AT y, x + posX; CHR$(143)
+        PRINT AT y, x + posX; CHR$(HUD_ENERGY_BAR_CHAR)
     next posX
 
     Ink INK_VALUE: flash 0
@@ -295,12 +334,12 @@ sub printHud()
             #ifdef SHIELD_ENABLED
                 ' con escudo (protaCharacter = 1) la energia es la del escudo: barra azul
                 if protaCharacter then
-                    printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, 1)
+                    printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, HUD_ENERGY_BAR_SHIELD_COLOR)
                 else
-                    printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, 4)
+                    printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, HUD_ENERGY_BAR_FULL_COLOR)
                 end if
             #else
-                printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, 4)
+                printEnergyBar(currentEnergy, INITIAL_ENERGY, HUD_ENERGY_BAR_X, HUD_ENERGY_BAR_Y, HUD_ENERGY_BAR_FULL_COLOR)
             #endif
         #else
             PRINT AT HUD_ENERGY_Y, HUD_ENERGY_X; TEXT_3_SPACES
@@ -350,6 +389,20 @@ sub printHud()
     #ifdef AMMO_ENABLED
         PRINT AT HUD_AMMO_Y, HUD_AMMO_X; TEXT_3_SPACES
         PRINT AT HUD_AMMO_Y, HUD_AMMO_X; currentAmmo
+    #endif
+    #ifdef AMMO_DISTANCE
+        ' barra de distancia de disparo: ammoLevel posiciones (de AMMO_DISTANCE_LEVELS) con el color, el resto con el de vacio
+        ' (Next: el papel de la ULA es transparente: el color va en la tinta)
+        dim ammoBarPos as ubyte
+        for ammoBarPos = 0 to AMMO_DISTANCE_LEVELS - 1
+            if ammoBarPos < ammoLevel then
+                INK HUD_AMMO_BAR_COLOR
+            else
+                INK HUD_AMMO_BAR_EMPTY_COLOR
+            end if
+            PRINT AT HUD_AMMO_Y, HUD_AMMO_X + ammoBarPos; CHR$(HUD_AMMO_BAR_CHAR)
+        next ammoBarPos
+        Ink INK_VALUE
     #endif
     #ifndef ARCADE_MODE
         #ifdef KEYS_ENABLED
@@ -403,11 +456,12 @@ end sub
 #ifdef MESSAGES_ENABLED
     ' msgId: MSG_<nombre>. El texto esta en el banco de textos con el ancho del mensaje (relleno con
     ' espacios), asi que tambien borra el anterior
-    sub printMessage(msgId as ubyte, p as ubyte, i as ubyte)
+    ' attr: HUD_MESSAGE_*_ATTR (tinta + papel*8 + brillo*64 + parpadeo*128)
+    sub printMessage(msgId as ubyte, attr as ubyte)
         if messageLoopCounter > 0 then return
         dim msgChar, msgCode as ubyte
-        ' Next: el papel de la ULA es transparente: el color del mensaje va en la tinta (parpadea con el flash)
-        Paper i: Ink p: Flash 1
+        ' Next: el papel de la ULA es transparente: el papel del atributo va en la tinta y al reves (parpadea con el flash)
+        Ink (attr >> 3) bAnd 7: Paper attr bAnd 7: Bright (attr >> 6) bAnd 1: Flash attr >> 7
         for msgChar = 0 to MESSAGE_LENGTH - 1
             SetBank(textsBank)
             msgCode = hudMessages(msgId, msgChar)
@@ -524,7 +578,7 @@ function isSolidTileByColLin(col as ubyte, lin as ubyte) as ubyte
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_DOOR_MESSAGE
                             Else
-                                printMessage(MSG_NEED_KEYS, 2, 0)
+                                printMessage(MSG_NEED_KEYS, HUD_MESSAGE_BAD_ATTR)
                         #endif
                     #endif
                 End If
@@ -542,7 +596,7 @@ function isSolidTileByColLin(col as ubyte, lin as ubyte) as ubyte
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_DOOR_MESSAGE
                         Else
-                            printMessage(MSG_NEED_KEYS, 2, 0)
+                            printMessage(MSG_NEED_KEYS, HUD_MESSAGE_BAD_ATTR)
                         #endif
                     #endif
                 End If
@@ -552,7 +606,7 @@ function isSolidTileByColLin(col as ubyte, lin as ubyte) as ubyte
         #ifdef MESSAGES_ENABLED
             #ifdef HUD_SHOW_WALL_MESSAGE
                 If IS_ENEMY_DOOR_TILE(tile) Then
-                    printMessage(MSG_KILL_ALL, 2, 0)
+                    printMessage(MSG_KILL_ALL, HUD_MESSAGE_BAD_ATTR)
                 End If
             #endif    
         #endif

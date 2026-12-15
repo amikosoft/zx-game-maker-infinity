@@ -8,11 +8,12 @@ from builder.GameAttributes import (attributesFromMap, exportToMap, gameAttribut
                                     loadGameAttributes, saveGameAttributes)
 from builder.GameLanguages import listLanguages
 from builder.helper import LANGS_FOLDER, MAPS_FILE, MAPS_PROJECT
-from builder.MapProperties import (COLOR_PROPERTIES, FLAG_PROPERTIES, MAP_PROPERTY_CATEGORIES, OTHER_CATEGORY, catalogProperties,
+from builder.MapProperties import (CHAR_PROPERTIES, COLOR_PROPERTIES, FLAG_PROPERTIES, MAP_PROPERTY_CATEGORIES, OTHER_CATEGORY, catalogProperties,
                                    categoryVisible,
                                    gameModeFrom, loadEnums, EDITOR_MANAGED_PROPERTIES, OBSOLETE_PROPERTIES,
                                    withRenamedProperties)
 from builder.QtUi import EditorPage, askYesNoCancel, button, confirm, error, info, label, setFlag, setRole
+from builder.ZXCharPicker import ZXCharButton
 from builder.ZXColorPicker import ZXColorButton
 
 TEXTS = {
@@ -33,6 +34,10 @@ TEXTS = {
                           "(se actualizan las que existen y se añaden las que faltan; el resto se conserva). ¿Continuar?",
         "export_unsaved": "Hay cambios sin guardar. ¿Guardarlos antes de copiar a maps.tmx?",
         "export_no_own": "El proyecto aún no tiene atributos propios: los valores ya son los de maps.tmx.",
+        "reset": "VALORES POR DEFECTO",
+        "reset_confirm": "Se pondrán todas las propiedades del editor en su valor por defecto, salvo el nombre del juego (el idioma también se restablece). "
+                         "No se guarda nada hasta que pulses GUARDAR. ¿Continuar?",
+        "reset_status": "Valores por defecto puestos: {count} cambios sin guardar",
         "exported": "Atributos del proyecto copiados a maps.tmx ({count} propiedades). Si tienes el mapa abierto en Tiled, recárgalo.\n",
         "exported_status": "Copiados a maps.tmx",
         "search": "Buscar propiedad...",
@@ -71,6 +76,10 @@ TEXTS = {
                           "(existing ones are updated and missing ones added; the rest are kept). Continue?",
         "export_unsaved": "There are unsaved changes. Save them before copying to maps.tmx?",
         "export_no_own": "The project has no attributes of its own yet: the values already are the maps.tmx ones.",
+        "reset": "DEFAULT VALUES",
+        "reset_confirm": "Every editor property will be set to its default value, except the game name (the language is reset too). "
+                         "Nothing is saved until you press SAVE. Continue?",
+        "reset_status": "Default values set: {count} unsaved changes",
         "exported": "Project attributes copied to maps.tmx ({count} properties). If the map is open in Tiled, reload it.\n",
         "exported_status": "Copied to maps.tmx",
         "search": "Search property...",
@@ -126,7 +135,12 @@ class AttributeRow(QFrame):
         value = editor.values[name]
         self.colorMode = COLOR_PROPERTIES.get(name) if self.kind in ("int", "str") else None
         self.isFlag = self.kind == "int" and name in FLAG_PROPERTIES
-        if self.colorMode:
+        self.isChar = self.kind == "int" and name in CHAR_PROPERTIES
+        if self.isChar:
+            # caracteres de la fuente elegida en el editor (aunque no se haya guardado)
+            self.widget = ZXCharButton(value, lambda: editor.values.get("fontCustom", "default"), editor.lang)
+            self.widget.valueChanged.connect(lambda code: editor.setValue(name, code, self))
+        elif self.colorMode:
             self.widget = ZXColorButton(self.colorMode, value, editor.lang)
             # se guarda con el mismo tipo que tenia (borderDamageColor es texto)
             self.widget.valueChanged.connect(
@@ -171,7 +185,7 @@ class AttributeRow(QFrame):
         """Pone en el control el valor actual (sin disparar sus senales) si es distinto del que muestra."""
         value = self.editor.values[self.name]
         self.widget.blockSignals(True)
-        if self.colorMode:
+        if self.isChar or self.colorMode:
             self.widget.setValue(value)
         elif self.kind == "bool" or self.isFlag:
             self.widget.setChecked(bool(value))
@@ -190,7 +204,7 @@ class AttributeRow(QFrame):
             if not same:
                 self.widget.setText(str(value))
         self.widget.blockSignals(False)
-        if (self.kind == "int" or self.kind == "str") and not self.colorMode and not self.isFlag:
+        if (self.kind == "int" or self.kind == "str") and not self.colorMode and not self.isFlag and not self.isChar:
             setFlag(self.widget, "invalid", self.name in self.editor.invalid)
 
     def refresh(self):
@@ -348,6 +362,7 @@ class GameAttributesEditor(EditorPage):
         self.addFooterButton(self.texts["close"], "danger", self.closeEditor)
         self.addFooterButton(self.texts["import"], None, self.importMap, left=True)
         self.addFooterButton(self.texts["export"], None, self.exportMap, left=True)
+        self.addFooterButton(self.texts["reset"], None, self.resetDefaults, left=True)
 
         self.buildCategoryButtons()
         self.render()
@@ -499,6 +514,11 @@ class GameAttributesEditor(EditorPage):
             if row is not source:
                 row.showValue()   # la misma propiedad puede estar en su categoria y en la busqueda
             row.refresh()
+        if name == "fontCustom":
+            for rows in self.rowWidgets.values():
+                for row in rows:
+                    if row.isChar:
+                        row.widget.paintIcon()
         self.updateCategoryButtons()
 
     def onEntry(self, name, row):
@@ -537,6 +557,24 @@ class GameAttributesEditor(EditorPage):
         self.reload()
         self.setStatus(self.texts["saved_status"].format(count=len(changed)), "ok")
         return True
+
+    def resetDefaults(self):
+        """Pone todas las propiedades del catalogo en su valor por defecto (sin guardar: quedan
+        como cambios pendientes). No se tocan el nombre del juego ni las que no estan en el catalogo («Otras»)."""
+        if not confirm(self, self.texts["title"], self.texts["reset_confirm"]):
+            return
+        for name in self.catalog:
+            if name == "gameName":
+                continue
+            self.invalid.discard(name)
+            self.values[name] = self.defaults[name]
+        self.refreshRows()
+        for rows in self.rowWidgets.values():
+            for row in rows:
+                if row.isChar:
+                    row.widget.paintIcon()   # la fuente (fontCustom) tambien vuelve a la de por defecto
+        self.updateCategoryButtons()
+        self.setStatus(self.texts["reset_status"].format(count=len(self.changes())), MODIFIED_ROLE)
 
     def importMap(self):
         if not confirm(self, self.texts["title"], self.texts["import_confirm"]):

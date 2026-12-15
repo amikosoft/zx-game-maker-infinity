@@ -1,4 +1,5 @@
-# Version compilada de ZX Infini7y (sin Python) para Linux y Windows (macOS desactivado, ver la matriz) con PyInstaller (packaging/zxinfinity.spec).
+# Version compilada de ZX Infini7y (sin Python) para Linux, Windows y macOS con PyInstaller (packaging/zxinfinity.spec).
+# En macOS se compila salvador desde su fuente (src/bin/ solo trae los de Linux y Windows).
 # - A mano (Actions > Build release > Run workflow): deja un fichero por sistema en los artifacts de la ejecucion.
 # - Al subir una etiqueta v* (p. ej. v7.0.0): ademas crea una release de GitHub con esos ficheros.
 # Boriel no va incluido: cada usuario lo descomprime en boriel_dist/<sistema> (el lanzador avisa si falta).
@@ -23,9 +24,9 @@ jobs:
             platform: linux
           - os: windows-latest
             platform: windows
-          # macOS desactivado: no hay binarios de zx0 ni salvador para macOS en src/bin/ (habria que compilarlos)
-          # - os: macos-latest
-          #   platform: macos
+          # macOS: sin Spectral (no hay binarios para Mac): ni Jugar ni ejecutables del juego (ver build.py)
+          - os: macos-latest
+            platform: macos
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +41,22 @@ jobs:
       - name: Install system libraries (Linux)
         if: matrix.platform == 'linux'
         run: sudo apt-get update && sudo apt-get install -y libxcb-cursor0
+
+      # salvador (compresor zx0 de Emmanuel Marty, licencia zlib) en binario universal (Intel y Apple Silicon).
+      # Commit fijo para que no cambie entre releases.
+      - name: Build salvador (macOS)
+        if: matrix.platform == 'macos'
+        env:
+          SALVADOR_COMMIT: 1662b625a8dcd6f3f7e3491c88840611776533f5
+        run: |
+          git clone https://github.com/emmanuel-marty/salvador.git "$RUNNER_TEMP/salvador"
+          git -C "$RUNNER_TEMP/salvador" checkout "$SALVADOR_COMMIT"
+          make -C "$RUNNER_TEMP/salvador" \
+            CFLAGS="-O3 -fomit-frame-pointer -Isrc/libdivsufsort/include -Isrc -arch arm64 -arch x86_64" \
+            LDFLAGS="-arch arm64 -arch x86_64"
+          cp "$RUNNER_TEMP/salvador/salvador" src/bin/salvador
+          chmod +x src/bin/salvador
+          file src/bin/salvador
 
       - name: Install dependencies
         run: |

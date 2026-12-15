@@ -1322,6 +1322,17 @@
                 "end"
             ],
             "valuesAsFlags": false
+        },
+        {
+            "id": 30,
+            "name": "goalModes",
+            "storageType": "string",
+            "type": "enum",
+            "values": [
+                "victory",
+                "darkness"
+            ],
+            "valuesAsFlags": false
         }
     ]
 }

@@ -59,6 +59,13 @@ Next i
 #ifdef AMMO_ENABLED
     currentAmmo = INITIAL_AMMO
 #endif
+#ifdef GAME_DARKNESS
+    finalDark = 0
+#endif
+#ifdef AMMO_DISTANCE
+    ammoLevel = 1
+    currentBulletDistance = BULLET_DISTANCE_PART
+#endif
 
 #ifdef IN_GAME_TEXT_ENABLED
     #ifndef ARCADE_MODE

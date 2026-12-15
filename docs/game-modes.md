@@ -65,6 +65,17 @@ Los proyectos antiguos sin **gameMode** siguen funcionando con **arcadeMode** y 
 * Por arriba no se podrá salir el personaje
 * Por último, hay que tener en cuenta que tanto la primera pantalla como la última de cada nivel tienen que tener muros para que no se salga el personaje o fallará el juego (ya puedes hacer tu ghost'n'goblins)
 
+### Fin de la partida: victoria u oscuridad
+
+Por defecto el juego se gana al conseguir todos los items (**goalItems**) o al matar al jefe final (pantalla con **finalScreen**). Con **allItemsMode** y **finalBossMode** se elige qué pasa en cada caso:
+
+* **victory** (por defecto): se gana la partida. Con ítem final (**finalItemTile**), conseguir todos los items lo hace aparecer, como siempre.
+* **darkness**: no se gana. Todas las pantallas pasan a ser oscuras hasta acabar la partida: se usan los tiles de **tiles_dark.zxp**, la linterna sigue dando luz y los interruptores ya no aclaran. Se vuelve a la normalidad al empezar una partida nueva.
+
+Con *darkness* hay que ganar de otra forma. Por ejemplo, conseguir todos los items apaga el mapa y luego hay que matar al jefe final (con **finalBossMode** en *victory*) o coger el ítem final, que sigue apareciendo. Si no queda ninguna forma de ganar, la compilación avisa con un *warning*.
+
+**finalBossMode** no tiene efecto en modo levels, y **allItemsMode** tampoco en arcade, en levels ni con **goalItemsMode** en *disabled*.
+
 ### Nivel completado y reinicio (modos arcade y levels)
 
 * **levelRestartOnDeath**: al perder una vida se reinicia el nivel entero (en arcade, la pantalla; en levels, todas las pantallas del nivel): objetos, enemigos y bloques rotos vuelven a su estado inicial y el personaje a su inicio. En estos modos no hay banderas (checkpoints).

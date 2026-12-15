@@ -6,8 +6,8 @@ El lanzador es la ventana principal de ZX Infini7y. Desde aquí se gestionan los
 
 La ventana tiene tres zonas:
 
-* **Menú superior**: Proyecto, Jugar y compilar, Soporte, Configuración y los botones **Docs** y **Donar**.
-* **Panel izquierdo**: consola, editores del juego, herramientas, diseño de pantallas y memoria.
+* **Menú superior**: botón **≡** (muestra el panel izquierdo), Proyecto, Jugar y compilar, Soporte, Configuración y los botones **Docs** y **Donar**.
+* **Panel izquierdo**: consola, editores del juego, herramientas, diseño de pantallas y memoria. Está oculto y se abre con **≡**; el contenido ocupa todo el ancho.
 * **Zona central**: el log (o el editor que esté abierto) y, debajo, la barra de estado.
 
 ## Menú Proyecto
@@ -20,11 +20,11 @@ Crear, abrir, clonar, renombrar y borrar proyectos, cerrar versiones (copias de 
 * **Compilar Detallado**: igual que el anterior pero con salida detallada (`--verbose`), útil para localizar errores.
 * **Compilar Gráficos**: regenera solo los PNG de tiles y sprites a partir de los `.zxp`, para usarlos en Tiled sin compilar el juego entero.
 * **Compilar TZX**: avisa, pregunta si los TZX llevan pantalla de carga y si se generan los turbo, y hace una compilación completa que además genera tres TZX en `dist/`: `<juego>.tzx`, igual que el TAP; `<juego>-turbo.tzx`, con carga turbo (tras el programa principal, el resto de bloques carga a doble velocidad), y `<juego>-turbo-experimental.tzx`, con el programa principal también en turbo. Tarda más porque compila el programa dos veces. Solo en proyectos ZX Spectrum 128K.
-* **Jugar Normal / RF / Experimental**: ejecuta la versión ejecutable del juego que genera la compilación en `dist/`: normal, con efecto de imagen RF o la experimental (esta solo en Linux y macOS). Solo en proyectos ZX Spectrum 128K.
+* **Jugar Normal / RF / Experimental**: ejecuta la versión ejecutable del juego que genera la compilación en `dist/`: normal, con efecto de imagen RF o la experimental (esta solo en Linux). Solo en proyectos ZX Spectrum 128K y no en macOS, donde no hay Spectral.
 * **Ejecutar en emulador**: abre el juego en el emulador externo configurado (el `.z80` en 128K, el `.nex` en Next). Se configura en [Herramientas externas](#herramientas-externas).
 * **Ejecutar TZX / TZX turbo / TZX turbo experimental en emulador**: abre en el emulador de 128K los TZX que genera **Compilar TZX**. Solo se activan si existen. Más detalles en [Compilación y ficheros del juego](compilacion.md#cintas-tzx).
 
-Antes de compilar se comprueba que Boriel ZX Basic 1.19 o superior esté en `boriel_dist/<sistema>`; si no, se avisa con un enlace a la página de descargas.
+Antes de compilar se comprueba que Boriel ZX Basic 1.19 o superior esté en `boriel_dist/<sistema>`; si no, avisa y ofrece **Descargar e instalar** (lo deja en esa carpeta y, si venías de compilar, compila después) o abrir la página de descargas. En macOS Boriel necesita Python 3.10 o superior instalado.
 
 ## Menú Soporte
 
@@ -45,6 +45,7 @@ Antes de compilar se comprueba que Boriel ZX Basic 1.19 o superior esté en `bor
 * **Tamaño de letra del log**.
 * **Comprobar cambios cada…**: cada cuánto revisa el lanzador si hay ficheros modificados desde la última compilación (1, 3, 5, 10 segundos u otro valor).
 * **🧰 Herramientas externas**: ver la sección siguiente.
+* **⬇️ Actualizar Boriel**: descarga e instala la versión de Boriel ZX Basic que trae configurada el motor (se ve en el menú, ahora la 1.19.0) en `boriel_dist/<sistema>`, sustituyendo la que haya. Antes muestra la versión instalada y pide confirmación.
 
 ### Herramientas externas
 
@@ -92,6 +93,8 @@ Debajo del log:
 
 ## Panel izquierdo
 
+Está oculto para que el contenido ocupe todo el ancho. Se abre con el botón **≡** del menú superior y flota sobre el contenido; se oculta solo al elegir una opción, al pulsar fuera de él o con `Escape`.
+
 ### Consola
 
 * **Principal**: el log del lanzador. Los enlaces que aparecen se pueden pulsar.
@@ -99,7 +102,7 @@ Debajo del log:
 
 ### Juego
 
-* **Atributos del Juego**: editor de toda la configuración del juego, agrupada por categorías, con buscador. Cada atributo muestra su valor por defecto y se marca si está modificado; los colores se eligen con un selector de colores del Spectrum. Se guarda en `gameAttributes.json`. **IMPORTAR DE MAPS.TMX** trae los atributos que haya en el mapa y **COPIAR A MAPS.TMX** hace lo contrario. **GUARDAR Y COMPILAR** guarda y lanza la compilación. La lista completa está en [Referencia de atributos](referencia-atributos.md).
+* **Atributos del Juego**: editor de toda la configuración del juego, agrupada por categorías, con buscador. Cada atributo muestra su valor por defecto y se marca si está modificado; los colores se eligen con un selector de colores del Spectrum. Se guarda en `gameAttributes.json`. **IMPORTAR DE MAPS.TMX** trae los atributos que haya en el mapa y **COPIAR A MAPS.TMX** hace lo contrario. **VALORES POR DEFECTO** pone todos los atributos en su valor por defecto salvo el nombre del juego (no se guarda hasta pulsar **GUARDAR**). Los caracteres de las barras e indicadores se eligen con un selector que muestra la fuente del juego. **GUARDAR Y COMPILAR** guarda y lanza la compilación. La lista completa está en [Referencia de atributos](referencia-atributos.md).
 * **Editar Textos Juego**: tabla con todos los textos del juego (clave, texto y longitud) por idioma. Los mensajes del HUD tienen longitud máxima. Se puede filtrar para ver solo los textos que usa tu configuración, cambiar de idioma y crear uno nuevo (**+ Nuevo idioma**). Los textos se guardan en `langs/texts_<idioma>.bas`.
 * **Opciones Modo Consola**: configuración de teclas y opciones para el modo consola (The Spectrum), guardada en `keys.cfg`.
 
@@ -115,7 +118,13 @@ Debajo del log:
 * **Pantallas (SCR)**: lista de pantallas del juego (título, fin, mapa…) marcando las obligatorias, opcionales y las que no usa el motor. Permite ver, añadir, sobrescribir, clonar y borrar. Admite variantes por idioma (`_<idioma>`), modo consola (`_console`) y ULAplus (`_ulaplus`). En Next las pantallas son PNG.
 * **Recargar/Ver Fuentes**: lista de fuentes disponibles (en `bin/fnts`) con vista previa. Se puede elegir la fuente del proyecto, duplicarla, renombrarla y editar sus caracteres: se pulsa un carácter del mapa y se pinta en la rejilla de 8×8. Más fuentes en [ZX Origins](https://damieng.com/typography/zx-origins/).
 * **Editor de salto**: define la curva de salto arrastrando las barras de cada frame (0, 1 o 2 píxeles). Al guardar se activa el salto personalizado (`jumpType` = custom, `jumpCustomArray`).
-* **Editor de mapa (beta)**: editor de `maps.tmx` dentro del lanzador. Modo tiles y modo objetos; al pulsar un objeto o una pantalla se editan sus propiedades en el panel derecho. Permite añadir o quitar filas y columnas de pantallas, ver el mapa completo y mostrar la rejilla de caracteres. `Ctrl+Z` deshace y `Ctrl+S` guarda.
+* **Editor de mapa (beta)**: editor de `maps.tmx` dentro del lanzador. Se abre en solo lectura; **Desbloquear edición** permite modificarlo (con «No volver a preguntar» se abre ya desbloqueado, hasta que vuelvas a bloquearlo).
+    * **Distribución**: a la izquierda el panel de propiedades del objeto o celda seleccionados, en el centro la pantalla y a la derecha las pestañas **Objetos** (sprites y puntos) y **Tiles** (tiles y textos de celda) con su paleta.
+    * **Selector de objetos**: en cada pestaña, un desplegable con los objetos (o los textos, en Tiles) de la pantalla. Elegir uno lo selecciona en la pantalla y al pulsar en la pantalla se marca en el desplegable.
+    * **Propiedades**: cada valor se edita según su tipo: casilla para *bool*, desplegable para las listas cerradas y popup de texto (doble clic) para *string*. El popup usa letra de ancho fijo, tiene una regla con marcas cada 5 caracteres, muestra columna, línea y total de caracteres, y permite un **Ajuste visual** a N caracteres (solo para verlo, p. ej. el ancho de un texto de pantalla; no cambia el texto).
+    * **Propiedades de pantalla**: se editan en un popup con el botón **PROPIEDADES DE PANTALLA…** de la barra inferior (si la pantalla no tiene objeto de atributos, se crea al aplicar).
+    * **EXPORTAR IMAGEN…**: guarda el mapa completo en un PNG en alta resolución (hasta ×4), con una cabecera con la pantalla de carga a la izquierda y el nombre y la versión del juego a la derecha con la fuente del juego. No se ven las trayectorias de los enemigos ni los objetos de propiedades (puntos, textos y atributos).
+    * Permite añadir o quitar filas y columnas de pantallas, ver el mapa completo y mostrar la rejilla de caracteres. `Ctrl+Z` deshace y `Ctrl+S` guarda.
 
 > 📷 **Captura pendiente:** gestor de Gráficos (`imgs/launcher_graphics.png`).
 

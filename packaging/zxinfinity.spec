@@ -53,8 +53,12 @@ coll = COLLECT(executable("ZXInfini7y", console=False), executable("zxinfinity",
 # ------------------------------------------------------------------ ficheros del motor junto al ejecutable
 TARGET = os.path.join(DISTPATH, "ZXInfini7y")
 # src/ sin el Python (va compilado), el venv ni lo que genera cada compilacion o cada usuario
-SRC_IGNORE = shutil.ignore_patterns("*.py", "venv", "__pycache__", "scripts", "config.json", "requirements.txt",
-                                    ".Spectral", "Spectral.sav", "*.tiled-session")
+SRC_IGNORE_PATTERNS = ["*.py", "venv", "__pycache__", "scripts", "config.json", "requirements.txt",
+                       ".Spectral", "Spectral.sav", "*.tiled-session"]
+if sys.platform == "darwin":
+    # no hay Spectral para macOS: el build no hace los ejecutables del juego (build.py) y no hacen falta
+    SRC_IGNORE_PATTERNS += ["spectral*", "Spectral*"]
+SRC_IGNORE = shutil.ignore_patterns(*SRC_IGNORE_PATTERNS)
 shutil.copytree(SRC, os.path.join(TARGET, "src"), ignore=SRC_IGNORE, dirs_exist_ok=True)
 for folder in ("output", "dist"):
     shutil.rmtree(os.path.join(TARGET, "src", folder), ignore_errors=True)

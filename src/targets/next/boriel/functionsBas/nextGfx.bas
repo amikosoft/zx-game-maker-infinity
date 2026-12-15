@@ -44,29 +44,28 @@ Sub NextGfxMapBank(mmu As UByte, bank As UByte)
     NextRegA(mmu + 1, bank * 2 + 1)
 End Sub
 
+#ifdef NEXT_HUD_BACKGROUND
+' Copia de Layer 2 con el HUD recien cargado (3 bancos, uno por tercio): el tile 0 se saca de aqui
+#define NEXT_HUD_BG_BANK NEXT_FREE_BANK
+#endif
+
 ' Pinta el tile T (0..255) del banco paginado en $C000 en la celda (X, Y) de Layer 2 (X 0..31, Y 0..23).
 ' Copia de DoTile8 de NextLibLite: alli MUL_DE no esta definido y no se emite el mul, asi que el
 ' origen queda en $C000 + T en vez de $C000 + T * 64. Aqui se emite el mul d,e del Z80N a mano.
+' Con NEXT_HUD_BACKGROUND el tile 0 es la celda del HUD (su copia en NEXT_HUD_BG_BANK).
 Sub NextGfxTile8(ByVal X As UByte, ByVal Y As UByte, ByVal T As UByte)
     ASM
         PROC
-        LOCAL tileLoop
-        ld l,(IX+5)             ; X
-        ld h,(IX+7)             ; Y
-        ld a,(IX+9)             ; T
-        ld d,64
-        ld e,a
-        DB $ED,$30              ; mul d,e: de = T * 64
-        ld a,%11000000
-        or d
-        ex de,hl                ; de = Y/X, hl = T * 64
-        ld h,a                  ; hl = $C000 + T * 64
-        ld a,e
+        LOCAL tileLoop, closeWrite
+        #ifdef NEXT_HUD_BACKGROUND
+        LOCAL tileSource, bgLoop
+        #endif
+        ld a,(IX+5)             ; X
         rlca
         rlca
         rlca
         ld e,a                  ; e = X * 8
-        ld a,d
+        ld a,(IX+7)             ; Y
         rlca
         rlca
         rlca
@@ -78,6 +77,56 @@ Sub NextGfxTile8(ByVal X As UByte, ByVal Y As UByte, ByVal T As UByte)
         ld a,d
         and 63
         ld d,a                  ; linea dentro del banco
+        ld a,(IX+9)             ; T
+        #ifdef NEXT_HUD_BACKGROUND
+        or a
+        jr nz,tileSource
+        ; tile 0: la celda del HUD, en la misma posicion de su copia (paginada en $C000)
+        ld a,(_nextBankC000)
+        push af                 ; banco de $C000, se repone al final
+        ld a,(IX+7)
+        rrca
+        rrca
+        rrca
+        and 3                   ; tercio
+        add a,NEXT_HUD_BG_BANK
+        call _SetBank           ; solo toca A
+        ld a,d
+        or %11000000
+        ld h,a
+        ld l,e                  ; hl = $C000 + linea * 256 + X * 8
+        ld a,8
+bgLoop:
+        push hl
+        push de
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        pop de
+        pop hl
+        inc d                   ; siguiente linea (+256) en Layer 2 y en la copia
+        inc h
+        dec a
+        jr nz,bgLoop
+        pop af
+        call _SetBank
+        jr closeWrite
+tileSource:
+        #endif
+        push de
+        ld d,64
+        ld e,a
+        DB $ED,$30              ; mul d,e: de = T * 64
+        ld a,%11000000
+        or d
+        ld h,a
+        ld l,e                  ; hl = $C000 + T * 64
+        pop de
         ld a,8
 tileLoop:
         push de
@@ -93,6 +142,7 @@ tileLoop:
         inc d                   ; siguiente linea (+256)
         dec a
         jr nz,tileLoop
+closeWrite:
         ld a,2                  ; cierra la escritura, Layer 2 visible
         ld bc,$123B
         out (c),a

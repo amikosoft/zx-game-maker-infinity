@@ -76,6 +76,7 @@ def styleSheet(c, scale):
     #topHeader, #menuBar {{ background: {c['panel']}; }}
     #menuBar, #topHeader {{ border-bottom: 1px solid {c['border']}; }}
     #sidePanel {{ background: {c['panel']}; border-radius: 8px; }}
+    #sidePanel[floating="true"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0; }}
     #card {{ background: {c['panel']}; border-radius: 8px; }}
     #viewer {{ background: {c['viewer']}; border-radius: 4px; }}
     #separator {{ background: {c['border']}; max-height: 1px; min-height: 1px; }}
@@ -100,11 +101,12 @@ def styleSheet(c, scale):
     QPushButton[kind="danger"]:hover {{ background: {c['dangerHover']}; }}
     QPushButton[kind="menu"] {{ border: none; padding: 5px 12px; text-align: left; }}
     QPushButton[kind="menu"]::menu-indicator {{ image: none; width: 0; }}
+    QPushButton[kind="menu"]:checked {{ background: {c['selected']}; color: {c['heading']}; }}
     QPushButton[kind="donate"] {{ border: none; color: {c['danger']}; }}
     QPushButton[kind="nav"] {{ border: none; text-align: left; padding: 6px 12px; font-weight: normal; }}
     QPushButton[kind="nav"][modified="true"] {{ color: {c['warn']}; }}
     QPushButton[kind="nav"]:checked {{ background: {c['selected']}; color: {c['heading']}; font-weight: bold; }}
-    QPushButton[kind="navHeader"] {{ border: none; text-align: left; padding: 7px 10px; color: {c['heading']}; }}
+    QPushButton[kind="navHeader"] {{ border: none; text-align: left; padding: 7px 12px; color: {c['heading']}; }}
     QPushButton[kind="navHeader"]:checked {{ background: {c['selected']}; }}
     QPushButton[kind="toggle"] {{ padding: 4px 12px; font-weight: normal; }}
     QPushButton[kind="toggle"]:checked {{ background: {c['accent']}; color: {c['accentText']}; border-color: {c['accent']}; }}

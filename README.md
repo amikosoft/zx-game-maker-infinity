@@ -14,13 +14,20 @@ Descarga la última versión para tu sistema desde las [releases de GitHub](http
 
 - Linux: `ZXInfini7y-linux.tar.gz`
 - Windows: `ZXInfini7y-windows.zip`
+- macOS: `ZXInfini7y-macos.tar.gz` (sin Jugar Normal / RF ni ejecutables del juego: Spectral no existe para macOS)
 
 Descomprímela y abre `ZXInfini7y` (`ZXInfini7y.exe` en Windows). No necesitas instalar Python: todo lo que usa el motor va incluido.
+
+En macOS la aplicación no está firmada y Gatekeeper la bloquea la primera vez que la abres. Para permitirla, haz clic derecho sobre `ZXInfini7y` → **Abrir** y confirma, o quita la cuarentena desde el Terminal, en la carpeta donde la descomprimiste:
+
+```
+xattr -dr com.apple.quarantine ZXInfini7y
+```
 
 Además, instala por tu cuenta:
 
 - [Tiled](https://www.mapeditor.org/), para los mapas (el motor lo usa para exportarlos al compilar).
-- El compilador [Boriel ZX Basic](https://zxbasic.readthedocs.io/en/latest/), versión 1.19 o superior: no viene con el motor. Descarga la distribución en binario de tu sistema desde las [descargas de Boriel](https://zxbasic.readthedocs.io/en/latest/archive/) y descomprímela en la carpeta `boriel_dist/<sistema>` (`linux` o `windows`) del motor, de forma que quede `boriel_dist/<sistema>/zxbc`. Si no lo encuentra, el lanzador te avisa y te lleva a la página de descargas.
+- El compilador [Boriel ZX Basic](https://zxbasic.readthedocs.io/en/latest/), versión 1.19 o superior: no viene con el motor. Si no lo encuentra, el lanzador te avisa y puede **descargarlo e instalarlo** por ti en `boriel_dist/<sistema>`. También puedes hacerlo a mano: descarga la distribución de tu sistema desde las [descargas de Boriel](https://zxbasic.readthedocs.io/en/latest/archive/) y descomprímela en `boriel_dist/<sistema>` (`linux`, `windows` o `macos`), de forma que quede `boriel_dist/<sistema>/zxbc`. En macOS Boriel necesita Python 3.10 o superior instalado.
 
 El código BASIC del juego (`src/targets/`) se puede editar: se compila con Boriel cada vez que compilas tu juego.
 

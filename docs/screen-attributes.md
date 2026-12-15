@@ -23,6 +23,8 @@ Se debe combinar con el atributo *background*.
 
 El atributo **dark** te permite indicar al motor que la pantalla esté oscura al entrar en ella. Junto con los nuevos tiles de interruptor podrás hacer que esto cambie durante tu estancia en la pantalla
 
+Con **allItemsMode** o **finalBossMode** en *darkness* todo el mapa puede pasar a estar oscuro durante la partida (ver [Fin de la partida](game-modes.md#fin-de-la-partida-victoria-u-oscuridad)). No hace falta que haya pantallas **dark**.
+
 Cabe recordar que el juego de tiles oscuros se encuentra en el fichero **tiles_dark.zxp**. La lógica de sólidos, etc etc se mantiene igual. Por lo que si tienes un tile sólido en tiles.zxp, tendrás que tener el mismo tile sólido en tiles_dark.zxp pero no tiene por qué pintarse igual. Por otro lado, aunque se llame dark puedes simplemente poner otros colores y ocultar algunos tiles para simular otras cosas. Por ejemplo, puedes usarlo para simular que el jugador entra en una habitación con una luz de neón.
 
 ## HUD Alternativo
@@ -41,7 +43,7 @@ Indicando el atributo **bossEnergy** harás que esta pantalla funcione con una b
 
 ## Última pantalla
 
-El atributo **finalScreen** marcado con **true**, junto con el atributo **bossEnergy** distinto de 0, indicará al motor que esta pantalla es la pantalla de jefe final. Es decir, cuando desaparezcan todos los enemigos de la pantalla, el juego terminará.
+El atributo **finalScreen** marcado con **true**, junto con el atributo **bossEnergy** distinto de 0, indicará al motor que esta pantalla es la pantalla de jefe final. Es decir, cuando desaparezcan todos los enemigos de la pantalla, el juego terminará. Con el atributo general **finalBossMode** a *darkness*, en vez de terminar el juego todas las pantallas pasan a ser oscuras (ver [Fin de la partida](game-modes.md#fin-de-la-partida-victoria-u-oscuridad)).
 
 ## Música in-game por pantallas
 

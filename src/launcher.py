@@ -23,11 +23,12 @@ os.chdir(os.path.join(os.path.dirname(sys.executable), "src") if FROZEN else os.
 FROZEN_SCRIPTS = {"make-game": "build", "make-graphics": "graphics", "sprites-preview": "sprites-preview"}
 
 import pyfiglet
-from PySide6.QtCore import QEvent, QObject, QProcess, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QProcess, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QMovie, QPixmap, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFrame, QMessageBox,
+                               QProgressDialog, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout,
-                               QWidget)
+                               QWidget, QGraphicsDropShadowEffect)
 
 from builder import QtUi
 from builder.GameAttributes import gameAttributesFile, getProjectPlatform, platformName
@@ -39,7 +40,7 @@ from configuration.project import (DEFAULT_PROJECT, DEFAULT_PLATFORM, SUPPORTED_
                                    setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-version = "7.0.0 RC3"
+version = "7.0.0 RC4"
 RESTART_EXIT_CODE = 3
 
 # Secciones: clave -> (icono, clave de traduccion)
@@ -68,6 +69,8 @@ SUPPORT_LINKS = [
     ("Telegram", "telegram", "https://t.me/+R5PUBeHV0WhlMjQ0"),
     ("Discord", "discord", "https://discord.com/channels/942735294359277578/1390332022630907945"),
 ]
+# Spectral (Jugar Normal / RF / Experimental) solo tiene binarios para Linux y Windows
+SPECTRAL_HOST = platform.system() in ("Linux", "Windows")
 DONATE_URL = "https://www.paypal.com/donate/?hosted_button_id=TF4WN7542U5KE"
 
 
@@ -79,6 +82,44 @@ def emulatorPlatform():
     """Plataforma del proyecto activo si tiene emulador ("next" o "zx128"), o None."""
     platform = getProjectPlatform(gameAttributesFile())
     return platform if platform in ("next", "zx128") else None
+
+
+class BorielInstaller(QThread):
+    """Descarga e instala Boriel (BorielTools.installBoriel) sin bloquear la ventana."""
+    progress = Signal(int, int)
+    done = Signal(object, str)  # problema que queda (None: listo) y error ("" si no hubo)
+
+    def run(self):
+        from builder.BorielTools import installBoriel
+        try:
+            problem = installBoriel(lambda done, total: self.progress.emit(done, total))
+            self.done.emit(problem, "")
+        except Exception as e:
+            self.done.emit(None, str(e) or e.__class__.__name__)
+
+
+class SidePanelFilter(QObject):
+    """Oculta el panel izquierdo flotante al pulsar fuera de el (o Escape)."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+
+    def eventFilter(self, obj, event):
+        try:
+            panel = self.window.side_panel
+            if not panel.isVisible():
+                return False
+        except RuntimeError:
+            return False   # al cerrar la aplicacion el panel ya no existe
+        kind = event.type()
+        if kind == QEvent.Type.MouseButtonPress and isinstance(obj, QWidget) and obj.window() is self.window:
+            # el boton del menu ya lo cierra con su propio clic
+            if not (panel.isAncestorOf(obj) or obj is panel or obj is self.window.nav_toggle_button):
+                self.window.hide_side_panel()
+        elif kind == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
+            self.window.hide_side_panel()
+        return False
 
 
 class KonamiFilter(QObject):
@@ -184,11 +225,23 @@ class ZXInfinityApp(QMainWindow):
         main = QHBoxLayout()
         main.setContentsMargins(10, 10, 10, 10)
         main.setSpacing(10)
-        main.addWidget(self.create_side_panel())
         self.stack = QStackedWidget()
         self.stack.addWidget(self.create_log_page())
         main.addWidget(self.stack, 1)
         root.addLayout(main, 1)
+        # panel izquierdo: flota sobre el contenido (que ocupa todo el ancho); se abre con el boton
+        # del menu superior y se oculta al elegir una opcion o pulsar fuera
+        self.side_panel = self.create_side_panel()
+        self.side_panel.setParent(central)
+        self.side_panel.setProperty("floating", True)   # pegado al borde izquierdo: sin redondear a la izquierda
+        shadow = QGraphicsDropShadowEffect(self.side_panel)
+        shadow.setBlurRadius(24)
+        shadow.setOffset(4, 0)
+        shadow.setColor(QColor(0, 0, 0, 140))
+        self.side_panel.setGraphicsEffect(shadow)
+        self.side_panel.hide()
+        self.side_panel_filter = SidePanelFilter(self)
+        QApplication.instance().installEventFilter(self.side_panel_filter)
 
         self.konami = KonamiFilter(self)
         QApplication.instance().installEventFilter(self.konami)
@@ -242,8 +295,10 @@ class ZXInfinityApp(QMainWindow):
     def create_menu_bar(self):
         bar = QFrame()
         bar.setObjectName("menuBar")
+        self.menu_bar = bar
         layout = QHBoxLayout(bar)
-        layout.setContentsMargins(8, 2, 8, 2)
+        # margen izquierdo como el del panel (6): el icono de ☰ queda alineado con las entradas del panel
+        layout.setContentsMargins(6, 2, 8, 2)
         layout.setSpacing(2)
 
         self.play_menu = QMenu(self)
@@ -254,6 +309,11 @@ class ZXInfinityApp(QMainWindow):
         self.support_menu.aboutToShow.connect(self.fill_support_menu)
         self.settings_menu = QMenu(self)
         self.settings_menu.aboutToShow.connect(self.fill_settings_menu)
+
+        # ≡ y no ☰: ☰ sale de otra fuente mas alta y el boton quedaba mayor que los demas
+        self.nav_toggle_button = QtUi.button("≡", "menu", self.toggle_side_panel)
+        self.nav_toggle_button.setCheckable(True)   # marcado mientras el panel esta abierto
+        layout.addWidget(self.nav_toggle_button)
 
         self.play_button = self.menu_button(self.play_menu)
         self.project_button = self.menu_button(self.project_menu)
@@ -279,8 +339,31 @@ class ZXInfinityApp(QMainWindow):
             btn.setMenu(menu)
         return btn
 
+    def toggle_side_panel(self):
+        if self.side_panel.isVisible():
+            self.hide_side_panel()
+        else:
+            self.place_side_panel()
+            self.side_panel.show()
+            self.side_panel.raise_()
+            self.nav_toggle_button.setChecked(True)
+
+    def hide_side_panel(self):
+        self.side_panel.hide()
+        self.nav_toggle_button.setChecked(False)
+
+    def place_side_panel(self):
+        """El panel ocupa todo el alto bajo el menu superior (tapa tambien la cabecera del proyecto)."""
+        top = self.menu_bar.geometry().bottom() + 1
+        self.side_panel.setGeometry(0, top, self.side_panel.width(), self.centralWidget().height() - top)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "side_panel") and self.side_panel.isVisible():
+            self.place_side_panel()
+
     def create_side_panel(self):
-        """Panel izquierdo siempre visible: Consola, opciones de juego, herramientas y Memoria (abajo)."""
+        """Panel izquierdo flotante: Consola, opciones de juego, herramientas y Memoria (abajo)."""
         panel = QFrame()
         panel.setObjectName("sidePanel")
         panel.setFixedWidth(250)
@@ -332,7 +415,7 @@ class ZXInfinityApp(QMainWindow):
             if index:
                 layout.addSpacing(10)
             header = QtUi.label("", "heading")
-            header.setContentsMargins(10, 0, 0, 2)
+            header.setContentsMargins(12, 0, 0, 2)   # alineado con el texto de las entradas (padding 12)
             layout.addWidget(header)
             self.nav_labels.append((header, section))
             for key, command, locked in items:
@@ -364,6 +447,7 @@ class ZXInfinityApp(QMainWindow):
 
     def run_external_tool(self, tool):
         from builder.ExternalTools import appLogger, runTool
+        self.hide_side_panel()
         try:
             runTool(tool, log=appLogger(self))
         except OSError as e:
@@ -375,6 +459,7 @@ class ZXInfinityApp(QMainWindow):
         if locked and self.script_running:
             self.mark_nav(self.current_nav)
             return
+        self.hide_side_panel()
         command()
 
     def mark_nav(self, key):
@@ -568,10 +653,10 @@ class ZXInfinityApp(QMainWindow):
         ready = tool is not None and bool(tool["command"].strip())
         self.quick_emulator_button.setVisible(platform is not None)
         self.quick_emulator_button.setEnabled(ready)
-        # las variantes de juego de 128K no existen en Next: se ocultan
+        # las variantes de juego de 128K no existen en Next ni en macOS (sin Spectral): se ocultan
         for btn, key in getattr(self, "quick_buttons", []):
             if key == "play_normal":
-                btn.setVisible(not isNextProject())
+                btn.setVisible(not isNextProject() and SPECTRAL_HOST)
 
     def run_emulator(self, suffix=None):
         """Abre el juego en el emulador de la plataforma. suffix: otro fichero de dist (".tzx", "-turbo.tzx")."""
@@ -643,6 +728,7 @@ class ZXInfinityApp(QMainWindow):
 
     def update_ui_texts(self):
         texts = self.texts()
+        self.nav_toggle_button.setToolTip(texts.get("nav_toggle", "Show or hide the options panel"))
         for btn, key in ((self.play_button, "play"), (self.project_button, "project"), (self.support_button, "support")):
             icon, label_key = MENU_LABELS[key]
             btn.setText(f"{icon} {texts.get(label_key, key)}")
@@ -680,11 +766,11 @@ class ZXInfinityApp(QMainWindow):
         menu.clear()
         texts = self.texts()
         free = not self.script_running
-        # las variantes de juego son solo de ZX 128K: en Next no se muestran
-        if not isNextProject():
+        # las variantes de juego son solo de ZX 128K con Spectral: en Next y en macOS no se muestran
+        if not isNextProject() and SPECTRAL_HOST:
             self.add_action(menu, texts.get("play_normal", "Play Normal"), lambda: self.open_game_variant("normal"), free)
             self.add_action(menu, texts.get("play_rf", "Play RF"), lambda: self.open_game_variant("rf"), free)
-            if platform.system() in ["Linux", "Darwin"]:
+            if platform.system() == "Linux":  # SpectralExp solo existe para Linux
                 self.add_action(menu, texts.get("play_experimental", "Play Experimental"),
                                 lambda: self.open_game_variant("experimental"), free)
         menu.addSeparator()
@@ -837,6 +923,9 @@ class ZXInfinityApp(QMainWindow):
         self.add_action(intervals, self.texts().get("check_interval_other", "Other…"), self.ask_check_interval)
         menu.addSeparator()
         self.add_action(menu, "🧰 " + self.texts().get("external_tools", "External tools…"), self.open_external_tools)
+        from builder.BorielTools import BORIEL_PACKAGE_VERSION, borielPackage
+        self.add_action(menu, "⬇️ " + self.texts().get("boriel_update", "Update Boriel ({version})…").format(
+            version=BORIEL_PACKAGE_VERSION), self.update_boriel, bool(borielPackage()) and not self.script_running)
 
     # ------------------------------------------------------------------ paginas
     def show_page(self, widget, nav=None):
@@ -1050,19 +1139,86 @@ class ZXInfinityApp(QMainWindow):
         self.log_heading(texts.get("quick_game", "Game data"))
         self.log_rows(self.project_info_rows())
 
-    def check_boriel(self):
+    def check_boriel(self, on_ready=None):
         """Boriel no va con el motor: si no esta en boriel_dist/<sistema>/ (o es anterior a la minima), avisa y
-        ofrece abrir la pagina de descargas. Devuelve si se puede compilar."""
-        from builder.BorielTools import BORIEL_DOWNLOADS, borielFolder, borielMinVersion, borielProblem, borielVersionNumber
+        ofrece descargarlo e instalarlo o abrir la pagina de descargas. Devuelve si se puede compilar ya;
+        on_ready: lo que se hace al terminar de instalarlo (p. ej. la compilacion que lo pidio)."""
+        from builder.BorielTools import (BORIEL_DOWNLOADS, BORIEL_PACKAGE_VERSION, borielFolder, borielMinVersion,
+                                         borielPackage, borielProblem, borielVersionNumber)
         problem = borielProblem()
         if not problem:
             return True
         texts = self.texts()
         text = texts.get("boriel_" + problem, "Boriel: {folder}").format(
             folder=borielFolder(), version=borielVersionNumber(), min=borielMinVersion())
-        if QtUi.confirm(self, texts.get("boriel_title", "Boriel ZX Basic"), text, warn=True):
+        if platform.system() == "Darwin":
+            text += "\n\n" + texts.get("boriel_macos_python", "")
+        box = QMessageBox(QMessageBox.Icon.Warning, texts.get("boriel_title", "Boriel ZX Basic"), text,
+                          QMessageBox.StandardButton.NoButton, self)
+        install = box.addButton(texts.get("boriel_install", "Download and install {version}").format(
+                                    version=BORIEL_PACKAGE_VERSION),
+                                QMessageBox.ButtonRole.AcceptRole) if borielPackage() else None
+        page = box.addButton(texts.get("boriel_page", "Open downloads page"), QMessageBox.ButtonRole.ActionRole)
+        box.addButton(texts.get("boriel_cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(install or page)
+        box.exec()
+        if install is not None and box.clickedButton() is install:
+            self.install_boriel(on_ready)
+        elif box.clickedButton() is page:
             webbrowser.open(BORIEL_DOWNLOADS)
         return False
+
+    def update_boriel(self):
+        """Configuracion > Actualizar Boriel: reinstala la version BORIEL_PACKAGE_VERSION aunque ya haya una."""
+        from builder.BorielTools import BORIEL_PACKAGE_VERSION, borielFolder, borielVersion
+        texts = self.texts()
+        text = texts.get("boriel_update_confirm", "{current} → {version}").format(
+            current=borielVersion() or texts.get("boriel_none", "-"), version=BORIEL_PACKAGE_VERSION,
+            folder=borielFolder())
+        if platform.system() == "Darwin":
+            text += "\n\n" + texts.get("boriel_macos_python", "")
+        if QtUi.confirm(self, texts.get("boriel_title", "Boriel ZX Basic"), text):
+            self.install_boriel()
+
+    def install_boriel(self, on_ready=None):
+        """Descarga e instala Boriel con una ventana de progreso; al terminar bien, on_ready()."""
+        from builder.BorielTools import (BORIEL_DOWNLOADS, BORIEL_PACKAGE_VERSION, borielFolder, borielPackage,
+                                         borielVersion)
+        texts = self.texts()
+        dialog = QProgressDialog(texts.get("boriel_downloading", "Downloading {version}: {url}").format(
+            version=BORIEL_PACKAGE_VERSION, url=borielPackage()),
+                                 None, 0, 0, self)
+        dialog.setWindowTitle(texts.get("boriel_title", "Boriel ZX Basic"))
+        dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.setMinimumDuration(0)
+        dialog.setMinimumWidth(480)
+        self.boriel_installer = BorielInstaller(self)
+
+        def progress(done, total):
+            dialog.setMaximum(total // 1024 if total else 0)
+            dialog.setValue(done // 1024)
+
+        def finished(problem, error):
+            dialog.close()
+            self.boriel_installer = None
+            if error or problem:
+                message = texts.get("boriel_install_error", "Could not install Boriel:\n{error}").format(
+                    error=error or texts.get("boriel_" + problem, problem).split("\n\n")[0].format(
+                        folder=borielFolder(), version="?", min=""))
+                if QtUi.confirm(self, texts.get("boriel_title", "Boriel ZX Basic"), message, warn=True):
+                    webbrowser.open(BORIEL_DOWNLOADS)
+                return
+            self.log_write(texts.get("boriel_installed", "Installed {version} in {folder}").format(
+                version=borielVersion(), folder=borielFolder()) + "\n")
+            self.set_status(texts.get("boriel_installed", "").format(version=borielVersion(), folder=borielFolder()),
+                            temporary=True)
+            if on_ready:
+                on_ready()
+
+        self.boriel_installer.progress.connect(progress)
+        self.boriel_installer.done.connect(finished)
+        self.boriel_installer.start()
+        dialog.show()
 
     def set_status(self, text, role="muted", temporary=False):
         self.status_label.setText(text)
@@ -1079,7 +1235,7 @@ class ZXInfinityApp(QMainWindow):
         salida en el log."""
         if self.script_running:
             return
-        if script_name == "make-game" and not self.check_boriel():
+        if script_name == "make-game" and not self.check_boriel(lambda: self.run_script(script_name, extra_args)):
             return
         if not self.show_log():
             return

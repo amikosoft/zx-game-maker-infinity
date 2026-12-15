@@ -14,7 +14,8 @@ Salida (en la carpeta que se indique, normalmente output/next/):
   nextscreens.bas      por pantalla: NEXT_SCREEN_<NOMBRE> y
                        Dim nextScr_<nombre>(7) As UInteger => {banco, dir, ...} (paleta y 3 tercios;
                        dir = $C000 + posicion en el banco), y NEXT_GLOBAL_TRANSPARENCY: un color
-                       que no usa ninguna paleta (tiles y pantallas) para NextReg $14.
+                       que no usa ninguna paleta (tiles y pantallas) para NextReg $14, y
+                       NEXT_FREE_BANK: el primer banco libre tras las pantallas.
 
 Las pantallas sobre las que se pintan tiles (TILED_SCREENS: el HUD) parten de la paleta de los tiles
 (palette_t0.bin, de NextGraphics, comun a T0 y T1): los indices que usan los tiles (tiles_t0.bin y
@@ -244,6 +245,9 @@ def convertScreens(screensDir, outDir, names=SCREENS, firstBank=FIRST_SCREEN_BAN
     bas.insert(2, "' Color transparente de Layer 2 (NextReg $14, RRRGGGBB) que no usa ninguna paleta")
     bas.insert(3, f"#define NEXT_GLOBAL_TRANSPARENCY {transparency}")
     report["transparente"] = transparency
+    # primer banco tras las pantallas (no va en el .nex): ahi guarda el juego la copia del HUD (nextHudBackground)
+    freeBank = packer.current + 1 if packer.banks[packer.current] else packer.current
+    bas.insert(4, f"#define NEXT_FREE_BANK {freeBank}")
     for bank, content in packer.banks.items():
         if content:
             fileName = f"screens_{bank}.bin"

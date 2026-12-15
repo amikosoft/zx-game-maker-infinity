@@ -10,7 +10,7 @@ Motor para crear juegos de ZX Spectrum 128K y ZX Spectrum Next sin programar: el
 
 * Juegos para **ZX Spectrum 128K** (`.tap`, `.z80`) y **ZX Spectrum Next** (`.nex`, a todo color). Ver [Motor ZX Spectrum Next](next.md)
 * Ejecutables del juego para Windows y Linux con el emulador Spectral incluido, y un binario experimental para Linux. Ver [Ejecutables](binarios.md)
-* Compilación con Boriel ZX Basic y aviso con enlace a la descarga si falta o es antiguo
+* Compilación con Boriel ZX Basic: si falta o es antiguo, el lanzador avisa y lo descarga e instala, o lleva a la página de descargas
 * El lanzador se descarga listo para usar, sin instalar Python
 * Optimización de código y memoria: más velocidad de juego y más espacio para tu juego
 * Gráficas de ocupación de memoria por banco y mapa de memoria (`map.txt`) de cada compilación
@@ -25,7 +25,7 @@ Motor para crear juegos de ZX Spectrum 128K y ZX Spectrum Next sin programar: el
 * Gestor de gráficos (tiles y sprites), de sonidos (efectos y músicas) y de pantallas
 * Editor de fuentes y fuentes propias para los textos del juego
 * Editores visuales del HUD, la pantalla de título, la de redefinir teclas y la del mapa
-* Editor de salto (salto personalizado) y editor de mapa (beta)
+* Editor de salto (salto personalizado) y editor de mapa (beta), con exportación del mapa completo a imagen
 * Herramientas externas configurables: Tiled, editores de gráficos, sonido y música, y emuladores
 * Aviso de cambios sin compilar
 * Documentación integrada (esta)
@@ -100,6 +100,7 @@ Motor para crear juegos de ZX Spectrum 128K y ZX Spectrum Next sin programar: el
 
 * Hasta 512 tiles: 255 de color y 255 para el modo oscuro
 * Pantallas oscuras al entrar e interruptor que cambia entre oscuro y normal
+* Al conseguir todos los items o matar al jefe final: victoria o todo el mapa a oscuras (*darkness*)
 * Propiedades por pantalla: música, oscuridad, jefe, portales... Ver [Propiedades de pantalla](screen-attributes.md)
 * Juego de sprites alternativo por pantalla o en la oscuridad
 * Modos de dibujo de sprites (normal, máscara, xor) y selección de modo gráfico

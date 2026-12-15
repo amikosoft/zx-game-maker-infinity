@@ -402,7 +402,7 @@ Sub playGame()
             while isPaused > 0
                 #ifndef GAMEMAP_SCREEN_ENABLED
                     #ifdef MESSAGES_ENABLED
-                    if not messageLoopCounter then printMessage(MSG_PAUSE, 2, 0)
+                    if not messageLoopCounter then printMessage(MSG_PAUSE, HUD_MESSAGE_BAD_ATTR)
                     #endif
                 #endif
             
@@ -726,7 +726,11 @@ Sub swapScreen(waitReady as ubyte)
     dim offsetTmp as uinteger = screensOffsets(currentScreen)
     screenObjectsRow = SCREEN_OBJECTS_DATA_ADDRESS + cast(uinteger, currentScreen) * SCREEN_ROW_SIZE
     #ifdef SCREEN_DARK_ENABLED
-        screenIsDark = getScreenObject(SCREEN_OBJECT_DARK_INDEX)
+        #ifdef GAME_DARKNESS
+            screenIsDark = getScreenObject(SCREEN_OBJECT_DARK_INDEX) bOr finalDark
+        #else
+            screenIsDark = getScreenObject(SCREEN_OBJECT_DARK_INDEX)
+        #endif
     #endif
 
     ' juego de sprites de la pantalla segun spritesAlternativeMode (leer spritesAlt en Basic evita
@@ -925,13 +929,37 @@ Sub swapScreen(waitReady as ubyte)
                 if screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED then
                     killBossScreenEnemies()
                 Else
-                    printMessage(MSG_BOSS, 2, 0)
+                    printMessage(MSG_BOSS, HUD_MESSAGE_BAD_ATTR)
+                    #ifdef BOSS_MUSIC
+                        ' jefe vivo: musica 3 (al morir el jefe se para)
+                        #ifdef DEMO_MODE_ENABLED
+                        if not demoActive then
+                        #endif
+                            VortexTracker_Play(MUSIC_3_ADDRESS)
+                            musicPlayed = 3
+                        #ifdef DEMO_MODE_ENABLED
+                        end if
+                        #endif
+                    #endif
                 end if
             end if
         #else
             if bossTotalEnergy > 0 and screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED then
                 killBossScreenEnemies()
             end if
+            #ifdef BOSS_MUSIC
+                ' jefe vivo: musica 3 (al morir el jefe se para)
+                if bossTotalEnergy > 0 and screensStatus(currentScreen) <> SCREEN_STATUS_COMPLETED then
+                    #ifdef DEMO_MODE_ENABLED
+                    if not demoActive then
+                    #endif
+                        VortexTracker_Play(MUSIC_3_ADDRESS)
+                        musicPlayed = 3
+                    #ifdef DEMO_MODE_ENABLED
+                    end if
+                    #endif
+                end if
+            #endif
         #endif
     #endif
     

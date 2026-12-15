@@ -12,6 +12,8 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | **gameLanguage** | idiomas del proyecto | `en` | Idioma de los textos del juego (es, en...). Debe existir langs/texts_&lt;idioma&gt;.bas en el proyecto. |
 | **gameView** | `side`, `overhead` | `side` | Vista del juego: side (plataformas, con gravedad) u overhead (vista cenital). |
 | **gameMode** | `normal`, `arcade`, `levels`, `vertical levels` | `normal` | Modo de juego. normal: mapa libre. arcade: hay que limpiar cada pantalla (matar enemigos / coger objetos) para pasar a la siguiente. levels: el juego se organiza por niveles (cada fila del mapa es un nivel) y al abrir la puerta del nivel se pasa al siguiente. vertical levels: como levels, pero cada columna del mapa es un nivel; arriba y abajo se cambia de pantalla y por los lados se vuelve por el lado contrario. El personaje empieza arriba o abajo de la primera columna y cada nivel empieza en la misma fila. |
+| **finalBossMode** | `victory`, `darkness` | `victory` | Qué pasa al matar al jefe final (pantalla con finalScreen). victory: se gana la partida. darkness: no se gana; todas las pantallas pasan a ser oscuras hasta acabar la partida (la linterna sigue dando luz y los interruptores ya no aclaran) y el juego se gana como si no hubiera pantalla final. Sin efecto en modo niveles. |
+| **allItemsMode** | `victory`, `darkness` | `victory` | Qué pasa al conseguir todos los ítems (goalItems). victory: se gana la partida (o aparece el ítem final). darkness: no se gana; todas las pantallas pasan a ser oscuras hasta acabar la partida (la linterna sigue dando luz y los interruptores ya no aclaran) y hay que ganar de otra forma (ítem final, que sigue apareciendo, o jefe final en victory). Sin efecto en arcade, niveles ni con goalItemsMode disabled. |
 | **consoleMode** | `No`, `The Spectrum` | `No` | Modo consola (The Spectrum): controles y menús adaptados a joystick, sin redefinir teclas. |
 | **password** | texto | (vacío) | Contraseña que se pide al empezar (8 caracteres alfanuméricos). Vacío = sin contraseña. |
 | **explorationModeEnabled** | sí / no | no | Permite elegir en el menú entre modo arcade y exploración. |
@@ -54,7 +56,7 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | **border** | color (0-7) | `0` | Color del borde durante el juego (0-7). |
 | **borderDamageColor** | color (0-7) | `0` | Color al que cambia el borde al recibir daño (si es distinto de border). |
 | **backgroundAttribute** | atributo de color | `7` | Atributo de fondo del juego (tinta, papel, brillo y parpadeo). |
-| **fontCustom** | `default`, `A1`, `ArtDeco_Bold`, `ArtDeco_Lines`, `Black_Letter`, `Block_bold`, `Bold`, `CGA`, `CP850`, `ChequeBook`, `ChequeBook_Small`, `Commando_Bold`, `Commando_Bold_test`, `Computer`, `Cyrillic`, `Defender`, `Digital`, `Electronic`, `Embossed`, `Fantasy`, `Glow`, `GotBold`, `Greek`, `Halfspace`, `Handwriting`, `Handwriting_Bold`, `Indian`, `Italic_`, `Lifeguard`, `MSX`, `Medieval`, `Military`, `Mirrored`, `NEGATIVE`, `Old_English`, `RCUNI`, `Rotated`, `Round`, `SEBasic`, `Sans_Bold`, `Script_Bold`, `Serif`, `Serif_Bold`, `Shadow`, `Simple`, `Sinclair_Bold`, `Slim`, `Small_Square_bold`, `Square`, `Square_2`, `Square_Bold`, `Symbols_1`, `Symbols_2`, `Symbols_3`, `Thick_Sans`, `Thin`, `Tiny`, `bolder`, `border`, `cartoon`, `didaktik`, `fant8`, `figo1`, `minimal`, `roman` | `default` | Fuente de los textos del juego (src/bin/fnts). |
+| **fontCustom** | `default`, `A1`, `ArtDeco_Bold`, `ArtDeco_Lines`, `ArtDeco_Lines_copy`, `Black_Letter`, `Block_bold`, `Bold`, `CGA`, `CP850`, `ChequeBook`, `ChequeBook_Small`, `Commando_Bold`, `Commando_Bold_test`, `Computer`, `Cyrillic`, `Defender`, `Digital`, `Electronic`, `Embossed`, `Fantasy`, `Glow`, `GotBold`, `Greek`, `Halfspace`, `Handwriting`, `Handwriting_Bold`, `Indian`, `Italic_`, `Lifeguard`, `MSX`, `Medieval`, `Military`, `Mirrored`, `NEGATIVE`, `Old_English`, `RCUNI`, `Rotated`, `Round`, `SEBasic`, `Sans_Bold`, `Script_Bold`, `Serif`, `Serif_Bold`, `Shadow`, `Simple`, `Sinclair_Bold`, `Slim`, `Small_Square_bold`, `Square`, `Square_2`, `Square_Bold`, `Symbols_1`, `Symbols_2`, `Symbols_3`, `Thick_Sans`, `Thin`, `Tiny`, `bolder`, `border`, `cartoon`, `didaktik`, `fant8`, `figo1`, `minimal`, `roman` | `default` | Fuente de los textos del juego (src/bin/fnts). |
 | **layoutSkipWidth** | número | `0` | Caracteres que se desplaza a la derecha el área de juego (junto con el ancho no puede superar 32). |
 | **layoutSkipHeight** | número | `0` | Caracteres que se desplaza hacia abajo el área de juego (junto con el alto no puede superar 24). |
 
@@ -115,6 +117,8 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | **shootingSideHorizontal** | sí / no | no | Vista side: el disparo (y la espada) solo va a izquierda o derecha, hacia donde mira el personaje; arriba y abajo no disparan en vertical. Desactivado: en todas direcciones. |
 | **ammo** | número | `-1` | Munición inicial. -1 = infinita. |
 | **ammoIncrement** | número | `10` | Munición que da cada item de munición. |
+| **ammoDistance** | sí / no | no | El item de munición da distancia de disparo en vez de munición, por niveles (ammoDistanceLevels): cada nivel suma una parte de bulletDistance (por el redondeo, la total puede diferir un poco). Se empieza con el primero y se vuelve a él al morir. La munición es infinita (ammo y ammoIncrement no se usan). Necesita bulletDistance mayor que 0. En el HUD se muestra como una barra (una posición por nivel) en el hueco de la munición. |
+| **ammoDistanceLevels** | número | `4` | Niveles de distancia de disparo de ammoDistance (de 2 a 10): el primero es bulletDistance / niveles y cada item suma esa parte hasta llegar a la total. También son las posiciones de la barra del HUD. |
 | **bulletDistance** | número | `0` | Distancia que recorre la bala. 0 = hasta chocar; valores bajos simulan un arma cuerpo a cuerpo. |
 | **shootingMode** | `bullet`, `boomerang`, `sword`, `bullet_sword`, `boomerang_sword` | `bullet` | Arma: bullet (proyectil), boomerang, sword (espada: un golpe que no se mueve, justo al lado del personaje en la dirección pulsada, en 8 direcciones; daña 8x8 como la bala y usa su sprite), bullet_sword o boomerang_sword (el proyectil mientras haya munición y, sin munición, la espada, que no gasta ni muestra sprite). Bullet, boomerang y sword gastan munición igual (ammo: -1 = infinita). |
 | **swordFrames** | número | `4` | Con sword: frames que dura cada golpe (no se puede volver a atacar hasta que termina). |
@@ -215,8 +219,19 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | Atributo | Valores | Por defecto | Descripción |
 |---|---|---|---|
 | **hudMessagesEnabled** | sí / no | no | Muestra mensajes de ayuda al tocar items, puertas... Cada mensaje tiene como máximo 10 letras (se centra en su hueco). |
+| **hudMessageGoodColor** | atributo de color | `160` | Color de los mensajes positivos (coger items, monedas, llaves, vidas...): tinta, papel, brillo y parpadeo. Por defecto, negro sobre verde parpadeando. |
+| **hudMessageBadColor** | atributo de color | `144` | Color de los mensajes de aviso (falta la llave, monedas insuficientes, pausa, jefe...) y de escudo perdido. Por defecto, negro sobre rojo parpadeando. |
+| **hudMessageShieldColor** | atributo de color | `143` | Color del mensaje al conseguir el escudo. Por defecto, blanco sobre azul parpadeando. |
 | **hudShowProtaEnergyBar** | sí / no | no | Muestra la energía del protagonista como barra. |
 | **hudShowEnemiesEnergyBar** | sí / no | no | Muestra la barra de energía del enemigo/jefe. |
+| **hudEnergyBarLength** | número | `10` | Posiciones (caracteres) de las barras de energía del protagonista y de los enemigos, de 2 a 32. Por defecto, 10. La energía de cada barra (livesEnergy, vida de los enemigos, bossEnergy) por la longitud no puede pasar de 255: con 10, energías de 25 como máximo. |
+| **hudEnergyBarChar** | número | `32` | Carácter con el que se pintan las barras de energía (protagonista y enemigos; parte llena y vacía). Con el espacio (32, por defecto) la barra se colorea con el papel; con otro carácter, con la tinta. |
+| **hudEnergyBarFullColor** | color (0-7) | `4` | Color de la parte llena de las barras de energía (protagonista sin escudo y enemigos). Por defecto, verde. |
+| **hudEnergyBarShieldColor** | color (0-7) | `1` | Color de la parte llena de la barra del protagonista con escudo. Por defecto, azul. |
+| **hudEnergyBarEmptyColor** | color (0-7) | `2` | Color de la parte vacía de las barras de energía (protagonista y enemigos). Por defecto, rojo. |
+| **hudAmmoBarChar** | número | `32` | Carácter de la barra de distancia de disparo (ammoDistance). Con el espacio (32, por defecto) se colorea el papel; con otro carácter, la tinta. Las posiciones que faltan usan hudAmmoBarEmptyColor. |
+| **hudAmmoBarColor** | color (0-7) | `6` | Color de la barra de distancia de disparo (ammoDistance). Por defecto, amarillo. |
+| **hudAmmoBarEmptyColor** | color (0-7) | `0` | Color de las posiciones que faltan en la barra de distancia de disparo (ammoDistance). Por defecto, negro. |
 | **hudShowScreenTitle** | sí / no | no | Muestra el título de cada pantalla en el HUD (máximo 20 caracteres, propiedad title del objeto de atributos de la pantalla; title_&lt;idioma&gt; para otro idioma). Se coloca con el editor del HUD. |
 | **hudScreenTitleAlign** | `center`, `start`, `end` | `center` | Alineación del título de pantalla en sus 20 caracteres: start (inicio), center (centro) o end (final). |
 | **hudMessagesAlign** | `center`, `start`, `end` | `center` | Alineación de los mensajes del HUD en sus 10 caracteres: start (inicio), center (centro) o end (final). |
@@ -272,6 +287,7 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | **soundJumpTone** | `very low`, `low`, `medium`, `high`, `very high` | `medium` | Tono del sonido de salto: very low, low, medium, high o very high (de más grave a más agudo). |
 | **soundWithMusic** | sí / no | no | Los sonidos de pasos (soundSteps) y salto (soundJump) suenan también con la música. |
 | **musicEnabled** | sí / no | no | Activa la música (128K). |
+| **bossMusic** | sí / no | no | Suena la música 3 (music3) al entrar en la pantalla de un jefe vivo (bossEnergy en los atributos de pantalla). Al matar al jefe se para la música, como en una pantalla no_music (vuelve en la siguiente pantalla que tenga atributo music); si ya estaba muerto al entrar, no se cambia la que haya. Requiere música y music3.tap. |
 | **musicToggleEnabled** | sí / no | no | Permite activar/desactivar la música desde el menú pulsando M. |
 | **newBeeperPlayer** | sí / no | sí | Usa el nuevo reproductor de efectos del beeper. |
 

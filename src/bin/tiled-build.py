@@ -254,6 +254,11 @@ goalItemsMode = "manual"
 damageAmount = 5
 lifeAmount = 5
 bulletDistance = 0
+ammoDistance = False      # el item ammo da distancia de disparo (por niveles) en vez de municion
+ammoDistanceLevels = 4    # niveles de distancia (posiciones de la barra del HUD)
+hudAmmoBarChar = 32       # caracter de la barra de distancia (32: espacio coloreado con el papel)
+hudAmmoBarColor = 6
+hudAmmoBarEmptyColor = 0
 enemiesRespawn = True
 
 enemiesSlowDown = False
@@ -315,6 +320,7 @@ breakableIndividualArcade = True  # arcade: los rompibles se rompen de uno en un
 breakableCompletesScreen = False  # al romper los rompibles se completa la pantalla (sin muro de enemigos)
 
 screenScrollTransition = False  # Next: cambio de pantalla con scroll
+nextHudBackground = False  # Next: las celdas vacias (tile 0) dejan ver el HUD
 
 waitPressKeyAfterLoad = 0
 
@@ -431,6 +437,15 @@ glideHorizontal = False
 # Hud configuration
 hudShowProtaEnergyBar = False
 hudShowEnemiesEnergyBar = False
+hudEnergyBarChar = 32    # caracter de las barras de energia (32: espacio coloreado con el papel)
+hudEnergyBarLength = 10  # posiciones de las barras de energia
+hudEnergyBarFullColor = 4     # parte llena (protagonista sin escudo y enemigos)
+hudEnergyBarShieldColor = 1   # parte llena del protagonista con escudo
+hudEnergyBarEmptyColor = 2    # parte vacia
+# atributos (tinta + papel*8 + brillo*64 + parpadeo*128) de los mensajes del HUD
+hudMessageGoodColor = 160     # positivos: negro sobre verde
+hudMessageBadColor = 144      # avisos y escudo perdido: negro sobre rojo
+hudMessageShieldColor = 143   # escudo: blanco sobre azul
 hudShowScreenTitle = False
 hudScreenTitleAlign = 'center'   # alineacion de los titulos de pantalla en sus 20 letras: start, center o end
 hudMessagesAlign = 'center'      # alineacion de los mensajes del HUD en sus 10 letras
@@ -493,6 +508,9 @@ levelCompleteWait = "time"
 levelCompleteColor = 0
 levelCompleteClear = False
 levelCompleteMusic = False
+finalBossMode = "victory" # al matar al jefe final: victory (se gana) o darkness (todas las pantallas oscuras)
+allItemsMode = "victory"  # al conseguir todos los items: victory (se gana) o darkness (todas las pantallas oscuras)
+bossMusic = False         # musica 3 en la pantalla de un jefe vivo
 levelCompleteMulticolor = False
 levelRestartOnDeath = False
 
@@ -523,6 +541,16 @@ if 'properties' in data:
             initialLife = property['value']
         elif property['name'] == 'bulletDistance':
             bulletDistance = property['value']
+        elif property['name'] == 'ammoDistance':
+            ammoDistance = property['value']
+        elif property['name'] == 'ammoDistanceLevels':
+            ammoDistanceLevels = property['value']
+        elif property['name'] == 'hudAmmoBarChar':
+            hudAmmoBarChar = property['value']
+        elif property['name'] == 'hudAmmoBarColor':
+            hudAmmoBarColor = property['value']
+        elif property['name'] == 'hudAmmoBarEmptyColor':
+            hudAmmoBarEmptyColor = property['value']
         elif property['name'] == 'enemiesRespawn':
             enemiesRespawn = property['value']
         elif property['name'] == 'enemiesRespawnInScreen':
@@ -601,6 +629,8 @@ if 'properties' in data:
             breakableCompletesScreen = bool(property['value'])
         elif property['name'] == 'screenScrollTransition':
             screenScrollTransition = bool(property['value'])
+        elif property['name'] == 'nextHudBackground':
+            nextHudBackground = bool(property['value'])
         elif property['name'] == 'maxAnimatedTilesPerScreen':
             maxAnimatedTilesPerScreen = property['value']
         elif property['name'] == 'animatedTilesMode':
@@ -786,6 +816,22 @@ if 'properties' in data:
             hudShowProtaEnergyBar = property['value']
         elif property['name'] == 'hudShowEnemiesEnergyBar':
             hudShowEnemiesEnergyBar = property['value']
+        elif property['name'] == 'hudMessageGoodColor':
+            hudMessageGoodColor = property['value']
+        elif property['name'] == 'hudMessageBadColor':
+            hudMessageBadColor = property['value']
+        elif property['name'] == 'hudMessageShieldColor':
+            hudMessageShieldColor = property['value']
+        elif property['name'] == 'hudEnergyBarChar':
+            hudEnergyBarChar = property['value']
+        elif property['name'] == 'hudEnergyBarLength':
+            hudEnergyBarLength = property['value']
+        elif property['name'] == 'hudEnergyBarFullColor':
+            hudEnergyBarFullColor = property['value']
+        elif property['name'] == 'hudEnergyBarShieldColor':
+            hudEnergyBarShieldColor = property['value']
+        elif property['name'] == 'hudEnergyBarEmptyColor':
+            hudEnergyBarEmptyColor = property['value']
         elif property['name'] == 'hudShowScreenTitle':
             hudShowScreenTitle = property['value']
         elif property['name'] == 'hudScreenTitleAlign':
@@ -893,6 +939,12 @@ if 'properties' in data:
             levelCompleteClear = property['value']
         elif property['name'] == 'levelCompleteMusic':
             levelCompleteMusic = property['value']
+        elif property['name'] == 'allItemsMode':
+            allItemsMode = property['value']
+        elif property['name'] == 'finalBossMode':
+            finalBossMode = property['value']
+        elif property['name'] == 'bossMusic':
+            bossMusic = property['value']
         elif property['name'] == 'levelCompleteMulticolor':
             levelCompleteMulticolor = property['value']
         elif property['name'] == 'levelRestartOnDeath':
@@ -961,6 +1013,10 @@ configStr = "const MAX_ENEMIES_PER_SCREEN as ubyte = " + str(maxEnemiesPerScreen
 # cambio de pantalla con scroll (solo Next)
 if screenScrollTransition and getProjectPlatformName() == "next":
     configStr += "#DEFINE SCREEN_SCROLL_TRANSITION\n"
+
+# fondo del HUD en las celdas vacias (solo Next)
+if nextHudBackground and getProjectPlatformName() == "next":
+    configStr += "#DEFINE NEXT_HUD_BACKGROUND\n"
 
 # sprites de 16x16 de la hoja (filas de 16): las balas van detras
 from builder.SpriteSheet import spriteCount, MAX_SPRITE_ROWS
@@ -1184,7 +1240,29 @@ if fadeTilesInScreenMax > 0 and fadeTilesFramesCount > 0:
 # configStr += "const LIFE_AMOUNT as ubyte = " + str(lifeAmount) + "\n"
 # configStr += "const INITIAL_LIFE as ubyte = " + str(initialLife) + "\n"
 
-configStr += "const BULLET_DISTANCE as ubyte = " + str(bulletDistance * posScale) + "\n"
+# ammoDistance: el item ammo sube un nivel de distancia de disparo (de ammoDistanceLevels) en vez de dar municion
+if ammoDistance and shooting != 1:
+    ammoDistance = False
+if ammoDistance and swordEnabled:
+    print("WARNING: ammoDistance is not compatible with the sword (shootingMode): it is ignored")
+    ammoDistance = False
+if ammoDistance and int(bulletDistance) <= 0:
+    exitWithErrorMessage("ammoDistance needs bulletDistance greater than 0 (it is the full distance)")
+
+if ammoDistance:
+    levels = int(ammoDistanceLevels)
+    if not 2 <= levels <= 10:
+        levels = max(2, min(10, levels))
+        print("WARNING: ammoDistanceLevels must be between 2 and 10: using " + str(levels))
+    # cada nivel suma una parte de la distancia: se empieza con 1 parte y el ultimo nivel llega a la total
+    # (vuelve a 1 al morir)
+    configStr += "const AMMO_DISTANCE_LEVELS as ubyte = " + str(levels) + "\n"
+    configStr += "const BULLET_DISTANCE_PART as ubyte = " + str(max(1, round(int(bulletDistance) / levels)) * posScale) + "\n"
+    configStr += "dim ammoLevel as ubyte = 1\n"
+    configStr += "dim currentBulletDistance as ubyte = BULLET_DISTANCE_PART\n"
+    configStr += "#define BULLET_DISTANCE currentBulletDistance\n"
+else:
+    configStr += "const BULLET_DISTANCE as ubyte = " + str(bulletDistance * posScale) + "\n"
 
 if bulletDistance == 0:
     configStr += "#DEFINE BULLET_DISTANCE_FULL\n"
@@ -1442,10 +1520,30 @@ if hudShowEnemiesEnergyBar:
     configStr += "#DEFINE HUD_ENEMIES_ENERGY_BAR\n"
     messagesEnabled = True
 
+if hudShowProtaEnergyBar or hudShowEnemiesEnergyBar:
+    if int(hudEnergyBarChar) == 32:
+        # espacio: la barra se colorea con el papel. En Next el papel de la ULA es transparente: bloque lleno con la tinta
+        if getProjectPlatformName() == "next":
+            hudEnergyBarChar = 143
+        else:
+            configStr += "#DEFINE HUD_ENERGY_BAR_PAPER\n"
+    configStr += "const HUD_ENERGY_BAR_CHAR as ubyte = " + str(hudEnergyBarChar) + "\n"
+    barLength = int(hudEnergyBarLength)
+    if not 2 <= barLength <= 32:
+        barLength = max(2, min(32, barLength))
+        print("WARNING: hudEnergyBarLength must be between 2 and 32: using " + str(barLength))
+    configStr += "const HUD_ENERGY_BAR_LENGTH as ubyte = " + str(barLength) + "\n"
+    configStr += "const HUD_ENERGY_BAR_FULL_COLOR as ubyte = " + str(int(hudEnergyBarFullColor) & 7) + "\n"
+    configStr += "const HUD_ENERGY_BAR_SHIELD_COLOR as ubyte = " + str(int(hudEnergyBarShieldColor) & 7) + "\n"
+    configStr += "const HUD_ENERGY_BAR_EMPTY_COLOR as ubyte = " + str(int(hudEnergyBarEmptyColor) & 7) + "\n"
+
 if messagesEnabled:
     configStr += "#DEFINE MESSAGES_ENABLED\n"
     configStr += "Dim messageLoopCounter As Ubyte = 0\n"
     configStr += "Const MESSAGE_LOOPS_VISIBLE as ubyte = 30\n"
+    configStr += "Const HUD_MESSAGE_GOOD_ATTR as ubyte = " + str(int(hudMessageGoodColor) & 255) + "\n"
+    configStr += "Const HUD_MESSAGE_BAD_ATTR as ubyte = " + str(int(hudMessageBadColor) & 255) + "\n"
+    configStr += "Const HUD_MESSAGE_SHIELD_ATTR as ubyte = " + str(int(hudMessageShieldColor) & 255) + "\n"
 
 
 if hiScore:
@@ -1493,7 +1591,20 @@ if killJumpingOnTop == 1:
         configStr += "#DEFINE JUMP_ON_ENEMIES\n"
     configStr += "#DEFINE KILL_JUMPING_ON_TOP\n"
 
-if ammo > -1:
+if ammoDistance:
+    configStr += "const AMMO_TILE as ubyte = " + str(ammoTile) + "\n"
+    configStr += tileRangeConfig("AMMO_TILE", 'ammo', ammoTile)
+    configStr += "#DEFINE AMMO_DISTANCE\n"
+    if int(hudAmmoBarChar) == 32:
+        # espacio: se colorea el papel. En Next el papel de la ULA es transparente: bloque lleno con la tinta
+        if getProjectPlatformName() == "next":
+            hudAmmoBarChar = 143
+        else:
+            configStr += "#DEFINE HUD_AMMO_BAR_PAPER\n"
+    configStr += "const HUD_AMMO_BAR_CHAR as ubyte = " + str(hudAmmoBarChar) + "\n"
+    configStr += "const HUD_AMMO_BAR_COLOR as ubyte = " + str(int(hudAmmoBarColor) & 7) + "\n"
+    configStr += "const HUD_AMMO_BAR_EMPTY_COLOR as ubyte = " + str(int(hudAmmoBarEmptyColor) & 7) + "\n"
+elif ammo > -1:
     configStr += "const AMMO_TILE as ubyte = " + str(ammoTile) + "\n"
     configStr += tileRangeConfig("AMMO_TILE", 'ammo', ammoTile)
     configStr += "#DEFINE AMMO_ENABLED\n"
@@ -2525,6 +2636,17 @@ for layer in data['layers']:
                     errorMessage = 'Unknown object type. Only "enemy", "text", "screen_attributes" or "player" are allowed. Found: ' + object['type']
                     exitWithErrorMessage(errorMessage)   
 
+# musica 3 mientras el jefe de la pantalla esta vivo (al morir no se cambia)
+if bossMusic:
+    if not bossesEnabled:
+        print("WARNING: bossMusic needs a boss (bossEnergy in the screen attributes)")
+    elif not musicEnabled:
+        print("WARNING: bossMusic needs musicEnabled")
+    elif not Path(getProjectFolder(), "assets", "music", "music3.tap").exists():
+        print("WARNING: bossMusic needs assets/music/music3.tap")
+    else:
+        configStr += "#DEFINE BOSS_MUSIC\n"
+
 # CONTROL DE MUSICAS
 # if someMusicSelected == True:
 # configStr += "#DEFINE MUSIC_SELECTED\n"
@@ -2553,7 +2675,21 @@ if musicEnabled == 1:
 
 # screenObjects (el estado dark se lee del parseo de atributos, por eso va despues)
 # dark: un byte por pantalla en screenObjects (1 = oscura); solo si hay pantallas dark o switchers
-darkObjectEnabled = screenDarkEnabled or (hasSwitcherTiles and screenAttributesEnabled)
+# finalBossMode darkness: matar al jefe final (finalScreen) oscurece todas las pantallas en vez de ganar
+finalBossDark = finalBossMode == "darkness" and lastScreen != -1 and levelsMode != 1 and screenAttributesEnabled
+if finalBossMode != "victory" and lastScreen == -1:
+    print("WARNING: finalBossMode needs a final screen (finalScreen in the screen attributes)")
+# allItemsMode darkness: conseguir todos los items oscurece todas las pantallas en vez de ganar
+itemsDark = allItemsMode == "darkness" and arcadeMode != 1 and levelsMode != 1 and not goalDisabled
+if allItemsMode != "victory" and not itemsDark:
+    print("WARNING: allItemsMode is ignored in arcade and levels modes and with goalItemsMode disabled")
+if itemsDark:
+    configStr += "#DEFINE ITEMS_DARKNESS\n"
+    if int(finalItemTile) <= 0 and (lastScreen == -1 or finalBossDark):
+        print("WARNING: allItemsMode is darkness and there is no final item or final boss with victory: the game can't be won with items")
+if finalBossDark or itemsDark:
+    configStr += "#DEFINE GAME_DARKNESS\n"
+darkObjectEnabled = screenDarkEnabled or (hasSwitcherTiles and screenAttributesEnabled) or finalBossDark or itemsDark
 if darkObjectEnabled:
     configStr += "#DEFINE SCREEN_DARK_ENABLED\n"
     allocScreenObject("SCREEN_OBJECT_DARK_INDEX", 'dark')
@@ -2627,7 +2763,8 @@ if screenAttributesEnabled and len(attributesSort) > 0:
     if lastScreen != -1 and levelsMode == 1:
         print("WARNING: the finalScreen attribute (final boss) has no effect in levels mode")
     elif lastScreen != -1:
-        configStr += "#DEFINE FINAL_SCREEN_ENABLED\n"
+        # con finalBossMode darkness el jefe final no da la victoria: se gana como si no hubiera pantalla final
+        configStr += "#DEFINE FINAL_BOSS_DARKNESS\n" if finalBossDark else "#DEFINE FINAL_SCREEN_ENABLED\n"
         configStr += "Const FINAL_SCREEN as ubyte = " + str(lastScreen) + "\n"
 
     if hasSwitcherTiles or teleportEnabled:
@@ -3177,6 +3314,24 @@ if "#DEFINE SOUND_JUMP_ENABLED" in configStr:
     configStr += "Const SOUND_JUMP_TONE as Byte = " + str(30 + SOUND_TONE_SHIFT.get(soundJumpTone, 0)) + "\n"
 if soundFx and musicEnabled == 1 and not soundWithMusic:
     configStr += "#DEFINE SOUND_FX_MUSIC_CHECK\n"
+
+# barras de energia: printEnergyBar calcula partial * HUD_ENERGY_BAR_LENGTH en 8 bits, asi que la energia
+# total de cada barra por su longitud no puede pasar de 255 (con la barra llena, partial = total)
+if hudShowProtaEnergyBar or hudShowEnemiesEnergyBar:
+    barLength = max(2, min(32, int(hudEnergyBarLength)))
+    barTotals = []
+    if hudShowProtaEnergyBar and "#DEFINE ENERGY_ENABLED" in configStr:
+        barTotals.append(("player energy (livesEnergy or the energy property of the player in the map)", int(livesEnergy)))
+    if hudShowEnemiesEnergyBar:
+        barTotals.append(("enemy life (life property of the enemies in the map)", int(enemiesMaxEnergy)))
+        bossEnergy = max([int(a.get("bossEnergy", 0)) for a in attributes.values()] + [0])
+        if bossEnergy:
+            barTotals.append(("boss energy (bossEnergy of the screen attributes)", bossEnergy))
+    for name, total in barTotals:
+        if total * barLength > 255:
+            exitWithErrorMessage("Energy bar overflow: " + name + " (" + str(total) + ") x hudEnergyBarLength ("
+                                 + str(barLength) + ") = " + str(total * barLength) + " is greater than 255. "
+                                 + "Lower hudEnergyBarLength to " + str(255 // total) + " or less, or lower the " + name.split(" (")[0] + ".")
 
 # defines de esta compilacion: los editores de pantallas muestran solo los elementos que se usan
 writeConfigDefines(configStr)

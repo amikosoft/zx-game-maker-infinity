@@ -125,6 +125,7 @@
         "musicEnabled": true,
         "musicToggleEnabled": true,
         "newBeeperPlayer": true,
+        "nextHudBackground": true,
         "paper": 0,
         "password": "",
         "permanentMovement": "Disabled",

@@ -7,7 +7,7 @@
     - Compilaciones guardadas: vuelve a los parámetros de una compilación anterior o bórralos
     - Borrar proyecto actual (las plantillas default_* no se pueden borrar)
 - Jugar y compilar
-    - Jugar Normal / RF / Experimental (sólo Linux y macOS): ejecuta la última compilación (sólo 128K)
+    - Jugar Normal / RF / Experimental (Experimental sólo en Linux): ejecuta la última compilación (sólo 128K; no en macOS)
     - Compilar Juego / Compilar Detallado: compila el proyecto con salida simple o detallada
     - Compilar Gráficos: genera los tiles y sprites para usarlos en Tiled (en Next no sobrescribe los PNG que ya existen)
     - Compilar TZX: compilación completa más tres cintas TZX en dist/ (sólo 128K; tarda más):
@@ -22,6 +22,7 @@
     - Idioma, tema, tamaño de letra del log e intervalo de revisión de cambios
     - Herramientas externas: Tiled, editores de gráficos, imágenes, efectos y música, y los emuladores
       ({file} es el juego compilado; por ejemplo: fuse "{file}" o wine CSpect.exe -zxnext -w2 "{file_inverted}")
+    - Actualizar Boriel: descarga e instala la versión de Boriel del motor en boriel_dist/<sistema>
 - Barra del log: Compilar Juego, Jugar Normal y Ejecutar en emulador
 # Panel izquierdo
 - Consola
@@ -42,5 +43,6 @@
 - Memoria: uso de la RAM por banco en la última compilación
 # Compilador
 - El compilador Boriel ZX Basic no viene con el motor: hace falta la versión 1.19 o superior
-- Descarga la distribución en binario de tu sistema y descomprímela en boriel_dist/<sistema> (linux, windows o macos), de forma que quede boriel_dist/<sistema>/zxbc
+- Si falta, el lanzador avisa y puede descargarlo e instalarlo en boriel_dist/<sistema> (en macOS necesita Python 3.10+)
+- A mano: descarga la distribución de tu sistema y descomprímela en boriel_dist/<sistema> (linux, windows o macos), de forma que quede boriel_dist/<sistema>/zxbc
 - Descargas de Boriel: https://zxbasic.readthedocs.io/en/latest/archive/

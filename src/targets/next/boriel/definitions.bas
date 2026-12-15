@@ -389,6 +389,10 @@ Dim isPlayerBucle as ubyte = 0
 
 #ifdef SCREEN_DARK_ENABLED
 Dim screenIsDark as ubyte = 0
+#ifdef GAME_DARKNESS
+' 1 tras matar al jefe final / coger todos los items (modo darkness): todas las pantallas oscuras hasta la siguiente partida
+Dim finalDark as ubyte = 0
+#endif
 #endif
 
 #ifdef SCREEN_ATTRIBUTES

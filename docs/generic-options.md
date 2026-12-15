@@ -243,6 +243,8 @@ Con esta opción podrás indicar que un objeto haga de final de partida. Es deci
 
 El tile que se desea como último se indica en **finalItemTile**.
 
+Con **allItemsMode** en *darkness* el ítem final sigue apareciendo al conseguir todos los items, a la vez que se oscurece todo el mapa. Cogerlo da la victoria.
+
 ![Final item](./imgs/final_item.png)
 
 También se puede definir el comportamiento que se desea para este item final de modo que el juego puede terminar de diversas maneras. Para esto tendremos que configurar **finalItemMode**. Con esto tendremos las siguientes opciones:
@@ -305,7 +307,7 @@ Al contrario que otros items, éste no desaparece y sólo puede cogerse si no se
 
 ### Tile interruptor
 
-Este tile permite al jugador cambiar entre el modo oscuro y normal en la pantalla actual.
+Este tile permite al jugador cambiar entre el modo oscuro y normal en la pantalla actual. Cuando todo el mapa se ha oscurecido con **allItemsMode** o **finalBossMode** en *darkness*, el interruptor ya no aclara.
 
 ![Switch tile](imgs/switchTile.png)
 

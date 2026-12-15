@@ -14,7 +14,7 @@ El instalador crea el entorno virtual en `src/venv` e instala `src/requirements.
 Igual que en la versión descargada, necesitas:
 
 - [Tiled](https://www.mapeditor.org/) en el `PATH` (en Windows, en `Program Files\Tiled`).
-- Boriel ZX Basic 1.19 o superior: descarga la distribución en binario desde las [descargas de Boriel](https://zxbasic.readthedocs.io/en/latest/archive/) y descomprímela en `boriel_dist/<sistema>` (`linux`, `windows` o `macos`), de forma que quede `boriel_dist/<sistema>/zxbc`. No va en `requirements.txt` ni en el repositorio.
+- Boriel ZX Basic 1.19 o superior: descarga la distribución en binario desde las [descargas de Boriel](https://zxbasic.readthedocs.io/en/latest/archive/) y descomprímela en `boriel_dist/<sistema>` (`linux`, `windows` o `macos`), de forma que quede `boriel_dist/<sistema>/zxbc`. No va en `requirements.txt` ni en el repositorio. El lanzador también puede descargarlo e instalarlo: descarga la versión `BORIEL_PACKAGE_VERSION` (1.19.0) de las URL de `BORIEL_PACKAGES` (`src/builder/BorielTools.py`); para pasar a otra versión de Boriel basta con cambiar `BORIEL_PACKAGE_VERSION`.
 
 ## Estructura
 

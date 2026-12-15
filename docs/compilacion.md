@@ -10,6 +10,8 @@ Al compilar (**Jugar y compilar → Compilar Juego**), ZX Infini7y genera el jue
 | `<juego>.z80` | Instantánea del juego ya cargado: arranca al momento en cualquier emulador. |
 | `<juego>.exe`, `<juego>-RF.exe` | Ejecutables para Windows con el emulador incluido (normal y con efecto RF). Ver [Ejecutables](binarios.md). |
 | `<juego>.linux`, `<juego>-RF.linux`, `<juego>_infinity.linux` | Lo mismo para Linux, más la versión experimental. |
+
+Los ejecutables (`.exe` y `.linux`) llevan el emulador Spectral, que no existe para macOS: compilando en macOS no se generan.
 | `<juego>.cfg` | Configuración de teclas del modo consola (The Spectrum). |
 
 ## ZX Spectrum Next

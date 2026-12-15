@@ -1,4 +1,5 @@
 import os
+import platform
 import re
 import shutil
 import sys
@@ -415,8 +416,10 @@ def distBuild():
     if tzx:
         tzxBuild()
     snaBuild()
-    exeBuild()
-    linuxBuild()
+    if platform.system() != "Darwin":
+        # ejecutables del juego con Spectral: no hay Spectral para macOS
+        exeBuild()
+        linuxBuild()
     consoleConfig()
 
     
@@ -474,7 +477,8 @@ def build():
     executeFunction(compilingGame, "Compiling game (" + borielLabel + ")")
     executeFunction(checkMemory, "Checking memory")
     if TARGET != "next":
-        executeFunction(distBuild, "Building TAP, " + ("TZX, " if tzx else "") + "Z80 and EXE files")
+        executeFunction(distBuild, "Building TAP, " + ("TZX, " if tzx else "") + "Z80"
+                        + (" and EXE files" if platform.system() != "Darwin" else " files"))
     else:
         executeFunction(nextNexBuild, "Packaging .nex")
     # compilacion correcta: sube el numero de compilacion del proyecto (la version semver no cambia sola)

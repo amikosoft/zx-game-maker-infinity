@@ -354,14 +354,32 @@ sub damageEnemy(enemyToKill as Ubyte)
         bossCurEnergy = bossCurEnergy - 1
 
         #ifdef HUD_ENEMIES_ENERGY_BAR      
-            printEnergyBar(bossCurEnergy, bossTotalEnergy, HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, 4)
+            printEnergyBar(bossCurEnergy, bossTotalEnergy, HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, HUD_ENERGY_BAR_FULL_COLOR)
         #endif
 
         if bossCurEnergy = 0 then
-            #ifdef FINAL_SCREEN_ENABLED
+           #ifdef FINAL_SCREEN_ENABLED
                 #ifndef ARCADE_MODE
                     ' en arcade el boss final tambien muestra la llave: el juego acaba al cogerla
                     if currentScreen = FINAL_SCREEN then ending()
+
+                    #ifdef BOSS_MUSIC
+                        ' se acaba la musica del jefe: sin musica, como no_music (la siguiente pantalla con musica la vuelve a poner)
+                        VortexTracker_Stop()
+                        musicPlayed = 0
+                    #endif        
+                #endif
+            #else
+                #ifdef FINAL_BOSS_DARKNESS
+                    ' jefe final con finalBossMode darkness: no se gana, se apagan todas las pantallas
+                    if currentScreen = FINAL_SCREEN then
+                        #include "functionsBas/gameDarkness.bas"
+                    end if
+                #endif
+                #ifdef BOSS_MUSIC
+                    ' se acaba la musica del jefe: sin musica, como no_music (la siguiente pantalla con musica la vuelve a poner)
+                    VortexTracker_Stop()
+                    musicPlayed = 0
                 #endif
             #endif
 
@@ -410,9 +428,9 @@ sub damageEnemy(enemyToKill as Ubyte)
             #ifdef HUD_ENEMIES_ENERGY_BAR      
                 ' printEnergyBar(alive, 8, 22, 21)
                 #ifdef ENEMIES_RESPAWN_IN_SCREEN_ENABLED
-                    printEnergyBar(alive, enemiesInitialLife(enemyToKill), HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, 4)
+                    printEnergyBar(alive, enemiesInitialLife(enemyToKill), HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, HUD_ENERGY_BAR_FULL_COLOR)
                 #Else
-                    printEnergyBar(alive, ENEMIES_MAX_ENERGY, HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, 4)
+                    printEnergyBar(alive, ENEMIES_MAX_ENERGY, HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, HUD_ENERGY_BAR_FULL_COLOR)
                 #EndIf
                 messageLoopCounter = MESSAGE_LOOPS_VISIBLE
             #endif

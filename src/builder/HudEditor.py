@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, Q
 
 from builder import QtUi
 from builder.QtUi import EditorPage, label, setFlag
-from builder.ZXColorPicker import ZXColorButton
+from builder.ZXCharPicker import ZXCharButton, paintChar
+from builder.ZXColorPicker import ZX_RGB, ZXColorButton
 from builder.HudLayout import (HUD_ELEMENTS, HUD_LAYOUT_FILE, TITLE_ELEMENTS, TITLE_LAYOUT_FILE,
                                REDEFINE_ELEMENTS, REDEFINE_LAYOUT_FILE, GAMEMAP_ELEMENTS, GAMEMAP_LAYOUT_FILE,
                                gameMapSize,
@@ -124,7 +125,6 @@ TEXTS = {
         "exploration": "Exploracion",
         "character1": "Personaje 1",
         "character2": "Personaje 2",
-        "bad_char": "Usa un unico caracter imprimible (no se admiten comillas ni la barra \\).",
         "separated": "Espaciado doble (gameMapSeparatedRooms)",
         "current_char": "Carácter de la habitación actual",
         "colors_title": "Colores de las pantallas",
@@ -154,7 +154,6 @@ TEXTS = {
         "exploration": "Exploration",
         "character1": "Character 1",
         "character2": "Character 2",
-        "bad_char": "Use a single printable character (quotes and backslash are not allowed).",
         "separated": "Double spacing (gameMapSeparatedRooms)",
         "current_char": "Current room character",
         "colors_title": "Screen colours",
@@ -226,6 +225,17 @@ def projectFontData():
     return data if len(data) >= FONT_SIZE else None
 
 
+def barChar(attribute):
+    """Caracter de una barra del HUD (hudEnergyBarChar, hudAmmoBarChar). En Next el espacio se pinta como bloque lleno."""
+    try:
+        code = int(getGameAttribute(attribute, 32, MAPS_FILE))
+    except (TypeError, ValueError):
+        code = 32
+    if code == 32 and getProjectPlatform() == "next":
+        code = 143
+    return code if 32 <= code <= 143 else 32
+
+
 def sampleText(key, width):
     if key in ("energyBar", "enemyEnergyBar"):
         return "█" * width
@@ -269,6 +279,14 @@ class ScreenCanvas(QWidget):
         # textos de muestra con la fuente del proyecto (None = la de la ROM: se usa la letra de Qt)
         self.fontData = projectFontData()
         self.textCache = {}
+        self.energyBarChar = barChar("hudEnergyBarChar")
+        # ammoDistance: el hueco de la municion es una barra de 3 posiciones
+        self.ammoBar = bool(getGameAttribute("ammoDistance", False, MAPS_FILE))
+        self.ammoBarChar = barChar("hudAmmoBarChar")
+        self.ammoBarColor = int(getGameAttribute("hudAmmoBarColor", 6, MAPS_FILE) or 0) & 7
+        self.ammoBarEmptyColor = int(getGameAttribute("hudAmmoBarEmptyColor", 0, MAPS_FILE) or 0) & 7
+        self.energyBarColors = [int(getGameAttribute(name, default, MAPS_FILE) or 0) & 7
+                                for name, default in (("hudEnergyBarFullColor", 4), ("hudEnergyBarEmptyColor", 2))]
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(SCREEN_COLUMNS * MIN_CELL + 2, SCREEN_ROWS * MIN_CELL + 2)
@@ -367,6 +385,14 @@ class ScreenCanvas(QWidget):
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
             if key == "map" and self.editor.kind == "gamemap":
                 self.paintRooms(painter, x, y, cell)
+            elif key in ("energyBar", "enemyEnergyBar"):
+                width = self.editor.widths[key]
+                full, empty = self.energyBarColors
+                self.paintBar(painter, x, y, cell, self.energyBarChar, [full] * (width * 7 // 10) + [empty] * (width - width * 7 // 10))
+            elif key == "ammo" and self.ammoBar:
+                # nivel de ejemplo: la mitad de las posiciones (las que faltan, con el color de vacio)
+                width = self.editor.widths[key]
+                self.paintBar(painter, x, y, cell, self.ammoBarChar, [self.ammoBarColor] * ((width + 1) // 2) + [self.ammoBarEmptyColor] * (width // 2))
             elif self.fontData:
                 # como en el Spectrum: un caracter por celda, sin pasar del ancho del elemento
                 text = self.editor.sample(key)[:self.editor.widths[key]]
@@ -383,6 +409,19 @@ class ScreenCanvas(QWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(screen.adjusted(-1, -1, 0, 0))
         painter.end()
+
+    def paintBar(self, painter, x, y, cell, code, colors):
+        """Barra de ejemplo como en el juego: una posicion por color (0-7) con el caracter elegido.
+        Con el espacio se colorea el papel; con otro caracter, la tinta."""
+        painter.save()   # paintChar cambia la letra del painter (fuente de la ROM)
+        for i, ink in enumerate(colors):
+            color = QColor(ZX_RGB[0][ink])
+            rect = QRectF(x * cell, y * cell, cell, cell).translated(i * cell, 0).toRect()
+            if code == 32:
+                painter.fillRect(rect, color)
+            else:
+                paintChar(painter, rect, code, self.fontData, ink=color, paper=Qt.GlobalColor.transparent)
+        painter.restore()
 
     def paintRooms(self, painter, x, y, cell):
         """Habitaciones con los colores configurados (visitada, no visitada, completada): como en el juego, el
@@ -453,6 +492,15 @@ class HudEditor(EditorPage):
         self.preferredScreen = config["preferred"][self.lang]
         self.layout = loadLayout(self.layoutFile, self.elements)
         self.widths = {key: width for key, _, _, _, width, _, _ in self.elements}
+        # barras de energia: hudEnergyBarLength posiciones
+        barLength = max(2, min(32, int(getGameAttribute("hudEnergyBarLength", 10, MAPS_FILE) or 10)))
+        for key in ("energyBar", "enemyEnergyBar"):
+            if key in self.widths:
+                self.widths[key] = barLength
+        if "ammo" in self.widths and getGameAttribute("ammoDistance", False, MAPS_FILE):
+            # ammoDistance: la municion es una barra con una posicion por nivel
+            levels = int(getGameAttribute("ammoDistanceLevels", 4, MAPS_FILE) or 4)
+            self.widths["ammo"] = max(2, min(10, levels))
         self.heights = {key: 1 for key, *_ in self.elements}
         self.separatedCheck = None
         if kind == "gamemap":
@@ -528,14 +576,14 @@ class HudEditor(EditorPage):
             return
         fitLabel.setText(self.texts["overflow"].format(where=where))
 
-    def onCurrentChar(self):
-        value = self.currentCharEntry.text()
-        if len(value) > 1:          # se queda con el ultimo caracter escrito
-            value = value[-1]
-            self.currentCharEntry.setText(value)
-        valid = validModeChar(value)
-        setFlag(self.currentCharEntry, "invalid", not valid)
-        if valid:
+    def charButton(self, char):
+        """Selector de caracteres con la fuente del juego: solo los que valen entre comillas en Basic (validModeChar)."""
+        lang = "es" if self.app.current_lang == "Spanish" else "en"
+        return ZXCharButton(ord(char), lambda: getGameAttribute("fontCustom", "default", MAPS_FILE), lang,
+                            allowed=lambda code: validModeChar(chr(code)))
+
+    def onCurrentChar(self, value):
+        if validModeChar(value):
             self.currentChar = value
             self.canvas.update()
 
@@ -638,11 +686,9 @@ class HudEditor(EditorPage):
             grid.addWidget(self.separatedCheck, line, 0, 1, 5)
             line += 1
             grid.addWidget(label(self.texts["current_char"]), line, 0, 1, 3)
-            self.currentCharEntry = QLineEdit(self.currentChar)
-            self.currentCharEntry.setFixedWidth(44)
-            self.currentCharEntry.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.currentCharEntry.textEdited.connect(lambda _t: self.onCurrentChar())
-            grid.addWidget(self.currentCharEntry, line, 4)
+            self.currentCharEntry = self.charButton(self.currentChar)
+            self.currentCharEntry.valueChanged.connect(lambda code: self.onCurrentChar(chr(code)))
+            grid.addWidget(self.currentCharEntry, line, 3, 1, 2)
             line += 1
             heading = label(self.texts["colors_title"], "heading")
             grid.addWidget(heading, line, 0, 1, 5)
@@ -671,11 +717,9 @@ class HudEditor(EditorPage):
             line += 1
             for mode in DEFAULT_MODE_CHARS:
                 grid.addWidget(label(self.texts[mode]), line, 0)
-                entry = QLineEdit(self.modeChars[mode])
-                entry.setFixedWidth(44)
-                entry.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                entry.textEdited.connect(lambda _t, m=mode: self.onModeChar(m))
-                grid.addWidget(entry, line, 4)
+                entry = self.charButton(self.modeChars[mode])
+                entry.valueChanged.connect(lambda code, m=mode: self.onModeChar(m, chr(code)))
+                grid.addWidget(entry, line, 1, 1, 4)
                 self.modeCharEntries[mode] = entry
                 line += 1
         grid.setRowStretch(line, 1)
@@ -780,38 +824,24 @@ class HudEditor(EditorPage):
         for key, pos in defaultLayout(self.elements).items():
             self.setPosition(key, pos["x"], pos["y"])
         if self.kind == "gamemap":
-            self.currentCharEntry.setText("X")
-            self.onCurrentChar()
+            self.currentCharEntry.setValue(ord("X"))
+            self.onCurrentChar("X")
             for name, picker in self.colorPickers.items():
                 picker.setValue(GAMEMAP_COLOR_DEFAULTS[name])
             self.currentShowCharCheck.setChecked(True)
         for mode, entry in self.modeCharEntries.items():
-            entry.setText(DEFAULT_MODE_CHARS[mode])
-            self.onModeChar(mode)
+            entry.setValue(ord(DEFAULT_MODE_CHARS[mode]))
+            self.onModeChar(mode, DEFAULT_MODE_CHARS[mode])
 
-    def onModeChar(self, mode):
-        entry = self.modeCharEntries[mode]
-        value = entry.text()
-        if len(value) > 1:          # se queda con el ultimo caracter escrito
-            value = value[-1]
-            entry.setText(value)
-        valid = validModeChar(value)
-        setFlag(entry, "invalid", not valid)
-        if valid:
+    def onModeChar(self, mode, value):
+        if validModeChar(value):
             self.modeChars[mode] = value
             self.canvas.update()
 
     def save(self):
         for key in self.entries:
             self.onEntry(key)
-        if self.modeChars is not None:
-            if not all(validModeChar(entry.text()) for entry in self.modeCharEntries.values()):
-                QtUi.error(self, self.texts["title"], self.texts["bad_char"])
-                return False
         if self.kind == "gamemap":
-            if not validModeChar(self.currentCharEntry.text()):
-                QtUi.error(self, self.texts["title"], self.texts["bad_char"])
-                return False
             # posicion, espaciado y caracter en los atributos del juego (los que lee tiled-build)
             data = readGameAttributesData()
             attributes = data.setdefault("attributes", {})

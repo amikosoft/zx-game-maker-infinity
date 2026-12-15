@@ -7,7 +7,7 @@
     - Saved builds: go back to the parameters of a previous build or delete them
     - Delete current project (the default_* templates cannot be deleted)
 - Play and build
-    - Play Normal / RF / Experimental (Linux and macOS only): run the last build (128K only)
+    - Play Normal / RF / Experimental (Experimental on Linux only): run the last build (128K only; not on macOS)
     - Build Game / Build Verbose: build the project with simple or detailed output
     - Build Graphics: generate the tiles and sprites to use them in Tiled (on Next existing PNGs are not overwritten)
     - Build TZX: full build plus three TZX tapes in dist/ (128K only; takes longer):
@@ -22,6 +22,7 @@
     - Language, theme, log font size and change check interval
     - External tools: Tiled, graphics, image, effects and music editors, and the emulators
       ({file} is the built game; for example: fuse "{file}" or wine CSpect.exe -zxnext -w2 "{file_inverted}")
+    - Update Boriel: download and install the engine's Boriel version into boriel_dist/<system>
 - Log bar: Build Game, Play Normal and Run in emulator
 # Left panel
 - Console
@@ -42,5 +43,6 @@
 - Memory: RAM usage per bank in the last build
 # Compiler
 - The Boriel ZX Basic compiler does not come with the engine: version 1.19 or newer is needed
-- Download the binary distribution for your system and unpack it into boriel_dist/<system> (linux, windows or macos), so that boriel_dist/<system>/zxbc exists
+- If it is missing, the launcher warns you and can download and install it into boriel_dist/<system> (on macOS it needs Python 3.10+)
+- By hand: download the distribution for your system and unpack it into boriel_dist/<system> (linux, windows or macos), so that boriel_dist/<system>/zxbc exists
 - Boriel downloads: https://zxbasic.readthedocs.io/en/latest/archive/
