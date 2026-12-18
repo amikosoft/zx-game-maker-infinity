@@ -133,11 +133,7 @@ Sub moveEnemies()
 
 
     #ifdef SPRITES_COLOR_ENABLED
-        #ifdef SCREEN_BACKGROUND_ENABLED
-            Dim colorBucle as ubyte = currentScreenBackground
-        #else
-            Dim colorBucle as ubyte = BACKGROUND_ATTRIBUTE
-        #endif
+        Dim colorBucle as ubyte = backgroundAttr()
     #endif 
 
     enemiesFrame = enemiesFrame + 1

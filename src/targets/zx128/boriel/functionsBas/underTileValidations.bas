@@ -52,22 +52,10 @@
                             tileStatus = tileStatus - 1
                             
                             if not tileStatus then
-                                #ifdef SCREEN_ATTRIBUTES
-                                    #ifdef SCREEN_TILE_ENABLED
-                                        #ifdef SCREEN_BACKGROUND_ENABLED
-                                            SetTile(currentTileBackground, currentScreenBackground, c, lin)
-                                        #else
-                                            SetTile(currentTileBackground, BACKGROUND_ATTRIBUTE, c, lin)
-                                        #endif
-                                    #else
-                                        #ifdef SCREEN_BACKGROUND_ENABLED
-                                            SetTile(0, currentScreenBackground, c, lin)
-                                        #else
-                                            SetTile(0, BACKGROUND_ATTRIBUTE, c, lin)
-                                        #endif
-                                    #endif 
+                                #ifdef SCREEN_TILE_ENABLED
+                                    SetTile(currentTileBackground, backgroundAttr(), c, lin)
                                 #else
-                                    SetTile(0, BACKGROUND_ATTRIBUTE, c, lin)
+                                    SetTile(0, backgroundAttr(), c, lin)
                                 #endif
                             elseif tileStatus < (FADE_TILE_FRAMES/2) and tileFound = FADE_TILE then
                                 ' SetTile(FADE_TILE_END, tileAttrWithBackground(FADE_TILE_END), c, lin)

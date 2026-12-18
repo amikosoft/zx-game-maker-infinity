@@ -283,22 +283,10 @@ End Function
                 for brCol = bulletPositionX >> 1 to (bulletPositionX + 1) >> 1
                     for brLin = bulletPositionY >> 1 to (bulletPositionY + 1) >> 1
                         if GetTile(brCol, brLin) = BREAKABLE_TILE then
-                            #ifdef SCREEN_ATTRIBUTES
-                                #ifdef SCREEN_TILE_ENABLED
-                                    #ifdef SCREEN_BACKGROUND_ENABLED
-                                        SetTileChecked(currentTileBackground, currentScreenBackground, brCol, brLin)
-                                    #else
-                                        SetTileChecked(currentTileBackground, BACKGROUND_ATTRIBUTE, brCol, brLin)
-                                    #endif
-                                #else
-                                    #ifdef SCREEN_BACKGROUND_ENABLED
-                                        SetTileChecked(0, currentScreenBackground, brCol, brLin)
-                                    #else
-                                        SetTileChecked(0, BACKGROUND_ATTRIBUTE, brCol, brLin)
-                                    #endif
-                                #endif
+                            #ifdef SCREEN_TILE_ENABLED
+                                SetTileChecked(currentTileBackground, backgroundAttr(), brCol, brLin)
                             #else
-                                SetTileChecked(0, BACKGROUND_ATTRIBUTE, brCol, brLin)
+                                SetTileChecked(0, backgroundAttr(), brCol, brLin)
                             #endif
                             clearMapCell(brCol, brLin) ' para que no vuelva a salir al repintar
                         end if

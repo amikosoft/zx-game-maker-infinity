@@ -52,7 +52,8 @@ class ConfigWriter:
                 currentAddress = self.__writeDeclarationAndIncrement(Sizes.HUD2_SCREEN_STRING(), currentAddress)
                 self.__write("#DEFINE HUD2_SCREEN_ENABLED\n")
 
-            if screenExists("adventuretexts"):
+            # solo se comprime si hay textos de aventura (gameScreenList)
+            if os.path.isfile(OUTPUT_FOLDER + "adventuretexts.scr.zx0"):
                 currentAddress = self.__writeDeclarationAndIncrement(Sizes.ADVENTURETEXTS_SCREEN_STRING(), currentAddress)
                 self.__write("#DEFINE ADVENTURETEXTS_SCREEN_ENABLED\n")
                 

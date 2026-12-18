@@ -37,11 +37,14 @@ INITIAL_ADDRESS = 49152
 MEMORY_BANK_SIZE = 16384
 
 def screenDarkEnabled():
-    """True si output/config.bas (escrito por tiled-build) activa las pantallas oscuras (SCREEN_DARK_ENABLED).
+    """True si output/config.bas (escrito por tiled-build) activa las pantallas oscuras con tiles oscuros
+    (SCREEN_DARK_ENABLED sin LANTERN_HALO).
     Sin config no se sabe: se asume que si (se empaquetan los tiles oscuros, como antes)."""
     try:
         with open(OUTPUT_FOLDER + "config.bas", "r", encoding="utf-8", errors="replace") as f:
-            return any(line.strip() == "#DEFINE SCREEN_DARK_ENABLED" for line in f)
+            lines = {line.strip() for line in f}
+        # con lanternHalo (LANTERN_HALO) las pantallas oscuras no usan los tiles oscuros
+        return "#DEFINE SCREEN_DARK_ENABLED" in lines and "#DEFINE LANTERN_HALO" not in lines
     except OSError:
         return True
 

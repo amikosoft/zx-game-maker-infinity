@@ -75,7 +75,7 @@ Además del tile de la imagen, hay otro tile disponible, que es traspasable, que
 
 ![Mechanical belt tile](imgs/mechanicalBeltTile.png)
 
-* **transpasableItems** esto indica al motor cuántos tiles traspasables quieres tener disponible en la zona dedicada.
+* **transpasableItems** tamaño de la zona reservada tras el último tile unlockable. Los tiles traspasables son los de esa zona menos el último: con 16, son traspasables los 15 tiles siguientes al unlockable. Las escaleras en diagonal (**stepsCount**) son los primeros de la zona.
 
 Hay que tener en cuenta que ahora los 2 primeros tiles (de momento) se usarán para las escaleras diagonales.
 
@@ -219,6 +219,7 @@ Cada mensaje del HUD se puede activar o desactivar por separado. Todos están ac
 | **hudShowChangerMessage** | Al cambiar de personaje con el tile changer (texto TEXT_CHANGER) |
 | **hudShowShieldMessage** | Al coger el escudo (texto TEXT_SHIELD) |
 | **hudShowShieldLostMessage** | Al perder el escudo (texto TEXT_SHIELD_LOST) |
+| **hudShowPuzzleMessage** | Al fallar el puzle de salidas de una pantalla (texto TEXT_PUZZLE) |
 | **hudShowDoorCodeMessage** | Al pedir el código de una puerta (texto TEXT_CODE) |
 
 Los textos entre paréntesis se editan desde el editor de textos.
@@ -286,6 +287,7 @@ En todos los *coinsFor*, el valor 0 (por defecto) significa que ese item no se p
 * **codeAction** indica qué se quita al introducir el código correcto en el tile teclado (el código se define en la propiedad *password* de la pantalla):
     * *doors*: las puertas.
     * *enemy blocks*: los bloques de enemigos (la pantalla queda completada, como al matar a todos los enemigos).
+* Las 4 letras que se van escribiendo salen en la posición del elemento **Código de la puerta** del editor del HUD (por defecto en el centro de la zona de juego, fila 12, columna 14); se borran al terminar.
 
 ### Tiles evanescentes (fade tiles)
 

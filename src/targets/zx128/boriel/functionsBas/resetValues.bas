@@ -52,6 +52,10 @@ Next i
 For i = 0 To SCREENS_COUNT
     screensStatus(i) = SCREEN_STATUS_NOT_VISITED
 Next i
+#ifdef SCREEN_PUZZLE_ENABLED
+    puzzleSum = 0
+    puzzleBack = 0
+#endif
 #ifdef HISCORE_ENABLED
     score = 0
 #endif
@@ -95,13 +99,13 @@ Next i
 
 #ifdef WEAPON_ENABLED
     hasWeapon = 0
-    #ifdef LANTERN_ENABLED
-        lanternOn = 0
-    #endif
-    #ifdef GLIDER_ENABLED
-        hasGlider = 0
-        #ifdef GLIDER_COUNTER
-            gliderFuel = 0
-        #endif
+#endif
+#ifdef LANTERN_ENABLED
+    lanternOn = 0
+#endif
+#ifdef GLIDER_ENABLED
+    hasGlider = 0
+    #ifdef GLIDER_COUNTER
+        gliderFuel = 0
     #endif
 #endif

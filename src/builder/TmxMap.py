@@ -452,6 +452,51 @@ class TmxMap:
             obj.remove(container)
         self.dirty = True
 
+    # ------------------------------------------------------------------ tipos de tile
+
+    def _tilesetEl(self, name):
+        for el in self.root.findall("tileset"):
+            if el.get("name") == name:
+                return el
+        return None
+
+    def tileTypes(self, name="tiles"):
+        """Tipo de cada tile del tileset (id -> type) de los <tile> que lo tienen."""
+        el = self._tilesetEl(name)
+        types = {}
+        if el is not None:
+            for tile in el.findall("tile"):
+                kind = tile.get("type") or tile.get("class")
+                if kind:
+                    types[int(tile.get("id"))] = kind
+        return types
+
+    def setTileTypes(self, types, name="tiles"):
+        """Cambia los tipos del tileset por los de types (id -> type). Los <tile> quedan ordenados por id
+        (el export de Tiled lo necesita) y conservan lo demas que tengan (animaciones, propiedades)."""
+        el = self._tilesetEl(name)
+        children = list(el)
+        firstPos = next((i for i, child in enumerate(children) if child.tag == "tile"), None)
+        tiles = {}
+        for tile in el.findall("tile"):
+            el.remove(tile)
+            tid = int(tile.get("id"))
+            tile.attrib.pop("class", None)
+            if tid in types:
+                tile.set("type", types[tid])
+            else:
+                tile.attrib.pop("type", None)
+            if len(tile.attrib) > 1 or len(tile):      # solo queda el id: sobra
+                tiles[tid] = tile
+        for tid, kind in types.items():
+            if tid not in tiles:
+                tiles[tid] = ET.Element("tile", {"id": str(tid), "type": kind})
+        if firstPos is None:
+            firstPos = list(el).index(el.find("image")) + 1
+        for i, tid in enumerate(sorted(tiles)):
+            el.insert(firstPos + i, tiles[tid])
+        self.dirty = True
+
     # ------------------------------------------------------------------ guardar
 
     def _flushChunks(self):

@@ -506,22 +506,10 @@ Sub playGame()
                         end if
                         
                         if tileMustHide then
-                            #ifdef SCREEN_ATTRIBUTES
-                                #ifdef SCREEN_TILE_ENABLED
-                                    #ifdef SCREEN_BACKGROUND_ENABLED
-                                        SetTileAnimated(currentTileBackground, currentScreenBackground, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                    #else
-                                        SetTileAnimated(currentTileBackground, BACKGROUND_ATTRIBUTE, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                    #endif
-                                #else
-                                    #ifdef SCREEN_BACKGROUND_ENABLED
-                                        SetTileAnimated(0, currentScreenBackground, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                    #else
-                                        SetTileAnimated(0, BACKGROUND_ATTRIBUTE, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                    #endif
-                                #endif
+                            #ifdef SCREEN_TILE_ENABLED
+                                SetTileAnimated(currentTileBackground, backgroundAttr(), animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
                             #else
-                                SetTileAnimated(0, BACKGROUND_ATTRIBUTE, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
+                                SetTileAnimated(0, backgroundAttr(), animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
                             #endif
                         else
                             SetTileAnimated(tile, tileAttrWithBackground(tile), animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
@@ -541,22 +529,10 @@ Sub playGame()
                             end if
 
                             if tileMustHide then
-                                #ifdef SCREEN_ATTRIBUTES
-                                    #ifdef SCREEN_TILE_ENABLED
-                                        #ifdef SCREEN_BACKGROUND_ENABLED
-                                            SetTileAnimated(currentTileBackground, currentScreenBackground, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                        #else
-                                            SetTileAnimated(currentTileBackground, BACKGROUND_ATTRIBUTE, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                        #endif
-                                    #else
-                                        #ifdef SCREEN_BACKGROUND_ENABLED
-                                            SetTileAnimated(0, currentScreenBackground, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                        #else
-                                            SetTileAnimated(0, BACKGROUND_ATTRIBUTE, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
-                                        #endif
-                                    #endif
+                                #ifdef SCREEN_TILE_ENABLED
+                                    SetTileAnimated(currentTileBackground, backgroundAttr(), animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
                                 #else
-                                    SetTileAnimated(0, BACKGROUND_ATTRIBUTE, animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
+                                    SetTileAnimated(0, backgroundAttr(), animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))
                                 #endif
                             else
                                 SetTileAnimated(tile, tileAttrWithBackground(tile), animatedTilesPerScreen(i, 2), animatedTilesPerScreen(i, 3))

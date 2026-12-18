@@ -400,6 +400,12 @@ Dim finalDark as ubyte = 0
     Dim currentTeleportTo as ubyte = 0
     #endif
     #define getScreenAttribute(index) peek(screenObjectsRow + SCREEN_ATTRS_OFFSET + index)
+
+    #ifdef SCREEN_PUZZLE_ENABLED
+        ' puzle de salidas: suma de las salidas intentadas y lado por el que se entro (10 - direccion)
+        Dim puzzleSum as ubyte = 0
+        Dim puzzleBack as ubyte = 0
+    #endif
     
     #ifdef SCREEN_PASSWORD_ENABLED
         Dim currentScreenPass(3) as ubyte = {0, 0, 0, 0}
@@ -514,10 +520,24 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #endif
 #ifdef ENEMY_DOOR_TILE_RANGE
     #define IS_ENEMY_DOOR_TILE(t) (t >= ENEMY_DOOR_TILE and t <= ENEMY_DOOR_TILE_END)
-    #define removeEnemyDoorTiles removeTileRangeFromScreen(ENEMY_DOOR_TILE, ENEMY_DOOR_TILE_END)
 #else
     #define IS_ENEMY_DOOR_TILE(t) (t = ENEMY_DOOR_TILE)
-    #define removeEnemyDoorTiles removeTilesFromScreen(ENEMY_DOOR_TILE)
+#endif
+#ifdef APPEAR_TILE_ENABLED
+    ' tiles appear: solo se ven con la pantalla completada. Al completarla se redibuja la pantalla, que
+    ' quita los bloques enemigos y pinta los appear
+    #ifdef APPEAR_TILE_RANGE
+        #define IS_APPEAR_TILE(t) (t >= APPEAR_TILE and t <= APPEAR_TILE_END)
+    #else
+        #define IS_APPEAR_TILE(t) (t = APPEAR_TILE)
+    #endif
+    #define removeEnemyDoorTiles mapDraw(0)
+#else
+    #ifdef ENEMY_DOOR_TILE_RANGE
+        #define removeEnemyDoorTiles removeTileRangeFromScreen(ENEMY_DOOR_TILE, ENEMY_DOOR_TILE_END)
+    #else
+        #define removeEnemyDoorTiles removeTilesFromScreen(ENEMY_DOOR_TILE)
+    #endif
 #endif
 
 #ifdef KEYS2_ENABLED

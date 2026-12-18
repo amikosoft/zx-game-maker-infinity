@@ -31,16 +31,17 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, Q
                                QWidget, QGraphicsDropShadowEffect)
 
 from builder import QtUi
-from builder.GameAttributes import gameAttributesFile, getProjectPlatform, platformName
+from builder.GameAttributes import gameAttributesFile, getProjectPlatform, loadGameAttributes, platformName, saveGameAttributes
+from builder.ProjectWizard import ProjectWizard
 from builder.helper import DIST_FOLDER, PROJECT_NAME, getMapGameFileName, getProjectFileName
 from builder.ExternalTools import appLogger, emulatorTool, runTool
 from configuration.project import (DEFAULT_PROJECT, DEFAULT_PLATFORM, SUPPORTED_PLATFORMS, getProjectPlatformName, TEMPLATE_PROJECTS, PROJECT_ENV, ProjectError, closeProjectVersion, cloneProject,
-                                   createProject, deleteProject, formatSemver, getProjectBuild, getProjectVersion,
+                                   createProject, deleteProject, formatSemver, isValidProjectName, projectExists, getProjectBuild, getProjectVersion,
                                    listBackups, listBuildParameters, deleteBuildParameters, listProjects, parseSemver, restoreBackup, restoreBuildParameters,
                                    setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-version = "7.0.0 RC4"
+version = "7.1.0"
 RESTART_EXIT_CODE = 3
 
 # Secciones: clave -> (icono, clave de traduccion)
@@ -1369,41 +1370,47 @@ class ZXInfinityApp(QMainWindow):
 
     def new_project(self):
         texts = self.texts()
-        self.ask_project_and_engine(texts["project_new"], texts["project_new_prompt"], DEFAULT_PLATFORM,
-                                    lambda p: texts["project_new_engine"].format(template=f"default_{p}"),
-                                    lambda name, p: createProject(name, f"default_{p}"))
+        self.project_wizard(texts["project_new"], texts["project_new_prompt"], DEFAULT_PLATFORM,
+                            lambda p: texts["project_new_engine"].format(template=f"default_{p}"),
+                            lambda p: loadGameAttributes(gameAttributesFile(f"default_{p}")),
+                            lambda name, p: createProject(name, f"default_{p}"))
 
     def clone_current_project(self):
         texts = self.texts()
         current = getProjectPlatformName(PROJECT_NAME)
-        self.ask_project_and_engine(texts["project_clone"], texts["project_clone_prompt"].format(name=PROJECT_NAME), current,
-                                    lambda p: "" if p == current else texts["project_clone_engine"].format(template=f"default_{p}"),
-                                    lambda name, p: cloneProject(PROJECT_NAME, name, p))
+        attributes = loadGameAttributes(gameAttributesFile(PROJECT_NAME))
+        self.project_wizard(texts["project_clone"], texts["project_clone_prompt"].format(name=PROJECT_NAME), current,
+                            lambda p: "" if p == current else texts["project_clone_engine"].format(template=f"default_{p}"),
+                            lambda p: attributes, lambda name, p: cloneProject(PROJECT_NAME, name, p))
 
-    def ask_project_and_engine(self, title, prompt, platform, note, create):
-        """Nuevo / clonar proyecto: nombre y motor en una sola ventana. Si falla (nombre no valido o ya
-        existe), se vuelve a abrir con lo escrito."""
+    def project_wizard(self, title, prompt, platform, note, reference, create):
+        """Nuevo / clonar proyecto: nombre y motor, tipo de juego y grupos de funcionalidades, partiendo de los
+        atributos del original (reference(plataforma)). Solo se cambian los atributos que se toquen."""
         texts = self.texts()
+
+        def validate(name):
+            if not isValidProjectName(name):
+                return texts["project_invalid_name"]
+            return texts["project_exists"] if projectExists(name) else ""
+
         platforms = list(SUPPORTED_PLATFORMS)
-        index = platforms.index(platform) if platform in platforms else 0
-        name = ""
-        while True:
-            answer = QtUi.askNameAndChoice(self, title, prompt, texts["project_name_label"], texts["project_engine_label"],
-                                           [texts["platform_" + p] for p in platforms], index, name,
-                                           lambda i: note(platforms[i]))
-            if answer is None:
-                return
-            name, index = answer
-            try:
-                create(name, platforms[index])
-            except ProjectError as e:
-                QtUi.error(self, texts["project_error"], texts.get(e.key, str(e)))
-                continue
-            except OSError as e:
-                QtUi.error(self, texts["project_error"], str(e))
-                continue
-            self.switch_project(name)
+        wizard = ProjectWizard(self, self.current_lang, title, prompt, platforms,
+                               [texts["platform_" + p] for p in platforms], platform, note, reference, validate)
+        if wizard.exec() != QDialog.DialogCode.Accepted:
             return
+        name, changes = wizard.name, wizard.changes
+        try:
+            create(name, wizard.platform)
+            if changes:
+                path = gameAttributesFile(name)
+                saveGameAttributes({**(loadGameAttributes(path) or {}), **changes}, path)
+        except ProjectError as e:
+            QtUi.error(self, texts["project_error"], texts.get(e.key, str(e)))
+            return
+        except OSError as e:
+            QtUi.error(self, texts["project_error"], str(e))
+            return
+        self.switch_project(name)
 
     def restore_build(self, build):
         """Vuelve a los parametros guardados de una compilacion (sobrescribe los actuales)."""

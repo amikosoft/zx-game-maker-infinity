@@ -4,6 +4,12 @@
     #else
     If protaY < MAX_SCREEN_BOTTOM_PRINT Then
     #endif
+        #ifdef LANTERN_HALO
+            ' halo con linterna en pantalla oscura: todos los frames, aunque el sprite no se pinte (invencibilidad)
+            if screenIsDark and lanternOn then
+                drawSpriteWithHalo()
+            end if
+        #endif
         #ifdef LIVES_MODE_GRAVEYARD
             #ifdef ENERGY_ENABLED
                 If not currentEnergy or Not invincible Or invincible bAnd 2 Then

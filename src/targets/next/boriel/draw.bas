@@ -11,6 +11,43 @@ sub CleanWithTile(TileIndex as uByte, Attribute as uByte)
 
 end sub
 
+#ifdef LANTERN_HALO
+' lanternHalo: orden de capas y paleta segun la pantalla sea oscura (con o sin linterna) o no. Al final de
+' mapDraw y, con scroll, antes del ultimo paso: si no, los colores de los tiles asoman por la trama un momento
+Sub nextDarkLayers()
+    ' orden de capas: en pantalla oscura la ULA (la trama) encima de los sprites, que tambien quedan
+    ' oscurecidos fuera del halo; con luz, el de siempre (sprites, ULA, Layer 2)
+    if screenIsDark then
+        NextReg($15, %00010001)         ' sprites visibles, orden ULA, sprites, Layer 2
+        nextPalPriority = 0
+        #ifdef LANTERN_HALO_NO_TINT
+            if lanternOn then
+                ' lanternHaloColor 0: los tiles con sus colores, solo sin la prioridad de los front
+                Dim haloPal As UInteger = @nextPal_t0(0)
+                Dim haloI As UByte
+                nextTinted = 2              ' se restaura al cambiar de pantalla, pero los tiles con flash parpadean
+                NextRegA($43, NEXT_PALETTE_LAYER2_SECOND)
+                for haloI = 0 to NEXT_TILE_COLORS - 1
+                    if Peek(haloPal + 1) bAnd 128 then
+                        NextRegA($40, haloI)
+                        NextRegA($44, Peek(haloPal))
+                        NextRegA($44, Peek(haloPal + 1) bAnd 1)
+                    end if
+                    haloPal = haloPal + 2
+                next haloI
+            else
+                mapColor(0)
+            end if
+        #else
+            if lanternOn then mapColor(LANTERN_HALO_ATTR) else mapColor(0)
+        #endif
+        nextPalPriority = 128
+    else
+        NextReg($15, %00001001)
+    end if
+End Sub
+#endif
+
 Sub mapDraw(withHud as ubyte)
     NextSpritesHide()                   ' los de la pantalla anterior
     if nextTinted then                  ' deshace mapColor: colores de los tiles de nextPal_t0
@@ -47,9 +84,12 @@ Sub mapDraw(withHud as ubyte)
     end if
 
     #ifdef SCREEN_DARK_ENABLED
+    #ifndef LANTERN_HALO
         ' Next: banco de tiles T0 normal o T1 oscuro (tileSet y darkTileSet no existen: misma direccion)
+        ' (con lanternHalo siempre T0: la ULA tapa la pantalla oscura y en el halo se ven los tiles normales)
         nextTileBank = NEXT_TILE_BANK_T0
         if SCREEN_LOOKS_DARK then nextTileBank = NEXT_TILE_BANK_T0 + 1
+    #endif
     #endif
 
     ' Dibujo oculto: la zona de juego se muestra con el color de fondo (tinta = papel)
@@ -194,11 +234,25 @@ Sub mapDraw(withHud as ubyte)
             Dim scrollSecondPtr As UInteger = @nextTileMap(0)
             Dim scrollFirstBank As UByte = scrollOldBank
             Dim scrollSecondBank As UByte = nextTileBank
+            #ifdef LANTERN_HALO
+                ' lanternHalo: el lado de una pantalla oscura se pinta con tile 0 (asi se ve, tapada por la ULA):
+                ' mascara del tile de cada pantalla, 0 si es oscura
+                Dim scrollFirstMask, scrollSecondMask, scrollCurMask As UByte
+                scrollFirstMask = 255
+                if nextShownDark then scrollFirstMask = 0
+                scrollSecondMask = 255
+                if screenIsDark then scrollSecondMask = 0
+            #endif
             if screenScrollDir = 4 or screenScrollDir = 8 then
                 scrollFirstPtr = scrollSecondPtr
                 scrollSecondPtr = @scrollOldMap(0)
                 scrollFirstBank = nextTileBank
                 scrollSecondBank = scrollOldBank
+                #ifdef LANTERN_HALO
+                    scrollCurMask = scrollFirstMask
+                    scrollFirstMask = scrollSecondMask
+                    scrollSecondMask = scrollCurMask
+                #endif
             end if
             scrollCount = screenHeight
             if screenScrollDir = 6 or screenScrollDir = 4 then scrollCount = screenWidth
@@ -216,6 +270,18 @@ Sub mapDraw(withHud as ubyte)
                 else
                     scrollOffY = screenHeight - scrollStep
                 end if
+                #ifdef LANTERN_HALO
+                    if scrollStep = scrollCount then
+                        ' ultimo paso (solo se ve la pantalla nueva): si es oscura, primero la mascara y debajo
+                        ' sus tiles de verdad (no el tile 0), que son los que deja ver el halo
+                        if screenIsDark then
+                            nextUlaPlayFill(1)
+                            nextDarkLayers()
+                        end if
+                        scrollFirstMask = 255
+                        scrollSecondMask = 255
+                    end if
+                #endif
                 For scrollCol = 0 To screenWidth - 1
                     scrollCur = 255                     ' banco por poner
                     For scrollRow = 0 To screenHeight - 1
@@ -226,6 +292,9 @@ Sub mapDraw(withHud as ubyte)
                             if scrollCur <> 0 then
                                 SetBank(scrollFirstBank)
                                 scrollCur = 0
+                                #ifdef LANTERN_HALO
+                                    scrollCurMask = scrollFirstMask
+                                #endif
                             end if
                         else
                             if scrollSrcX >= screenWidth then
@@ -237,19 +306,248 @@ Sub mapDraw(withHud as ubyte)
                             if scrollCur <> 1 then
                                 SetBank(scrollSecondBank)
                                 scrollCur = 1
+                                #ifdef LANTERN_HALO
+                                    scrollCurMask = scrollSecondMask
+                                #endif
                             end if
                         end if
                         scrollPtr = scrollPtr + (cast(uinteger, SKIP_HEIGHT_SIZE + scrollSrcY) << 5) + SKIP_WIDTH_SIZE + scrollSrcX
-                        NextGfxTile8(SKIP_WIDTH_SIZE + scrollCol, SKIP_HEIGHT_SIZE + scrollRow, Peek(scrollPtr))
+                        #ifdef LANTERN_HALO
+                            NextGfxTile8(SKIP_WIDTH_SIZE + scrollCol, SKIP_HEIGHT_SIZE + scrollRow, Peek(scrollPtr) bAnd scrollCurMask)
+                        #else
+                            NextGfxTile8(SKIP_WIDTH_SIZE + scrollCol, SKIP_HEIGHT_SIZE + scrollRow, Peek(scrollPtr))
+                        #endif
                     Next scrollRow
                 Next scrollCol
+                #ifdef LANTERN_HALO
+                    ' tras el primer paso Layer 2 ya tiene las dos pantallas como se ven: se quita la mascara de
+                    ' la pantalla vieja (y los textos de la ULA, que antes borraba SetTile)
+                    if scrollI = 1 and scrollStep < scrollCount then nextUlaPlayFill(0)
+                #endif
             Next scrollI
             SetBank(prevBank)
             screenScrollDir = 0
         end if
     #endif
+    #ifdef LANTERN_HALO
+        ' pantalla oscura: los tiles front pierden la prioridad (si no, Layer 2 los pinta encima de la mascara
+        ' de la ULA); con linterna, los del halo de un solo color (tinta de lanternHaloColor), sin ella en negro
+        asm
+            ld hl,$FFFF                     ; pantalla nueva: el halo se vuelve a pintar (drawSpriteWithHalo)
+            ld (_nextHaloPos),hl
+        end asm
+        nextDarkLayers()
+        #ifdef SCREEN_SCROLL_TRANSITION
+            nextShownDark = screenIsDark
+        #endif
+    #endif
     NextReg($07, NEXT_CPU_SPEED)        ' la velocidad del juego
 End Sub
+
+#ifdef LANTERN_HALO
+' lanternHalo (va aqui, detras de la tabla IM2 alineada de im2.bas: delante la empujaria de pagina y
+' gastaria hasta 255 bytes de relleno): rellena los pixels de la ULA de la zona de juego con la trama que oscurece
+' Layer 2 (value <> 0: _nextHaloPattern) o transparentes (value = 0: _nextHaloClear) y pone sus atributos a 0 (tinta negra)
+Sub Fastcall nextUlaPlayFill(value As UByte)
+    ASM
+        PROC
+        LOCAL rows, pixLines, pixCols, attrCols, clear, ptr
+        ld de,_nextHaloClear
+        or a
+        jr z,clear
+        ld de,_nextHaloPattern
+clear:
+        ld (ptr+1),de           ; tabla de la trama (automodificado)
+        ld c,PLAY_AREA_Y
+        ld b,PLAY_AREA_H
+rows:
+        push bc
+        ld a,c                  ; pixels de la fila c: 8 lineas
+        and $18
+        or $40
+        ld h,a
+        ld a,c
+        and 7
+        rrca
+        rrca
+        rrca
+        or PLAY_AREA_X
+        ld l,a
+ptr:
+        ld de,0
+pixLines:
+        ld a,(de)               ; linea de la trama
+        inc de
+        push hl
+        ld b,PLAY_AREA_W
+pixCols:
+        ld (hl),a
+        inc l
+        djnz pixCols
+        pop hl
+        inc h
+        ld a,h                  ; 8 lineas: hasta que H pasa a la celda siguiente (bits 0-2 a 0)
+        and 7
+        jr nz,pixLines
+        ld a,c                  ; atributos de la fila c: $58 + tercio, mismo byte bajo
+        and $18
+        rrca
+        rrca
+        rrca
+        or $58
+        ld h,a
+        ld b,PLAY_AREA_W
+attrCols:
+        ld (hl),0
+        inc l
+        djnz attrCols
+        pop bc
+        inc c
+        djnz rows
+        ENDP
+    END ASM
+End Sub
+#endif
+
+#ifdef LANTERN_HALO
+Sub drawSpriteWithHalo()
+    ' Next: halo de lanternHalo en la ULA, que esta por encima de Layer 2. En pantalla oscura las celdas de la
+    ' zona de juego tienen la ULA con la trama negra (SetTile) que oscurece los tiles; el halo de 6x6 (el sprite
+    ' de 2x2, 3x3 sin alinear, mas dos celdas alrededor) las deja transparentes y el borde de 8x8 vuelve a
+    ' llenarlas (borra el halo de la posicion anterior). Celdas del prota desde protaX / protaY (unidades de
+    ' 2 pixels). Cada rectangulo se recorta a la zona de juego.
+    ASM
+        PROC
+        LOCAL fill, x1ok, x0clip, x0ok, y1ok, y0clip, y0ok, rows, cols, pixLine, ptrX, x0v, done
+        ld a,(_protaX)          ; solo si el prota ha cambiado de celda (repintar parpadea)
+        srl a
+        srl a
+        ld l,a
+        ld a,(_protaY)
+        srl a
+        srl a
+        ld h,a
+        ld de,(_nextHaloPos)
+        or a
+        sbc hl,de
+        jp z,done
+        add hl,de
+        ld (_nextHaloPos),hl
+        ld hl,_nextHaloPattern  ; b = margen 3 (8x8), con la trama de tinta negra
+        ld (ptrX+1),hl          ; tabla de la trama (automodificado)
+        ld b,3
+        call fill
+        ld hl,_nextHaloClear    ; b = margen 2 (6x6), pixels 0 (transparente)
+        ld (ptrX+1),hl
+        ld b,2
+        call fill
+        jp done
+_nextHaloPos:                   ; celda (lin * 256 + col) del halo pintado ($FFFF: repintar; mapDraw)
+        DEFW $FFFF
+_nextHaloPattern:               ; trama de la mascara (lanternHaloDim): un byte por linea de la celda
+        DEFB NEXT_HALO_PATTERN
+_nextHaloClear:                 ; sin mascara
+        DEFB 0,0,0,0,0,0,0,0
+
+; rellena con la tabla de ptrX los pixels de la ULA del rectangulo de la celda del prota - b a la celda + 1 + b
+fill:
+        ; columnas: (x0v) = primera, e = ancho
+        ld a,(_protaX)
+        srl a
+        srl a                   ; columna del prota
+        ld d,a
+        add a,b
+        inc a                   ; ultima = columna + 1 + margen
+        cp PLAY_AREA_X + PLAY_AREA_W
+        jr c,x1ok
+        ld a,PLAY_AREA_X + PLAY_AREA_W - 1
+x1ok:
+        ld e,a
+        ld a,d
+        sub b                   ; primera = columna - margen
+        jr c,x0clip
+        cp PLAY_AREA_X
+        jr nc,x0ok
+x0clip:
+        ld a,PLAY_AREA_X
+x0ok:
+        ld (x0v),a
+        ld d,a
+        ld a,e
+        sub d
+        ret c                   ; fuera de la zona de juego
+        inc a
+        ld e,a
+        ; filas: d = primera, b = alto
+        ld a,(_protaY)
+        srl a
+        srl a                   ; fila del prota
+        ld d,a
+        add a,b
+        inc a
+        cp PLAY_AREA_Y + PLAY_AREA_H
+        jr c,y1ok
+        ld a,PLAY_AREA_Y + PLAY_AREA_H - 1
+y1ok:
+        ld h,a
+        ld a,d
+        sub b
+        jr c,y0clip
+        cp PLAY_AREA_Y
+        jr nc,y0ok
+y0clip:
+        ld a,PLAY_AREA_Y
+y0ok:
+        ld d,a
+        ld a,h
+        sub d
+        ret c
+        inc a
+        ld b,a
+rows:
+        ld a,d                  ; direccion de la ULA de la primera celda de la fila d
+        and $18
+        or $40
+        ld h,a
+        ld a,d
+        and 7
+        rrca
+        rrca
+        rrca
+        ld l,a
+        ld a,(x0v)
+        or l
+        ld l,a
+        push bc
+        ld b,e
+cols:
+        push hl
+        push bc
+ptrX:
+        ld bc,0
+pixLine:
+        ld a,(bc)               ; linea de la trama
+        inc bc
+        ld (hl),a
+        inc h
+        ld a,h                  ; 8 lineas: hasta que H pasa a la celda siguiente (bits 0-2 a 0)
+        and 7
+        jr nz,pixLine
+        pop bc
+        pop hl
+        inc l
+        djnz cols
+        pop bc
+        inc d
+        djnz rows
+        ret
+x0v:
+        DEFB 0
+done:
+        ENDP
+    END ASM
+End Sub
+#endif
 
 ' Next: Layer 2 no tiene atributos. Los colores de los tiles (salvo el negro) pasan a la tinta del
 ' atributo (con su brillo) en la paleta activa; el HUD tiene entradas propias y no cambia. mapDraw
@@ -270,7 +568,11 @@ Sub mapColor(color As Ubyte)
         if Peek(p) bOr (Peek(p + 1) bAnd 1) then
             NextRegA($40, i)
             NextRegA($44, (r << 5) bOr (g << 2) bOr (b >> 1))
+            #ifdef LANTERN_HALO
+            NextRegA($44, (b bAnd 1) bOr (Peek(p + 1) bAnd nextPalPriority))
+            #else
             NextRegA($44, (b bAnd 1) bOr (Peek(p + 1) bAnd 128))
+            #endif
         end if
         p = p + 2
     next i
@@ -363,6 +665,11 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
                         SetTileWithBackground(tile, x, y)
                     End If
                 #endif
+            #endif
+            #ifdef APPEAR_TILE_ENABLED
+            ' al reves que los bloques enemigos: solo con la pantalla completada
+            Elseif IS_APPEAR_TILE(tile) Then
+                If screensStatus(currentScreen) >= SCREEN_STATUS_COMPLETED Then SetTileWithBackground(tile, x, y)
             #endif
             ' arcade: las puertas no guardan estado: se dibujan como cualquier tile (rama Else)
             #ifndef ARCADE_MODE
@@ -504,6 +811,30 @@ End Sub
 #endif
 
 Sub moveToScreen(direction As Ubyte)
+    #ifdef SCREEN_PUZZLE_ENABLED
+        ' puzle de salidas (atributos puzzle/puzzleExit): cada salida intentada (2/4/6/8) suma su
+        ' direccion; solo se pasa por puzzleExit con la suma exacta (pantalla completada). Si no, se
+        ' reaparece por el lado opuesto (lo colocan las ramas de abajo).
+        ' Por el lado de entrada se vuelve libre mientras la suma este a 0
+        dim pzOld as ubyte ' pantalla a la que volver + 1 (0 = se sale normal)
+        dim pzRes as ubyte = getScreenAttribute(SCREEN_PUZZLE)
+        if pzRes and direction > 1 and direction < 10 and screensStatus(currentScreen) <> SCREEN_STATUS_COMPLETED then
+            if direction <> puzzleBack or puzzleSum then
+                puzzleSum = puzzleSum + direction
+                pzOld = currentScreen + 1
+                if puzzleSum > pzRes then
+                    ' fallo: se paso de la suma (salga por donde salga)
+                    puzzleSum = 0
+                    #ifdef HUD_SHOW_PUZZLE_MESSAGE
+                        printMessage(MSG_PUZZLE, HUD_MESSAGE_BAD_ATTR)
+                    #endif
+                elseif puzzleSum = pzRes and direction = getScreenAttribute(SCREEN_PUZZLEEXIT) then
+                    screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
+                    pzOld = 0
+                end if
+            end if
+        end if
+    #endif
     #ifdef LEVELS_COLUMNS
     If direction = LEVEL_NEXT Then
         #include "functionsBas/nextLevel.bas"
@@ -553,6 +884,16 @@ Sub moveToScreen(direction As Ubyte)
         #endif
     #endif
     
+    #ifdef SCREEN_PUZZLE_ENABLED
+        ' se queda en la misma pantalla, ya en el lado opuesto
+        if pzOld then
+            currentScreen = pzOld - 1
+            moveScreen = 0
+            return
+        end if
+        puzzleBack = 10 - direction
+        puzzleSum = 0
+    #endif
     #ifdef SCREEN_SCROLL_TRANSITION
         ' Next: los cambios de pantalla se hacen con scroll (mapDraw); en levels por filas, salir por
         ' abajo es pasar de nivel (sin scroll)

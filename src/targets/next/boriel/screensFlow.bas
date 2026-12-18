@@ -669,7 +669,7 @@ Sub playGame()
                 #endif
                     ' protaY va de 0 (arriba) a ~44 (abajo): nota de SOUND_JUMP_TONE a SOUND_JUMP_TONE - 22
                     ' (con signo: en el tono grave la nota puede ser negativa)
-                    BEEP 0.003, SOUND_JUMP_TONE - Cast(Byte, protaY >> 2)
+                    nextSfx(soundJumpAy(protaY >> 2), 17)
                 end if
             #ifdef DEMO_MODE_ENABLED
             end if

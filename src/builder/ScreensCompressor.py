@@ -8,9 +8,11 @@ NO_ULAPLUS_SCREENS = {"loading"}
 
 def gameScreenList(gameMode):
     """Pantallas del juego (sin la de carga). La de nivel completado solo en los modos arcade y levels (y vertical levels),
-    donde sustituye al mensaje."""
+    donde sustituye al mensaje. La de textos de aventura solo si hay textos (tiled-build escribe textsCoord.bin)."""
     screens = ["title", "ending", "hud", "intro", "gameover", "gamemap", "credits",
-               "redefine", "instructions", "hud2", "adventuretexts"]
+               "redefine", "instructions", "hud2"]
+    if os.path.isfile(OUTPUT_FOLDER + "textsCoord.bin"):
+        screens.append("adventuretexts")
     if gameMode in ("arcade", "levels", "vertical levels"):
         screens.append("levelcomplete")
     return screens

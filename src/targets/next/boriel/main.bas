@@ -31,6 +31,7 @@
 #include "draw.bas"
 #include "protaMovement.bas"
 #include "screensFlow.bas"
+#include "functionsBas/nextSfx.bas"
 
 ' Los datos ya van en los bancos del .nex: no hay dataLoader
 NextInit()

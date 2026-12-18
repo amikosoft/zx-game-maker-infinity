@@ -10,7 +10,8 @@ CATALOG = {
     "screen": [
         ("background", "int"), ("bossEnergy", "int"), ("border", "int"), ("cenital", "bool"),
         ("dark", "bool"), ("finalScreen", "bool"), ("hud2", "bool"), ("music", "string"),
-        ("password", "string"), ("sprites_alternative", "bool"), ("teleportTo", "int"),
+        ("password", "string"), ("puzzle", "int"), ("puzzleExit", "int"),
+        ("sprites_alternative", "bool"), ("teleportTo", "int"),
         ("tile", "int"), ("title", "string"), ("title_es", "string"), ("title_en", "string"),
     ],
     # texto (type="text"), se activa con el tile de su celda

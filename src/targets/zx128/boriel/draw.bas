@@ -11,6 +11,8 @@ sub CleanWithTile(TileIndex as uByte, Attribute as uByte)
 
 end sub
 
+Declare Function drawTile(tile As Ubyte, x As Ubyte, y As Ubyte) As Ubyte
+
 Sub mapDraw(withHud as ubyte)
     'Ink INK_VALUE: Paper PAPER_VALUE: BRIGHT BRIGHT_VALUE: FLASH 0
     if withHud Then
@@ -30,24 +32,19 @@ Sub mapDraw(withHud as ubyte)
     #endif
 
     #ifdef SCREEN_DARK_ENABLED
+    #ifndef LANTERN_HALO
+        ' modo halo: siempre los tiles normales (los atributos a 0 los ocultan; en el halo se ven)
         if SCREEN_LOOKS_DARK then
             SetTileset(@darkTileSet(0,0))
         else
             SetTileset(@tileSet(0,0))
         end if
     #endif
+    #endif
 
     ' Dibujo oculto: la zona de juego se muestra con el color de fondo (tinta = papel)
     ' mientras se dibuja, y la pantalla nueva aparece de golpe al final (HiddenTilesEnd)
-    #ifdef SCREEN_ATTRIBUTES
-        #ifdef SCREEN_BACKGROUND_ENABLED
-            dim hideAttr as ubyte = currentScreenBackground
-        #else
-            dim hideAttr as ubyte = BACKGROUND_ATTRIBUTE
-        #endif
-    #else
-        dim hideAttr as ubyte = BACKGROUND_ATTRIBUTE
-    #endif
+    dim hideAttr as ubyte = backgroundAttr()
     HiddenTilesBegin((hideAttr bAnd 248) bOr ((hideAttr >> 3) bAnd 7))
 
     ' Puntero al tile actual del mapa descomprimido (avanza una posicion por celda)
@@ -102,7 +99,25 @@ Sub mapDraw(withHud as ubyte)
                 #endif
             #endif
 
-            drawTile(nextTile, x, y)
+            ' tile a pintar (0: la celda queda con el fondo)
+            nextTile = drawTile(nextTile, x, y)
+            if nextTile then
+                SetTileWithBackground(nextTile, x, y)
+            else
+                #ifdef PLAYER_COLOR_ENABLED
+                    #ifdef SCREEN_TILE_ENABLED
+                        SetTile(currentTileBackground, attrWithBackground(PLAYER_COLOR), x, y)
+                    #else
+                        SetTile(0, attrWithBackground(PLAYER_COLOR), x, y)
+                    #endif
+                #else
+                    #ifdef SCREEN_TILE_ENABLED
+                        SetTile(currentTileBackground, backgroundAttr(), x, y)
+                    #else
+                        SetTile(0, backgroundAttr(), x, y)
+                    #endif
+                #endif
+            end if
 
             mapPtr = mapPtr + 1
         next x
@@ -225,58 +240,26 @@ Sub pathDraw()
     FLASH 0
 End Sub
 
-Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
-    'Revisar draws de vacío innecesarios
-    #ifdef SCREEN_ATTRIBUTES
-        #ifdef PLAYER_COLOR_ENABLED
-            #ifdef SCREEN_TILE_ENABLED
-                SetTile(currentTileBackground, attrWithBackground(PLAYER_COLOR), x, y)
-            #else
-                SetTile(0, attrWithBackground(PLAYER_COLOR), x, y)
-            #endif
-        #else
-            #ifdef SCREEN_TILE_ENABLED
-                #ifdef SCREEN_BACKGROUND_ENABLED
-                    SetTile(currentTileBackground, currentScreenBackground, x, y)
-                #else
-                    SetTile(currentTileBackground, BACKGROUND_ATTRIBUTE, x, y)
-                #endif
-            #else
-                #ifdef SCREEN_BACKGROUND_ENABLED
-                    SetTile(0, currentScreenBackground, x, y)
-                #else
-                    SetTile(0, BACKGROUND_ATTRIBUTE, x, y)
-                #endif
-            #endif
-        #endif
-    #else
-        #ifdef PLAYER_COLOR_ENABLED
-            SetTile(0, attrWithBackground(PLAYER_COLOR), x, y)
-        #else
-            SetTile(0, BACKGROUND_ATTRIBUTE, x, y)
-        #endif
-    #endif
-    
-    If not tile Then Return
+' Tile que se pinta en la celda (0: ninguno, queda el fondo). Lo pinta mapDraw, asi cada celda se pinta una vez
+Function drawTile(tile As Ubyte, x As Ubyte, y As Ubyte) As Ubyte
+    If not tile Then Return 0
     
     If tile < MAX_GENERIC_TILE Then
         If IS_ENEMY_DOOR_TILE(tile) Then
             #ifdef SHOULD_KILL_ENEMIES_ENABLED
                 #ifdef EXPLORATION_MODE_ENABLED
-                    if arcadeMode = 1 then
-                        If screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED Then
-                            'SetTile(tile, tileAttrWithBackground(tile), x, y)
-                            SetTileWithBackground(tile, x, y)
-                        End If
-                    End If
-                #else
-                    If screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED Then
-                        'SetTile(tile, tileAttrWithBackground(tile), x, y)
-                        SetTileWithBackground(tile, x, y)
-                    End If
+                    if arcadeMode <> 1 then Return 0
                 #endif
+                If screensStatus(currentScreen) >= SCREEN_STATUS_COMPLETED Then Return 0
+            #else
+                Return 0
             #endif
-            ' arcade: las puertas no guardan estado: se dibujan como cualquier tile (rama Else)
+            #ifdef APPEAR_TILE_ENABLED
+            ' al reves que los bloques enemigos: solo con la pantalla completada
+            Elseif IS_APPEAR_TILE(tile) Then
+                If screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED Then Return 0
+            #endif
+            ' arcade: las puertas no guardan estado: se dibujan como cualquier tile
             #ifndef ARCADE_MODE
             #ifdef KEYS_ENABLED
             #ifdef DOOR_TILE_RANGE
@@ -284,121 +267,98 @@ Sub drawTile(tile As Ubyte, x As Ubyte, y As Ubyte)
             #else
             Elseif tile = DOOR_TILE then
             #endif
-                If DOOR_OBJECT Then
-                    ' SetTile(tile, tileAttrWithBackground(tile), x, y)
-                    SetTileWithBackground(tile, x, y)
-                End If
+                If not DOOR_OBJECT Then Return 0
             #endif
             #ifdef KEYS2_ENABLED
             Elseif IS_DOOR2_TILE(tile) then
-                If DOOR2_OBJECT Then
-                    SetTileWithBackground(tile, x, y)
-                End If
+                If not DOOR2_OBJECT Then Return 0
             #endif
             #endif
             #ifdef USE_BREAKABLE_TILE
             #ifndef BREAKABLE_INDIVIDUAL
             ' de uno en uno (arcade): el rompible se dibuja siempre (no hay estado guardado)
             ElseIf tile = BREAKABLE_TILE Then
-                If getScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX) Then
-                    'SetTileChecked(tile, tileAttrWithBackground(tile), x, y)
-                    SetTileWithBackground(tile, x, y)
-                End If
+                If not getScreenObject(SCREEN_OBJECT_BREAKABLE_INDEX) Then Return 0
             #endif
             #endif
-            ' #ifdef SCREEN_DARK_ENABLED
-            ' #ifdef SWITCHES_ENABLED
-            ' ElseIf tile = SWITCHER_TILE Then
-            '     'SetTileChecked(tile, tileAttrWithBackground(tile), x, y)
-            '     SetTileWithBackground(tile, x, y)
-            ' #endif
-            ' #endif
-            ' #ifdef CHANGER_ENABLED
-            ' ElseIf IS_CHANGER_TILE(tile) Then
-            '     SetTileWithBackground(tile, x, y)
-            ' #endif
             #ifdef FINAL_ITEM_ENABLED
             ElseIf tile = FINAL_ITEM_TILE Then
-                #ifdef FINAL_ITEM_ALWAYS_SHOWN
-                    SetTileWithBackground(tile, x, y)
-                #endif
                 #ifdef FINAL_ITEM_HIDE_UNTIL_FINISH
-                    If currentItems = GOAL_ITEMS Then
-                        SetTileWithBackground(tile, x, y)
-                    end if
-                #endif
-                #ifdef FINAL_ITEM_SHOW_UNTIL_FINISH
-                    If currentItems <> GOAL_ITEMS Then
-                        SetTileWithBackground(tile, x, y)
-                    end if
+                    If currentItems <> GOAL_ITEMS Then Return 0
+                #else
+                    #ifdef FINAL_ITEM_SHOW_UNTIL_FINISH
+                        If currentItems = GOAL_ITEMS Then Return 0
+                    #else
+                        #ifndef FINAL_ITEM_ALWAYS_SHOWN
+                            Return 0
+                        #endif
+                    #endif
                 #endif
             #endif
-        Else
-            'SetTile(tile, tileAttrWithBackground(tile), x, y)
-            SetTileWithBackground(tile, x, y)
         End if
-    Else
-        #ifdef SCREEN_DARK_HIDE_ITEMS
-            if SCREEN_LOOKS_DARK then Return
-        #else
-            #ifdef SCREEN_LIGHT_HIDE_ITEMS
-                if not SCREEN_LOOKS_DARK then Return
-            #endif
-        #endif
-
-        If tile = ITEM_TILE Then
-            #ifndef ARCADE_MODE
-                If not getScreenObject(SCREEN_OBJECT_ITEM_INDEX) Then return
-            #endif
-
-            #ifdef ITEMS_MULTICOLOR_ENABLED
-                multicolorItem(0) = x
-                multicolorItem(1) = y
-            #endif
-        #ifdef KEY_TILE_RANGE
-        Elseif tile >= KEY_TILE and tile <= KEY_TILE_END then
-        #else
-        Elseif tile = KEY_TILE then
-        #endif
-            #ifdef ARCADE_MODE
-                ' arcade: la llave esta oculta hasta completar la pantalla (showArcadeKey)
-                Return
-            #Else
-                returnIfNoKeyObject
-            #endif
-        #ifdef KEYS2_ENABLED
-        Elseif IS_KEY2_TILE(tile) then
-            returnIfNoKey2Object
-        #endif
-        #ifdef GLIDER_ENABLED
-        Elseif IS_GLIDER_TILE(tile) then
-            returnIfNoGliderObject
-        #endif
-        #ifdef LANTERN_ENABLED
-        Elseif IS_LANTERN_TILE(tile) then
-            returnIfNoLanternObject
-        #endif
-        Elseif IS_LIFE_TILE(tile) then
-            returnIfNoLifeObject
-        Elseif IS_AMMO_TILE(tile) then
-            returnIfNoAmmoObject
-        #ifdef SHIELD_ENABLED
-        ElseIf IS_SHIELD_TILE(tile) then
-            returnIfNoShieldObject
-        #endif
-        #ifdef COINS_ENABLED
-        ElseIf IS_COIN_TILE(tile) then
-            returnIfNoCoinObject
-        #endif
-        #ifdef WEAPON_ONCE
-        ElseIf IS_WEAPON_TILE(tile) then
-            returnIfNoWeaponObject
-        #endif
-        End If
-        
-        SetTileWithBackground(tile, x, y)
+        Return tile
     End If
-End Sub
+
+    #ifdef SCREEN_DARK_HIDE_ITEMS
+        if SCREEN_LOOKS_DARK then Return 0
+    #else
+        #ifdef SCREEN_LIGHT_HIDE_ITEMS
+            if not SCREEN_LOOKS_DARK then Return 0
+        #endif
+    #endif
+
+    If tile = ITEM_TILE Then
+        #ifndef ARCADE_MODE
+            If not getScreenObject(SCREEN_OBJECT_ITEM_INDEX) Then Return 0
+        #endif
+
+        #ifdef ITEMS_MULTICOLOR_ENABLED
+            multicolorItem(0) = x
+            multicolorItem(1) = y
+        #endif
+    #ifdef KEY_TILE_RANGE
+    Elseif tile >= KEY_TILE and tile <= KEY_TILE_END then
+    #else
+    Elseif tile = KEY_TILE then
+    #endif
+        #ifdef ARCADE_MODE
+            ' arcade: la llave esta oculta hasta completar la pantalla (showArcadeKey)
+            Return 0
+        #Else
+            returnIfNoKeyObject
+        #endif
+    #ifdef KEYS2_ENABLED
+    Elseif IS_KEY2_TILE(tile) then
+        returnIfNoKey2Object
+    #endif
+    #ifdef GLIDER_ENABLED
+    Elseif IS_GLIDER_TILE(tile) then
+        returnIfNoGliderObject
+    #endif
+    #ifdef LANTERN_ENABLED
+    Elseif IS_LANTERN_TILE(tile) then
+        returnIfNoLanternObject
+    #endif
+    Elseif IS_LIFE_TILE(tile) then
+        returnIfNoLifeObject
+    Elseif IS_AMMO_TILE(tile) then
+        returnIfNoAmmoObject
+    #ifdef SHIELD_ENABLED
+    ElseIf IS_SHIELD_TILE(tile) then
+        returnIfNoShieldObject
+    #endif
+    #ifdef COINS_ENABLED
+    ElseIf IS_COIN_TILE(tile) then
+        returnIfNoCoinObject
+    #endif
+    #ifdef WEAPON_ONCE
+    ElseIf IS_WEAPON_TILE(tile) then
+        returnIfNoWeaponObject
+    #endif
+    End If
+    
+    Return tile
+End Function
 
 #ifdef ARCADE_MODE
     ' Pantalla completada (todos los items o el boss): pinta los tiles de llave del mapa (rango key..key_end)
@@ -420,6 +380,34 @@ End Sub
 #endif
 
 Sub moveToScreen(direction As Ubyte)
+    #ifdef SCREEN_PUZZLE_ENABLED
+        ' puzle de salidas (atributos puzzle/puzzleExit): cada salida intentada (2/4/6/8) suma su
+        ' direccion; solo se pasa por puzzleExit con la suma exacta (pantalla completada). Si no, se
+        ' reaparece por el lado opuesto (lo colocan las ramas de abajo).
+        ' Por el lado de entrada se vuelve libre mientras la suma este a 0
+        dim pzOld as ubyte ' pantalla a la que volver + 1 (0 = se sale normal)
+        dim pzRes as ubyte = getScreenAttribute(SCREEN_PUZZLE)
+        if pzRes and direction > 1 and direction < 10 and screensStatus(currentScreen) <> SCREEN_STATUS_COMPLETED then
+            if direction <> puzzleBack or puzzleSum then
+                puzzleSum = puzzleSum + direction
+                pzOld = currentScreen + 1
+                if puzzleSum > pzRes then
+                    ' fallo: se paso de la suma (salga por donde salga)
+                    puzzleSum = 0
+                    #ifdef HUD_SHOW_PUZZLE_MESSAGE
+                        printMessage(MSG_PUZZLE, HUD_MESSAGE_BAD_ATTR)
+                    #endif
+                elseif puzzleSum = pzRes and direction = getScreenAttribute(SCREEN_PUZZLEEXIT) then
+                    screensStatus(currentScreen) = SCREEN_STATUS_COMPLETED
+                    pzOld = 0
+                end if
+            end if
+        end if
+        #ifdef LANTERN_HALO
+            ' se queda en la pantalla: el halo de la salida no lo borra el del lado opuesto
+            if pzOld and screenIsDark and lanternOn then drawSpriteWithHalo(1)
+        #endif
+    #endif
     #ifdef LEVELS_COLUMNS
     If direction = LEVEL_NEXT Then
         #include "functionsBas/nextLevel.bas"
@@ -469,10 +457,173 @@ Sub moveToScreen(direction As Ubyte)
         #endif
     #endif
     
+    #ifdef SCREEN_PUZZLE_ENABLED
+        ' se queda en la misma pantalla, ya en el lado opuesto
+        if pzOld then
+            currentScreen = pzOld - 1
+            moveScreen = 0
+            return
+        end if
+        puzzleBack = 10 - direction
+        puzzleSum = 0
+    #endif
     swapScreen(0)
     
     moveScreen = 0
 End Sub
+
+#ifdef LANTERN_HALO
+Sub FastCall drawSpriteWithHalo(eraseOnly as ubyte)
+    ' eraseOnly: solo borra (el 8x8 a 0), antes de recolocar al prota en la misma pantalla (puzle).
+    ' halo de 6x6 (el sprite de 2x2, 3x3 sin alinear, mas dos celdas alrededor: incluye el tile en el que se
+    ' apoya) con un borde a 0 alrededor (8x8): el borde borra el halo de la posicion anterior.
+    ' Celdas del prota desde su posicion actual (protaCol / protaLin siguen en la pantalla anterior al cambiar).
+    ' Se pinta el 8x8 con atributo 0 y encima el 6x6 con LANTERN_HALO_ATTR (lanternHaloColor), cada uno
+    ' recortado a la zona de juego.
+    ' Solo el halo: el sprite se pinta aparte (drawSprites), y el halo se actualiza aunque parpadee.
+    ASM
+        PROC
+        LOCAL fill, x1ok, x0clip, x0ok, y1ok, y0clip, y0ok, rows, cols, sameRow, outside, done
+#ifdef LANTERN_HALO_FLICKER
+        LOCAL noBright
+#endif
+        ld bc,$0300             ; b = margen 3 (8x8), c = atributo 0
+        push af
+        call fill
+        pop af
+        or a
+        jr nz,done              ; eraseOnly
+        ld b,2                  ; b = margen 2 (6x6)
+        ld c,LANTERN_HALO_ATTR  ; c = atributo del halo (lanternHaloColor)
+#ifdef LANTERN_HALO_FLICKER
+        ld a,(_enemiesFrame)    ; lanternHaloFlicker: con brillo de enemiesFrame 1 a 4, sin el de 5 a 9
+        cp 5
+        jr nc,noBright
+        set 6,c
+noBright:
+#endif
+        call fill
+        jp done
+
+; pinta con el atributo c el rectangulo de la celda del prota - b a la celda + 1 + b, recortado a la zona de juego
+fill:
+        ; columnas: d = primera, e = ancho
+        ld a,(_protaX)
+        srl a                   ; columna del prota
+        ld d,a
+        add a,b
+        inc a                   ; ultima = columna + 1 + margen
+        cp PLAY_AREA_X + PLAY_AREA_W
+        jr c,x1ok
+        ld a,PLAY_AREA_X + PLAY_AREA_W - 1
+x1ok:
+        ld e,a
+        ld a,d
+        sub b                   ; primera = columna - margen
+        jr c,x0clip
+        cp PLAY_AREA_X
+        jr nc,x0ok
+x0clip:
+        ld a,PLAY_AREA_X
+x0ok:
+        ld d,a
+        ld a,e
+        sub d
+        ret c                   ; fuera de la zona de juego
+        inc a
+        ld e,a
+        push de
+        ; filas: d = primera, b = alto
+        ld a,(_protaY)
+        srl a                   ; fila del prota
+        ld d,a
+        add a,b
+        inc a
+        cp PLAY_AREA_Y + PLAY_AREA_H
+        jr c,y1ok
+        ld a,PLAY_AREA_Y + PLAY_AREA_H - 1
+y1ok:
+        ld e,a
+        ld a,d
+        sub b
+        jr c,y0clip
+        cp PLAY_AREA_Y
+        jr nc,y0ok
+y0clip:
+        ld a,PLAY_AREA_Y
+y0ok:
+        ld d,a
+        ld a,e
+        sub d
+        jr c,outside
+        inc a
+        ld b,a
+        ; hl = $5800 + primera fila * 32 + primera columna
+        ld l,d
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        pop de                  ; d = primera columna, e = ancho
+        ld a,l
+        or d                    ; l es multiplo de 32 y la columna < 32
+        ld l,a
+        ld a,h
+        or $58
+        ld h,a
+rows:
+        push hl
+        ld d,e
+cols:
+        ld (hl),c
+        inc hl
+        dec d
+        jr nz,cols
+        pop hl
+        ld a,l                  ; siguiente fila (+32)
+        add a,32
+        ld l,a
+        jr nc,sameRow
+        inc h
+sameRow:
+        djnz rows
+        ret
+outside:
+        pop de
+        ret
+done:
+        ENDP
+    END ASM
+
+    ' --- version anterior en Basic (unos 20000-25000 T-states por frame) ---
+    ' ' halo de 6x6 (el sprite de 2x2, 3x3 sin alinear, mas dos celdas alrededor: incluye el tile en el que se
+    ' ' apoya) con un borde a 0 alrededor (8x8): el borde borra el halo de la posicion anterior
+    ' ' celdas del prota desde su posicion actual (protaCol / protaLin siguen en la pantalla anterior al cambiar)
+    ' ' solo dentro de la zona de juego: con la resta sin signo, por la izquierda o arriba la celda pasa a
+    ' ' 254-255 y tambien queda fuera
+    ' dim spriteCol as ubyte = (protaX >> 1) - 3
+    ' dim spriteLin as ubyte = (protaY >> 1) - 3
+    ' dim haloI, haloJ, haloCol, haloLin as ubyte
+    ' for haloI = 0 to 7
+    '     haloCol = spriteCol + haloI
+    '     if cast(ubyte, haloCol - SKIP_WIDTH_SIZE) < screenWidth then
+    '         for haloJ = 0 to 7
+    '             haloLin = spriteLin + haloJ
+    '             if cast(ubyte, haloLin - SKIP_HEIGHT_SIZE) < screenHeight then
+    '                 if haloI = 0 or haloI = 7 or haloJ = 0 or haloJ = 7 then
+    '                     SetTileColor(haloCol, haloLin, 0)
+    '                 else
+    '                     SetTileColor(haloCol, haloLin, 6)
+    '                 end if
+    '             end if
+    '         next haloJ
+    '     end if
+    ' next haloI
+end sub
+#endif
+
 
 Sub drawSpriteWithColor(spriteId as ubyte, spriteX as ubyte, spriteY as ubyte, color as ubyte)
     #ifdef LIVES_MODE_GRAVEYARD

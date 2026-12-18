@@ -13,6 +13,7 @@ Const TEXT_BOSS as String = "BOSS!!"
 Const TEXT_CHANGER as String = "SWAP!"
 Const TEXT_SHIELD as String = "SHIELD!"
 Const TEXT_WEAPON as String = "WEAPON!"
+Const TEXT_PUZZLE as String = "LOST"
 Const TEXT_SHIELD_LOST as String = "NO SHIELD"
 
 ' Free length, less for lower memmory

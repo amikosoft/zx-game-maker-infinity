@@ -20,7 +20,7 @@ from PySide6.QtGui import QColor, QCursor, QImage, QKeySequence, QPainter, QPen,
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (QAbstractItemView, QMessageBox, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
                                QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTabWidget, QTableWidget, QTableWidgetItem,
-                               QTextEdit, QFileDialog, QSizePolicy, QVBoxLayout, QMenu, QWidget)
+                               QTextEdit, QFileDialog, QSizePolicy, QVBoxLayout, QMenu, QRadioButton, QWidget)
 
 from builder.GameAttributes import getGameAttribute
 from builder.PropertyCatalog import ENUM_VALUES, categoryOf, knownProperties
@@ -30,11 +30,14 @@ from builder.ScrImage import HEIGHT as SCR_H, WIDTH as SCR_W, loadScrRgb
 from builder.HudEditor import projectFontData, renderScreen
 from builder.ZXCharPicker import paintChar
 from configuration.project import formatSemver, getProjectVersion
+from builder.TileTypesDialog import TileTypesDialog
 from builder.TmxMap import EMPTY_TILE, FLIP_MASK, SCREEN_ATTRIBUTES, TILE, TmxError, TmxMap
 
 TEXTS = {
     "es": {
         "grid_size": "{cols} × {rows} pantallas",
+        "gamemap": "MAPA DEL JUEGO",
+        "gamemap_tip": "Mapa de habitaciones como lo dibuja el juego (gameMapXAdjustment, gameMapYAdjustment, gameMapSeparatedRooms).",
         "save_build": "GUARDAR Y COMPILAR",
         "other_prop": "Otra propiedad…",
         "confirm_sprite": "¿Borrar este sprite?",
@@ -44,6 +47,8 @@ TEXTS = {
         "stack": "Objetos en esta posición:",
         "cell_title": "Celda ({x}, {y})",
         "tab_objects": "Objetos", "tab_tiles": "Tiles",
+        "tile_types_btn": "CONFIGURAR TILES…", "tile_types_tip": "Qué hace cada tile (bloques de enemigos, puertas, items, daño...) y los atributos del juego de los tiles.",
+        "tile_types_applied": "Configuración de tiles aplicada.", "tile_types_missing": "El mapa no tiene el tileset «tiles».",
         "screen_props": "PROPIEDADES DE PANTALLA…", "screen_props_title": "Propiedades de la pantalla {n}",
         "screen_props_hint": "Atributos de la pantalla (música, oscuridad, jefe...). Se guardan en un objeto de atributos dentro de la pantalla.",
         "resize_btn": "TAMAÑO…", "resize_title": "Tamaño de la rejilla",
@@ -73,6 +78,7 @@ TEXTS = {
         "panel_none": "Pulsa un objeto para ver sus datos.",
         "screen_title": "Pantalla {n} · {title}",
         "object_title": "Objeto {name} · {kind}",
+        "maps_btn": "MAPAS…", "maps_tip": "Mapa completo o mapa del juego, con tamaño de la rejilla y exportar imagen.", "maps_title": "Mapas",
         "export_img": "EXPORTAR IMAGEN…", "export_img_tip": "Guarda el mapa completo en un PNG en alta resolución (sin trayectorias de enemigos ni objetos de propiedades).",
         "export_img_title": "Exportar el mapa a imagen", "exported_img": "Mapa exportado: {path} ({w}×{h}, escala ×{scale})",
         "export_img_error": "No se pudo guardar la imagen: {path}",
@@ -99,6 +105,8 @@ TEXTS = {
     },
     "en": {
         "grid_size": "{cols} × {rows} screens",
+        "gamemap": "GAME MAP",
+        "gamemap_tip": "Room map as the game draws it (gameMapXAdjustment, gameMapYAdjustment, gameMapSeparatedRooms).",
         "save_build": "SAVE AND BUILD",
         "other_prop": "Other property…",
         "confirm_sprite": "Delete this sprite?",
@@ -108,6 +116,8 @@ TEXTS = {
         "stack": "Objects at this position:",
         "cell_title": "Cell ({x}, {y})",
         "tab_objects": "Objects", "tab_tiles": "Tiles",
+        "tile_types_btn": "TILE SETTINGS…", "tile_types_tip": "What each tile does (enemy blocks, doors, items, damage...) and the game attributes about tiles.",
+        "tile_types_applied": "Tile settings applied.", "tile_types_missing": "The map has no «tiles» tileset.",
         "screen_props": "SCREEN PROPERTIES…", "screen_props_title": "Screen {n} properties",
         "screen_props_hint": "Screen attributes (music, darkness, boss...). Stored in an attributes object inside the screen.",
         "resize_btn": "SIZE…", "resize_title": "Grid size",
@@ -137,6 +147,7 @@ TEXTS = {
         "panel_none": "Click an object to see its data.",
         "screen_title": "Screen {n} · {title}",
         "object_title": "Object {name} · {kind}",
+        "maps_btn": "MAPS…", "maps_tip": "Full map or game map, with grid size and image export.", "maps_title": "Maps",
         "export_img": "EXPORT IMAGE…", "export_img_tip": "Saves the whole map as a high resolution PNG (no enemy paths or property objects).",
         "export_img_title": "Export the map to an image", "exported_img": "Map exported: {path} ({w}×{h}, scale ×{scale})",
         "export_img_error": "Could not save the image: {path}",
@@ -238,9 +249,13 @@ class MapCanvas(QWidget):
 
     GAP = 12                  # separacion entre pantallas en el mapa completo
 
-    def __init__(self, editor):
+    def __init__(self, editor, mapMode=None):
+        """mapMode: None = la pantalla que se edita; "overview" = mapa completo; "gamemap" = mapa del juego
+        (los dos viven en el popup de mapas, y pulsar una habitacion llama a onPick(key))."""
         super().__init__()
         self.editor = editor
+        self.mapMode = mapMode
+        self.onPick = None
         self.zoom = ZOOM
         self.layout = []      # mapa completo: (pantalla, x, y) en pixeles del lienzo
         self.setFixedSize(round(CHARS_W * TILE * ZOOM), round(CHARS_H * TILE * ZOOM))
@@ -250,7 +265,7 @@ class MapCanvas(QWidget):
         ed = self.editor
         if ed.tmx is None:
             return
-        if ed.overview:
+        if self.mapMode == "overview":
             xs, ys = ed.tmx.grid()
             cols, rows, gap = len(xs), len(ys), self.GAP
             zoom = max(0.05, min((width - gap * (cols + 1)) / (cols * CHARS_W * TILE),
@@ -290,19 +305,19 @@ class MapCanvas(QWidget):
         if ed.key is None:
             return
         pos = event.position()
-        if ed.overview:
-            key = self.screenAt(pos.x(), pos.y())
-            if key is not None:
-                ed.pickFromOverview(key)
+        if self.mapMode is not None:          # mapas del popup: pulsar una habitacion la edita
+            key = self.screenAt(pos.x(), pos.y()) if self.mapMode == "overview" else self.gameMapRoomAt(pos.x(), pos.y())
+            if key is not None and self.onPick is not None:
+                self.onPick(key)
             return
         ed.onPress(*self.toMap(pos.x(), pos.y()), event.button())
 
     def mouseMoveEvent(self, event):
-        if self.editor.key is not None and not self.editor.overview:
+        if self.mapMode is None and self.editor.key is not None:
             self.editor.onMove(*self.toMap(event.position().x(), event.position().y()))
 
     def mouseReleaseEvent(self, _event):
-        if self.editor.key is not None and not self.editor.overview:
+        if self.mapMode is None and self.editor.key is not None:
             self.editor.onRelease()
 
     def paintEvent(self, _event):
@@ -312,13 +327,53 @@ class MapCanvas(QWidget):
         if ed.tmx is None or ed.key is None:
             p.end()
             return
-        if ed.overview:
+        if self.mapMode == "gamemap":
+            self._paintGameMap(p)
+            p.end()
+            return
+        if self.mapMode == "overview":
             for key, x, y in self.layout:
                 self._paintScreen(p, key, x, y, self.zoom, grid=False)
                 self._paintNumber(p, key, x, y, current=(key == ed.key))
         else:
             self._paintScreen(p, ed.key, 0, 0, self.zoom, grid=ed.gridOn, selected=True)
         p.end()
+
+    def gameMapCells(self):
+        """Habitacion -> celda (columna, fila) del mapa del juego, como pathDraw de draw.bas:
+        una celda por pantalla, en gameMapXAdjustment/gameMapYAdjustment; con gameMapSeparatedRooms, paso 2."""
+        ed = self.editor
+        cols = len(ed.tmx.grid()[0])
+        step = 2 if getGameAttribute("gameMapSeparatedRooms", False, MAPS_FILE) in (True, "true", 1) else 1
+        adjX = int(getGameAttribute("gameMapXAdjustment", 14, MAPS_FILE))
+        adjY = int(getGameAttribute("gameMapYAdjustment", 10, MAPS_FILE))
+        cells = {}
+        for index, key in enumerate(ed.tmx.chunkKeys()):
+            cells[key] = (adjX + (index % cols) * step, adjY + (index // cols) * step)
+        return cells
+
+    def gameMapRoomAt(self, px, py):
+        cell = TILE * self.zoom
+        col, row = int(px // cell), int(py // cell)
+        for key, (x, y) in self.gameMapCells().items():
+            if (x, y) == (col, row):
+                return key
+        return None
+
+    def _paintGameMap(self, p):
+        ed, c = self.editor, colors()
+        cell = TILE * self.zoom
+        mark = str(getGameAttribute("gameMapCurrentChar", "X", MAPS_FILE))[:1] or "X"
+        background = ed.gameMapBackground()
+        if background is not None:
+            p.drawImage(QRectF(0, 0, CHARS_W * cell, CHARS_H * cell), background)
+        for key, (x, y) in self.gameMapCells().items():
+            rect = QRectF(x * cell, y * cell, cell, cell)
+            current = key == ed.key
+            p.fillRect(rect, QColor(c["accent"]) if current else QColor("#3a3a3a"))
+            p.setPen(QColor("#000000"))
+            if current:
+                p.drawText(rect, Qt.AlignmentFlag.AlignCenter, mark)
 
     def _paintScreen(self, p, key, ox, oy, z, grid, selected=False):
         ed, tmx, c = self.editor, self.editor.tmx, colors()
@@ -680,6 +735,74 @@ class ScreenPropsDialog(QDialog):
         editor.afterChange(editor.texts["applied"])
 
 
+class MapsDialog(QDialog):
+    """Popup de mapas: el mapa completo o el mapa del juego (dos opciones), con tamano de la rejilla
+    y exportar imagen. Pulsar una habitacion la abre para editarla y cierra el popup."""
+
+    def __init__(self, editor):
+        super().__init__(editor)
+        self.editor = editor
+        t = editor.texts
+        self.setWindowTitle(t["maps_title"])
+        self.resize(940, 780)
+        layout = QVBoxLayout(self)
+
+        options = QHBoxLayout()
+        self.overviewRadio = QRadioButton(t["overview"])
+        self.overviewRadio.setToolTip(t["overview_tip"])
+        self.gameMapRadio = QRadioButton(t["gamemap"])
+        self.gameMapRadio.setToolTip(t["gamemap_tip"])
+        group = QButtonGroup(self)
+        group.addButton(self.overviewRadio)
+        group.addButton(self.gameMapRadio)
+        options.addWidget(self.overviewRadio)
+        options.addWidget(self.gameMapRadio)
+        options.addStretch(1)
+        layout.addLayout(options)
+
+        self.canvas = MapCanvas(editor, "overview")
+        self.canvas.onPick = self.pick
+        self.scroll = FitScrollArea(self.canvas.fit)
+        self.scroll.setWidget(self.canvas)
+        self.scroll.setWidgetResizable(False)
+        self.scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(self.scroll, 1)
+
+        actions = QHBoxLayout()
+        self.sizeBtn = button(t["resize_btn"], None, self.changeSize)
+        self.sizeBtn.setEnabled(not editor.readOnly)        # cambiar el tamano es editar: en solo lectura no
+        self.exportBtn = button(t["export_img"], None, editor.exportImage)
+        self.exportBtn.setToolTip(t["export_img_tip"])
+        actions.addWidget(self.sizeBtn)
+        actions.addWidget(self.exportBtn)
+        actions.addStretch(1)
+        close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        close.rejected.connect(self.reject)
+        actions.addWidget(close)
+        layout.addLayout(actions)
+
+        self.overviewRadio.toggled.connect(lambda on: self.setMode("overview") if on else None)
+        self.gameMapRadio.toggled.connect(lambda on: self.setMode("gamemap") if on else None)
+        self.overviewRadio.setChecked(True)
+
+    def setMode(self, mode):
+        self.canvas.mapMode = mode
+        self.canvas.fit(*self.viewport())
+        self.canvas.update()
+
+    def viewport(self):
+        return self.scroll.viewport().width(), self.scroll.viewport().height()
+
+    def pick(self, key):
+        self.editor.setScreen(key)
+        self.accept()
+
+    def changeSize(self):
+        self.editor.resizeGrid()             # confirma y aplica; el mapa de esta ventana se ajusta de nuevo
+        self.canvas.fit(*self.viewport())
+        self.canvas.update()
+
+
 class MapEditor(EditorPage):
     def __init__(self, app, parent=None):
         self.lang = "es" if app.current_lang == "Spanish" else "en"
@@ -697,7 +820,6 @@ class MapEditor(EditorPage):
         self.selectedGid = {"tiles": None, "objects": None}
         self.stroke = None
         self.gridOn = True
-        self.overview = False
         self._viewport = (760, 700)
         self._images = {}
         self._backgrounds = {}
@@ -733,13 +855,9 @@ class MapEditor(EditorPage):
         gridCheck.setToolTip(self.texts["grid_tip"])
         gridCheck.toggled.connect(self.setGrid)
         self.headerLayout.addWidget(gridCheck)
-        self.overviewBox = QCheckBox(self.texts["overview"])
-        self.overviewBox.setToolTip(self.texts["overview_tip"])
-        self.overviewBox.toggled.connect(self.setOverview)
-        self.headerLayout.addWidget(self.overviewBox)
-        exportBtn = button(self.texts["export_img"], None, self.exportImage)
-        exportBtn.setToolTip(self.texts["export_img_tip"])
-        self.headerLayout.addWidget(exportBtn)
+        mapsBtn = button(self.texts["maps_btn"], None, self.openMaps)
+        mapsBtn.setToolTip(self.texts["maps_tip"])
+        self.headerLayout.addWidget(mapsBtn)
         self.lockBtn = button("", None, self.toggleReadOnly)
         self.headerLayout.addWidget(self.lockBtn)
 
@@ -800,7 +918,7 @@ class MapEditor(EditorPage):
         """Bloquea o desbloquea la edicion: botones, campos de propiedades y la insignia de cabecera."""
         self.readOnly = on
         t = self.texts
-        for btn in [self.resizeBtn, self.addPropBtn, self.removePropBtn, self.applyBtn, self.deleteBtn]:
+        for btn in [self.addPropBtn, self.removePropBtn, self.applyBtn, self.deleteBtn]:
             btn.setEnabled(not on)
         for widget in (self.nameEdit, self.xSpin, self.ySpin):
             widget.setReadOnly(on)
@@ -855,8 +973,6 @@ class MapEditor(EditorPage):
         self.screenCombo.currentIndexChanged.connect(self.onScreenPicked)   # se coloca en la barra inferior
         self.gridLabel = label("", "muted")
         layout.addWidget(self.gridLabel)
-        self.resizeBtn = button(self.texts["resize_btn"], None, self.resizeGrid)
-        layout.addWidget(self.resizeBtn)
         return container
 
     def _paletteTab(self):
@@ -881,6 +997,10 @@ class MapEditor(EditorPage):
         layout.addWidget(scroll)
         self.helpLabel = label("", "muted", wrap=True)
         layout.addWidget(self.helpLabel)
+        # solo en la pestaña Tiles (ver onTabChanged)
+        self.tileTypesBtn = button(self.texts["tile_types_btn"], None, self.openTileTypes,
+                                   tooltip=self.texts["tile_types_tip"])
+        layout.addWidget(self.tileTypesBtn)
         return tab
 
     def onTabChanged(self, index):
@@ -892,6 +1012,7 @@ class MapEditor(EditorPage):
         self.mode = "objects" if index == 0 else "tiles"
         self.pageLayouts[index].insertWidget(0, self.paletteBox)   # arriba: debajo queda el estiramiento
         self.paletteBox.show()
+        self.tileTypesBtn.setVisible(index == 1)
         self.fillSets(OBJECT_SET_NAMES if index == 0 else TILE_SET_NAMES)
         if not self.fitsTab(self.target):
             self.target = None               # el objeto seleccionado no es de esta pestaña
@@ -1003,25 +1124,35 @@ class MapEditor(EditorPage):
         cellW, cellH = max(w for w, _h in sizes) * TILE, max(h for _w, h in sizes) * TILE
         width, height = len(xs) * cellW, len(ys) * cellH
         loading = self.loadingScreen()
+        gameMap = self._scrImage(["gamemap"])          # mapa in game (gamemap.scr): si existe, a la derecha
         name, version = str(getGameAttribute("gameName", "", MAPS_FILE) or ""), \
             "v" + formatSemver(getProjectVersion())
-        # cabecera: pantalla de carga a la izquierda y nombre y version a la derecha (letra a doble tamano)
+        # cabecera: pantalla de carga a la izquierda, nombre y version centrados (letra a doble tamano)
+        # y mapa in game a la derecha
         margin = TILE
         textW = max(len(name), len(version)) * TILE * 2
-        headerH = (SCR_H if loading is not None else TILE * 6) + margin
-        width = max(width, (SCR_W if loading is not None else 0) + margin + textW)
+        leftW = SCR_W if loading is not None else 0
+        rightW = SCR_W if gameMap is not None else 0
+        headerH = (SCR_H if (loading is not None or gameMap is not None) else TILE * 6) + margin
+        width = max(width, leftW + (margin if leftW else 0) + textW + (margin if rightW else 0) + rightW)
         scale = max(1, min(4, 16000 // max(width, height + headerH)))   # limite razonable de tamano
         image = QImage(width * scale, (height + headerH) * scale, QImage.Format.Format_RGB32)
         image.fill(QColor("#000000"))
         p = QPainter(image)
         if loading is not None:
             p.drawImage(QRectF(0, 0, SCR_W * scale, SCR_H * scale), loading)
+        if gameMap is not None:
+            p.drawImage(QRectF((width - SCR_W) * scale, 0, SCR_W * scale, SCR_H * scale), gameMap)
+        # el texto se centra en el hueco que queda entre las dos pantallas
+        freeLeft = leftW + (margin if leftW else 0)
+        freeRight = width - rightW - (margin if rightW else 0)
+        centerX = (freeLeft + freeRight) / 2 * scale
         char = TILE * 2 * scale
         blockH = char * (2 if name else 1) + (TILE * scale if name else 0)
         y = ((headerH - margin) * scale - blockH) // 2
         fontData = projectFontData()
         for text in ([name] if name else []) + [version]:
-            x = width * scale - len(text) * char
+            x = int(centerX - len(text) * char / 2)
             for i, ch in enumerate(text):
                 code = ord(ch) if 32 <= ord(ch) <= 127 else ord("?")
                 paintChar(p, QRect(x + i * char, y, char, char), code, fontData,
@@ -1037,6 +1168,13 @@ class MapEditor(EditorPage):
             error(self, t["title"], t["export_img_error"].format(path=path))
             return
         self.setStatus(t["exported_img"].format(path=path, w=image.width(), h=image.height(), scale=scale), "ok")
+
+    def openTileTypes(self):
+        ts = self._tileset("tiles")
+        if ts is None:
+            error(self, self.texts["title"], self.texts["tile_types_missing"])
+            return
+        TileTypesDialog(self, ts, self.image(ts)).exec()
 
     def openScreenProps(self):
         if self.key is not None:
@@ -1058,15 +1196,10 @@ class MapEditor(EditorPage):
         self._viewport = (width, height)
         self.canvas.fit(width, height)
 
-    def setOverview(self, on):
-        self.overview = on
-        self.canvas.fit(*self._viewport)
-        self.canvas.update()
-
-    def pickFromOverview(self, key):
-        """Pulsar una pantalla en el mapa completo la abre para editarla."""
-        self.overviewBox.setChecked(False)
-        self.setScreen(key)
+    def openMaps(self):
+        """Popup con los dos mapas (completo y del juego), el tamano de la rejilla y exportar imagen."""
+        if self.tmx is not None and self.key is not None:
+            MapsDialog(self).exec()
 
     def resizeGrid(self):
         """Popup para fijar el numero de columnas y filas; se confirma antes de aplicar."""
@@ -1165,8 +1298,8 @@ class MapEditor(EditorPage):
     @property
     def skip(self):
         """Caracteres que se desplaza la zona de juego (layoutSkipWidth, layoutSkipHeight)."""
-        sw = self.tmx.mapProperty("layoutSkipWidth", 0)
-        sh = self.tmx.mapProperty("layoutSkipHeight", 0)
+        sw = getGameAttribute("layoutSkipWidth", 0, MAPS_FILE)     # gameAttributes.json del proyecto manda sobre maps.tmx
+        sh = getGameAttribute("layoutSkipHeight", 0, MAPS_FILE)
         return (sw if isinstance(sw, int) and sw > 0 else 0, sh if isinstance(sh, int) and sh > 0 else 0)
 
     def background(self, key):
@@ -1174,8 +1307,15 @@ class MapEditor(EditorPage):
         attrs = self.tmx.screenAttributes(key)
         wantsHud2 = attrs is not None and any(p.get("name") == "hud2" and p.get("value") == "true"
                                               for p in self.tmx.properties(attrs))
+        return self._scrImage((["hud2"] if wantsHud2 else []) + ["hud"])
+
+    def gameMapBackground(self):
+        """Fondo del mapa del juego: gamemap.scr, y si no existe hud.scr (como el juego y el editor del HUD)."""
+        return self._scrImage(["gamemap", "hud"])
+
+    def _scrImage(self, names):
+        """Primer .scr (o sus variantes _<idioma>) que exista de la lista de nombres, como imagen; None si no hay."""
         lang = str(getGameAttribute("gameLanguage", "en", MAPS_FILE)).lower()
-        names = (["hud2"] if wantsHud2 else []) + ["hud"]
         for name in names:
             for candidate in (name + "_" + lang, name):
                 path = os.path.join(SCREENS_FOLDER, candidate + ".scr")
@@ -1705,11 +1845,7 @@ class MapEditor(EditorPage):
         if not self.inside(col, row):
             return                     # fuera de la zona de juego (fondo del HUD): no se edita
         if self.mode == "tiles":
-            hit = self.hitObject(mx, my)
-            if hit is not None and hit.get("type") == "text" and button == Qt.MouseButton.LeftButton:
-                self.startDrag(hit, mx, my)     # un texto se mueve; en el resto de celdas se pinta
-                return
-            self.selectCell(mx, my)
+            self.selectCell(mx, my)            # muestra las propiedades de la celda (texto, si lo tiene)
             gid = self.selectedGid["tiles"] if button == Qt.MouseButton.LeftButton else \
                 (EMPTY_TILE if button == Qt.MouseButton.RightButton else None)
             if gid is None:

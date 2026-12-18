@@ -74,7 +74,7 @@ class SizesGetter:
         sizes.INSTRUCTIONS_SCREEN = self.__getOutputFileSize("instructions.scr.zx0") if screenExists("instructions") or screenExists("instructions_" + self.gameLanguage) else 0
         sizes.LEVELCOMPLETE_SCREEN = self.__getOutputFileSize("levelcomplete.scr.zx0")
         sizes.HUD2_SCREEN = self.__getOutputFileSize("hud2.scr.zx0") if screenExists("hud2") or screenExists("hud2_" + self.gameLanguage) else 0
-        sizes.ADVENTURETEXTS_SCREEN = self.__getOutputFileSize("adventuretexts.scr.zx0") if screenExists("adventuretexts") or screenExists("adventuretexts_" + self.gameLanguage) else 0
+        sizes.ADVENTURETEXTS_SCREEN = self.__getOutputFileSize("adventuretexts.scr.zx0")
             
         return sizes
     

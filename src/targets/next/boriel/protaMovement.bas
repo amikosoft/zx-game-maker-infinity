@@ -300,9 +300,9 @@ Sub playStepSound()
         #endif
     #endif
     If enemiesFrame band 2 Then
-        BEEP 0.003, SOUND_STEPS_TONE + 5
+        nextSfx(SOUND_STEPS_AY_ALT, 9)
     Else
-        BEEP 0.003, SOUND_STEPS_TONE
+        nextSfx(SOUND_STEPS_AY, 9)
     End If
 end sub
 #endif
@@ -578,7 +578,7 @@ End Sub
                 #ifdef ADVENTURE_TEXTS_SOUND
                     dim nextChar as ubyte = textToDisplay(textId, (fila*15)+letra)
 
-                    if nextChar <> 32 then BEEP .05, 8
+                    if nextChar <> 32 then nextSfx(263, 13)
 
                     #ifdef CUSTOM_FONT_ENABLED
                         SetBank(gameBank)
@@ -955,12 +955,11 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 #ifdef GLIDER_COUNTER
                     gliderFuel = GLIDER_FUEL
                 #endif
-                printHud()
                 clearGliderObject
                 #ifdef GLIDER_TILE_RANGE
                     removeTileRangeFromScreen(GLIDER_TILE, GLIDER_TILE_END)
                 #endif
-                BeepFX_Play(6)
+                itemPickup()
                 Return tile
             #endif
         #endif
@@ -981,7 +980,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         mapDraw(0)
                     end if
                 #endif
-                BeepFX_Play(6)
+                itemPickup()
                 Return tile
         #endif
         #ifdef WEAPON_ENABLED
@@ -995,10 +994,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 #ifdef WEAPON_TILE_RANGE
                     removeTileRangeFromScreen(WEAPON_TILE, WEAPON_TILE_END)
                 #endif
-                #ifndef SWORD_COMBINED
-                    printHud() ' el tile del arma en el HUD
-                #endif
-                BeepFX_Play(6)
+                itemPickup()
                 #ifdef HUD_SHOW_WEAPON_MESSAGE
                     printMessage(MSG_WEAPON, HUD_MESSAGE_GOOD_ATTR)
                 #endif
@@ -1011,12 +1007,11 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 ' escudo: aspecto del segundo personaje y energia al maximo (si ya lo tenia, lo recarga)
                 protaCharacter = 1
                 currentEnergy = INITIAL_ENERGY
-                printHud()
                 clearShieldObject
                 #ifdef SHIELD_TILE_RANGE
                     removeTileRangeFromScreen(SHIELD_TILE, SHIELD_TILE_END)
                 #endif
-                BeepFX_Play(6)
+                itemPickup()
                 #ifdef HUD_SHOW_SHIELD_MESSAGE
                     printMessage(MSG_SHIELD, HUD_MESSAGE_SHIELD_ATTR)
                 #endif
@@ -1035,7 +1030,6 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     currentLife = currentLife + LIFE_AMOUNT
                 #endif
                 
-                printHud()
                 
                 #ifdef MESSAGES_ENABLED
                     #ifdef HUD_SHOW_LIVES_MESSAGE
@@ -1048,14 +1042,13 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     removeTileRangeFromScreen(LIFE_TILE, LIFE_TILE_END)
                 #endif
             
-                BeepFX_Play(6)
+                itemPickup()
                 Return tile
         #endif
         #ifdef AMMO_ENABLED
             #ifndef COINS_FOR_AMMO_ENABLED
                 Elseif IS_AMMO_TILE(tile) Then
                     currentAmmo = currentAmmo + AMMO_INCREMENT
-                    printHud()
                     
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_AMMO_MESSAGE
@@ -1068,7 +1061,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         removeTileRangeFromScreen(AMMO_TILE, AMMO_TILE_END)
                     #endif
                     
-                    BeepFX_Play(6)
+                    itemPickup()
                     Return tile
             #endif
         #endif
@@ -1080,7 +1073,6 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         ammoLevel = ammoLevel + 1
                         currentBulletDistance = currentBulletDistance + BULLET_DISTANCE_PART
                     end if
-                    printHud()
 
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_AMMO_MESSAGE
@@ -1093,7 +1085,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         removeTileRangeFromScreen(AMMO_TILE, AMMO_TILE_END)
                     #endif
 
-                    BeepFX_Play(6)
+                    itemPickup()
                     Return tile
             #endif
         #endif
@@ -1117,7 +1109,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 ' solo al pulsar: manteniendo la tecla no vuelve a cambiar (changerHeld baja 1 por vuelta)
                 if not changerHeld then
                     protaCharacter = 1 - protaCharacter ' alterna entre los dos protagonistas
-                    BEEP 0.01, 14
+                    nextSfx(186, 21)
                     #ifdef HUD_SHOW_CHANGER_MESSAGE
                         printMessage(MSG_CHANGER, HUD_MESSAGE_BAD_ATTR)
                     #endif
@@ -1145,7 +1137,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                             if getScreenAttribute(SCREEN_SPRITES_ALTERNATIVE) then spritesAlt = 1
                         #endif
                     #endif
-                    BEEP 0.01, 14
+                    nextSfx(186, 21)
                     mapDraw(0)
                     isActionPerformed = tile
                     invincible = 2
@@ -1182,13 +1174,15 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         ' While GetKeyScanCode(): Wend
                         waitForReleaseKey()
                         currentKey = GetKey
-                        Print AT 12, 14 + i; chr(currentKey)
+                        Print AT HUD_CODE_Y, HUD_CODE_X + i; chr(currentKey)   ' posicion del editor del HUD
                         'beep .05, 8
                         
                         If currentKey <> currentScreenPass(i) Then
                         isPasswordCorrect = 0
                         End If
                     Next i
+                    Print AT HUD_CODE_Y, HUD_CODE_X; "    "     ' borra lo escrito (puede estar fuera de la zona de juego)
+                    isActionPerformed = tile   ' fire se ha usado para el codigo: que no dispare (fireKey)
                     
                     if isPasswordCorrect then
                         #ifdef CODE_REMOVES_ENEMY_BLOCKS
@@ -1242,7 +1236,10 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     #ifdef TELEPORT_ANIMATION
                         for color=1 to 7
                             #ifdef TELEPORT_SOUND
-                                BEEP 0.01, color
+                                nextSfx(414 - 19 * Cast(UInteger, color), 17)   ' ~nota color
+                                asm
+                                    halt                ; el AY no espera como el beeper: un fotograma por color
+                                end asm
                             #endif
                             mapColor(7-color)
                         next color
@@ -1287,12 +1284,11 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
 
                         protaCharacter = 1
                         currentEnergy = INITIAL_ENERGY
-                        printHud()
                         #ifdef HUD_SHOW_SHIELD_MESSAGE
                             printMessage(MSG_SHIELD, HUD_MESSAGE_SHIELD_ATTR)
                         #endif
 
-                        BeepFX_Play(6)
+                        itemPickup()
                     else
                         #ifdef MESSAGES_ENABLED
                             printMessage(MSG_COINS_FOR_SHIELD, HUD_MESSAGE_BAD_ATTR)
@@ -1308,13 +1304,10 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     if protaCoins >= COINS_FOR_WEAPON_AMOUNT then
                         protaCoins = protaCoins - COINS_FOR_WEAPON_AMOUNT
                         hasWeapon = 1
-                        #ifndef SWORD_COMBINED
-                            printHud()
-                        #endif
                         #ifdef HUD_SHOW_WEAPON_MESSAGE
                             printMessage(MSG_WEAPON, HUD_MESSAGE_GOOD_ATTR)
                         #endif
-                        BeepFX_Play(6)
+                        itemPickup()
                     else
                         #ifdef MESSAGES_ENABLED
                             printMessage(MSG_COINS_FOR_WEAPON, HUD_MESSAGE_BAD_ATTR)
@@ -1333,8 +1326,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         #ifdef GLIDER_COUNTER
                             gliderFuel = GLIDER_FUEL
                         #endif
-                        printHud()
-                        BeepFX_Play(6)
+                        itemPickup()
                     else
                         #ifdef MESSAGES_ENABLED
                             printMessage(MSG_COINS_FOR_GLIDER, HUD_MESSAGE_BAD_ATTR)
@@ -1357,7 +1349,6 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     #else
                         currentAmmo = currentAmmo + AMMO_INCREMENT
                     #endif
-                    printHud()
                     
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_AMMO_MESSAGE
@@ -1365,7 +1356,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         #endif
                     #endif
                     
-                    BeepFX_Play(6)
+                    itemPickup()
                 else
                     ' printMessage(MSG_AMMO_COINS, HUD_MESSAGE_BAD_ATTR)
                     #ifdef MESSAGES_ENABLED
@@ -1394,7 +1385,6 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         end if
                     #endif
                     
-                    printHud()
                     
                     #ifdef MESSAGES_ENABLED
                         #ifdef HUD_SHOW_LIVES_MESSAGE
@@ -1402,7 +1392,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                         #endif
                     #endif
                 
-                    BeepFX_Play(6)        
+                    itemPickup()
                 else
                     #ifdef MESSAGES_ENABLED
                         printMessage(MSG_COINS_FOR_LIVES, HUD_MESSAGE_BAD_ATTR)

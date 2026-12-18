@@ -436,6 +436,12 @@ sub printHud()
     #endif
 end sub
 
+' item recogido o comprado: repinta el HUD (arma, linterna, planeador, vidas, municion...) y suena
+sub itemPickup()
+    printHud()
+    BeepFX_Play(6)
+end sub
+
 #ifdef SCREEN_TITLES_ENABLED
     ' Titulo de la pantalla actual (hudShowScreenTitle): esta en el banco de textos, SCREEN_TITLE_LENGTH
     ' bytes por pantalla rellenos con espacios. Se lee cada caracter con el banco de textos puesto y se

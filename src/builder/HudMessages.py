@@ -23,6 +23,7 @@ HUD_MESSAGES = [
     ("AMMO", "TEXT_AMMO", "AMMO!"),
     ("CHANGER", "TEXT_CHANGER", "CHANGE!"),
     ("CODE", "TEXT_CODE", "CODE:"),
+    ("PUZZLE", "TEXT_PUZZLE", "LOST"),
 ]
 
 # propiedades del proyecto que activan cada mensaje (todas deben estar activas). Sin entrada o vacia:
@@ -44,4 +45,5 @@ MESSAGE_PROPERTIES = {
     "AMMO": ("hudShowAmmoMessage",),
     "CHANGER": ("hudShowChangerMessage",),
     "CODE": ("hudShowDoorCodeMessage",),
+    "PUZZLE": ("hudShowPuzzleMessage",),
 }

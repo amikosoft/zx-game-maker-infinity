@@ -66,7 +66,12 @@ sub pauseUntilPressFire()
 End Sub
 
 function tileAttrSet(tile as ubyte) as ubyte
-    if SCREEN_LOOKS_DARK then return darkAttrSet(tile)
+    #ifdef LANTERN_HALO
+        ' modo halo: negra aunque se lleve la linterna (solo da el halo alrededor del prota)
+        if screenIsDark then return 0
+    #else
+        if SCREEN_LOOKS_DARK then return darkAttrSet(tile)
+    #endif
     return attrSet(tile)
 end function
 
@@ -356,6 +361,12 @@ sub printHud()
     #endif
 end sub
 
+' item recogido o comprado: repinta el HUD (arma, linterna, planeador, vidas, municion...) y suena
+sub itemPickup()
+    printHud()
+    BeepFX_Play(6)
+end sub
+
 #ifdef SCREEN_TITLES_ENABLED
     ' Titulo de la pantalla actual (hudShowScreenTitle): esta en el banco de textos, SCREEN_TITLE_LENGTH
     ' bytes por pantalla rellenos con espacios. Se lee cada caracter con el banco de textos puesto y se
@@ -416,23 +427,31 @@ function allEnemiesKilled() as ubyte
     return 1
 end function
 
-Function attrWithBackground(attr As Ubyte) As Ubyte
-    #ifdef SCREEN_ATTRIBUTES
-        #ifdef SCREEN_BACKGROUND_ENABLED
-            Dim backgroundAttr as ubyte = currentScreenBackground
-        #else
-            Dim backgroundAttr as ubyte = BACKGROUND_ATTRIBUTE
-        #endif
-    #else
-        Dim backgroundAttr as ubyte = BACKGROUND_ATTRIBUTE
+' Atributo del fondo de las celdas vacias: el de la pantalla (atributo background) o BACKGROUND_ATTRIBUTE.
+' Con lanternHalo, 0 en las pantallas oscuras (negras aunque se lleve la linterna: solo da el halo)
+Function backgroundAttr() As Ubyte
+    #ifdef LANTERN_HALO
+        if screenIsDark then return 0
     #endif
+    #ifdef SCREEN_BACKGROUND_ENABLED
+        return currentScreenBackground
+    #else
+        return BACKGROUND_ATTRIBUTE
+    #endif
+End Function
+
+Function attrWithBackground(attr As Ubyte) As Ubyte
+    #ifdef LANTERN_HALO
+        if screenIsDark then return 0   ' modo halo: negra aunque se lleve la linterna (solo da el halo)
+    #endif
+    Dim bgAttr as ubyte = backgroundAttr()
 
     ' Si el tile tiene papel propio, o el fondo no tiene papel, se respeta el atributo del tile
-    if (attr bAnd 56) or not (backgroundAttr bAnd 56) Then return attr
+    if (attr bAnd 56) or not (bgAttr bAnd 56) Then return attr
 
     ' Papel y brillo del fondo (bits 3-6) + tinta y parpadeo del tile (bits 0-2 y 7).
     ' Equivale a (papel*8) + tinta + brillo*64 + parpadeo*128, sin divisiones ni multiplicaciones.
-    Return (backgroundAttr bAnd 120) bOr (attr bAnd 135)
+    Return (bgAttr bAnd 120) bOr (attr bAnd 135)
 End Function
 
 Function tileAttrWithBackground(tile As Ubyte) As Ubyte
@@ -583,39 +602,87 @@ end function
 #ifdef TILE_RANGES
 ' Borra de la pantalla todos los tiles entre firstTile y lastTile (ambos incluidos)
 sub removeTileRangeFromScreen(firstTile as ubyte, lastTile as ubyte)
-    for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
-        for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
-            dim rangeTile as ubyte = GetTile(tmpX, tmpY)
-            if rangeTile >= firstTile and rangeTile <= lastTile then
 #else
 sub removeTilesFromScreen(tile as ubyte)
-    for tmpX = SKIP_WIDTH_SIZE to SKIP_WIDTH_SIZE + screenWidth - 1
-        for tmpY = SKIP_HEIGHT_SIZE to SKIP_HEIGHT_SIZE + screenHeight - 1
-            if GetTile(tmpX, tmpY) = tile then
 #endif
-                #ifdef SCREEN_ATTRIBUTES
-                    #ifdef SCREEN_TILE_ENABLED
-                        #ifdef SCREEN_BACKGROUND_ENABLED
-                            SetTileChecked(currentTileBackground, currentScreenBackground, tmpX, tmpY)
-                        #else
-                            SetTileChecked(currentTileBackground, BACKGROUND_ATTRIBUTE, tmpX, tmpY)
-                        #endif
-                    #else
-                        #ifdef SCREEN_BACKGROUND_ENABLED
-                            SetTileChecked(0, currentScreenBackground, tmpX, tmpY)
-                        #else
-                            SetTileChecked(0, BACKGROUND_ATTRIBUTE, tmpX, tmpY)
-                        #endif
-                    #endif
-                #else
-                    SetTileChecked(0, BACKGROUND_ATTRIBUTE, tmpX, tmpY)
-                #endif
-                #ifdef ARCADE_MODE
-                    clearMapCell(tmpX, tmpY) ' no hay estado guardado: que no vuelva a salir al repintar
-                #endif
-            end if
-        next tmpY
-    next tmpX
+    ' asm: recorre TILE_MAP por filas en la zona de juego y en cada celda del rango pinta el fondo
+    ' (SET_TILE_CHECKED, como SetTileChecked). En arcade borra tambien la celda del mapa descomprimido
+    ' (clearMapCell): su indice avanza con el recorrido. Parametros en (ix+5) / (ix+7)
+    ASM
+        PROC
+        LOCAL rows, cols, nextCell, sameH, smcFirst, smcCount, smcTile, smcAttr
+        ld a,(ix+5)
+        ld (smcFirst+1),a
+#ifdef TILE_RANGES
+        ld b,a
+        ld a,(ix+7)
+        sub b
+        inc a                   ; numero de tiles del rango
+#else
+        ld a,1
+#endif
+        ld (smcCount+1),a
+#ifdef SCREEN_TILE_ENABLED
+        ld a,(_currentTileBackground)
+        ld (smcTile+1),a
+#endif
+        call _backgroundAttr
+        ld (smcAttr+1),a
+#ifdef ARCADE_MODE
+        ld bc,(_decompressedMap + 2)    ; bc = celda del mapa descomprimido (arrayBasePtr)
+#endif
+        ld hl,TILE_MAP + PLAY_AREA_Y * 32 + PLAY_AREA_X
+        ld d,PLAY_AREA_Y
+rows:
+        ld e,PLAY_AREA_X
+cols:
+        ld a,(hl)
+smcFirst:
+        sub 0
+smcCount:
+        cp 1
+        jr nc,nextCell          ; fuera del rango
+        push hl
+        push de
+#ifdef ARCADE_MODE
+        xor a
+        ld (bc),a               ; clearMapCell: que no vuelva a salir al repintar
+        push bc
+#endif
+        ld l,d                  ; l = y, de = x (d = 0, h = 0 para SET_TILE_CHECKED)
+        ld h,0
+        ld d,h
+smcAttr:
+        ld c,0
+smcTile:
+        ld a,0
+        call SET_TILE_CHECKED
+#ifdef ARCADE_MODE
+        pop bc
+#endif
+        pop de
+        pop hl
+nextCell:
+#ifdef ARCADE_MODE
+        inc bc
+#endif
+        inc hl
+        inc e
+        ld a,e
+        cp PLAY_AREA_X + PLAY_AREA_W
+        jr nz,cols
+        ld a,l                  ; hl += 32 - ancho: principio de la fila siguiente
+        add a,32 - PLAY_AREA_W
+        ld l,a
+        jr nc,sameH
+        inc h
+sameH:
+        inc d
+        ld a,d
+        cp PLAY_AREA_Y + PLAY_AREA_H
+        jr nz,rows
+        ENDP
+    END ASM
 end sub
 
 #ifdef ARCADE_MODE

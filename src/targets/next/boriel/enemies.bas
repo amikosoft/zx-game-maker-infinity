@@ -429,7 +429,7 @@ Sub moveEnemies()
                         enemyLinBucle = enemyLinIniBucle
 
                         #ifdef ENEMIES_SOUND
-                            BEEP .01, 4
+                            nextSfx(332, 21)
                         #endif
                     End If
                 #endif
@@ -463,7 +463,7 @@ Sub moveEnemies()
 
                         #ifdef ENEMIES_SOUND
                             if horizontalDirectionBucle or verticalDirectionBucle then
-                                BEEP .01, 4
+                                nextSfx(332, 21)
                             end if
                         #endif
                     Elseif enemyLinBucle >= PLAYER_BOUNDS_BOTTOM or enemyLinBucle < PLAYER_BOUNDS_TOP or enemyColBucle >= PLAYER_BOUNDS_RIGHT or enemyColBucle <= PLAYER_BOUNDS_LEFT Then

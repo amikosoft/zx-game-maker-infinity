@@ -93,6 +93,7 @@ keyboardEnabled = False
 
 breakableTile = 0
 unlockableTile = 0
+appearTile = 0     # tiles solidos que aparecen al completar la pantalla (al reves que unlockable)
 teleportTile = 0
 switcherTile = 0
 changerTile = 0
@@ -117,7 +118,7 @@ gameViewSideDefault = "side"
 invincibleItem = 0
 
 # tipos que admiten rango: un tile <tipo>_end cierra el rango <tipo>..<tipo>_end (igual que key/key_end)
-RANGE_TYPES = ['life', 'coin', 'shield', 'weapon', 'keyboard', 'changer', 'ammo', 'unlockable', 'terrain_wall_glue', 'key2', 'door2', 'lantern', 'glider']
+RANGE_TYPES = ['life', 'coin', 'shield', 'weapon', 'keyboard', 'changer', 'ammo', 'unlockable', 'terrain_wall_glue', 'key2', 'door2', 'lantern', 'glider', 'appear']
 
 # respawn: el item vuelve a aparecer al entrar en la pantalla. Un item con respawn no guarda estado por
 # pantalla (ni byte en screenObjects). Propiedades del mapa respawnKey, respawnLife... (la linterna por defecto si)
@@ -145,6 +146,8 @@ for tileset in data['tilesets']:
                 breakableTile = tile['id']
             if tile['type'] == 'unlockable':
                 unlockableTile = tile['id']
+            if tile['type'] == 'appear':
+                appearTile = tile['id']
             if tile['type'] == 'teleport':
                 teleportTile = tile['id']
             if tile['type'] == 'switcher':
@@ -243,7 +246,8 @@ tileRangesEnabled = any(tileRangeEnd(name, start) is not None for name, start in
     ('life', lifeTile), ('coin', coinTile), ('shield', shieldTile), ('weapon', weaponTile),
     ('keyboard', keyboardTile), ('changer', changerTile), ('ammo', ammoTile),
     ('unlockable', unlockableTile), ('terrain_wall_glue', glueTerrainTile),
-    ('key2', key2Tile), ('door2', door2Tile), ('lantern', lanternTile), ('glider', gliderTile)])
+    ('key2', key2Tile), ('door2', door2Tile), ('lantern', lanternTile), ('glider', gliderTile),
+    ('appear', appearTile)])
 
 # Global properties
 
@@ -466,6 +470,7 @@ hudShowChangerMessage = True
 hudShowShieldMessage = True
 hudShowWeaponMessage = True
 hudShowShieldLostMessage = True
+hudShowPuzzleMessage = True
 hudShowDoorCodeMessage = True
 codeAction = "doors"
 soundSteps = False
@@ -509,6 +514,10 @@ levelCompleteColor = 0
 levelCompleteClear = False
 levelCompleteMusic = False
 finalBossMode = "victory" # al matar al jefe final: victory (se gana) o darkness (todas las pantallas oscuras)
+lanternHalo = False       # linterna: False = ilumina toda la pantalla oscura, True = solo un halo alrededor del prota
+lanternHaloColor = 6      # atributo de las celdas del halo de lanternHalo (tinta, papel y brillo)
+lanternHaloDim = 70       # Next: % de la trama que oscurece fuera del halo (10 a 100, de 10 en 10)
+lanternHaloFlicker = False  # el halo parpadea: con brillo cuando enemiesFrame = 4 (lanternHaloColor sin brillo). Solo 128K
 allItemsMode = "victory"  # al conseguir todos los items: victory (se gana) o darkness (todas las pantallas oscuras)
 bossMusic = False         # musica 3 en la pantalla de un jefe vivo
 levelCompleteMulticolor = False
@@ -864,6 +873,8 @@ if 'properties' in data:
             hudShowWeaponMessage = property['value']
         elif property['name'] == 'hudShowShieldLostMessage':
             hudShowShieldLostMessage = property['value']
+        elif property['name'] == 'hudShowPuzzleMessage':
+            hudShowPuzzleMessage = property['value']
         elif property['name'] == 'hudShowDoorCodeMessage':
             hudShowDoorCodeMessage = property['value']
         elif property['name'] == 'codeAction':
@@ -943,6 +954,14 @@ if 'properties' in data:
             allItemsMode = property['value']
         elif property['name'] == 'finalBossMode':
             finalBossMode = property['value']
+        elif property['name'] == 'lanternHalo':
+            lanternHalo = bool(property['value'])
+        elif property['name'] == 'lanternHaloColor':
+            lanternHaloColor = int(property['value'])
+        elif property['name'] == 'lanternHaloDim':
+            lanternHaloDim = int(property['value'])
+        elif property['name'] == 'lanternHaloFlicker':
+            lanternHaloFlicker = bool(property['value'])
         elif property['name'] == 'bossMusic':
             bossMusic = property['value']
         elif property['name'] == 'levelCompleteMulticolor':
@@ -1007,6 +1026,10 @@ if getProjectPlatformName() == "next":
         print("WARNING: itemsMulticolor and graphicsSpriteColors are ZX Spectrum 128K only")
     itemsMulticolor = False
     graphicsSpriteColors = False
+    # el parpadeo del halo de la linterna es solo del 128K
+    if lanternHaloFlicker:
+        print("WARNING: lanternHaloFlicker is ZX Spectrum 128K only")
+    lanternHaloFlicker = False
 
 configStr = "const MAX_ENEMIES_PER_SCREEN as ubyte = " + str(maxEnemiesPerScreen) + "\n"
 
@@ -1504,7 +1527,8 @@ if messagesEnabled:
     for enabled, define, consts in ((hudShowChangerMessage, "HUD_SHOW_CHANGER_MESSAGE", [("TEXT_CHANGER", "CHANGE!")]),
                                     (hudShowShieldMessage, "HUD_SHOW_SHIELD_MESSAGE", [("TEXT_SHIELD", "SHIELD!")]),
                                     (hudShowWeaponMessage, "HUD_SHOW_WEAPON_MESSAGE", [("TEXT_WEAPON", "WEAPON!")]),
-                                    (hudShowShieldLostMessage, "HUD_SHOW_SHIELD_LOST_MESSAGE", [("TEXT_SHIELD_LOST", "NO SHIELD")])):
+                                    (hudShowShieldLostMessage, "HUD_SHOW_SHIELD_LOST_MESSAGE", [("TEXT_SHIELD_LOST", "NO SHIELD")]),
+                                    (hudShowPuzzleMessage, "HUD_SHOW_PUZZLE_MESSAGE", [("TEXT_PUZZLE", "LOST")])):
         if enabled:
             configStr += "#DEFINE " + define + "\n"
             for const, default in consts:
@@ -1655,6 +1679,7 @@ if buttonPauseEnabled or consoleMode != 'No':
 
 hasCoinTiles = False
 hasSwitcherTiles = False
+hasAppearTiles = False
 hasChangerTiles = False
 hasShieldTiles = False
 firedItemsEnabled = False
@@ -1740,6 +1765,21 @@ for layer in data['layers']:
                     screenObjects[idx]['breakable'] = 1
                 elif isInTileRange(tile, 'weapon', weaponTile):
                     screenObjects[idx]['weapon'] = 1
+                elif isInTileRange(tile, 'appear', appearTile):
+                    hasAppearTiles = True
+
+# tiles appear: solo se ven con la pantalla completada; se comportan segun su zona del tileset (solidos,
+# plataformas o decorado). Al completarla se redibuja la pantalla (quita los bloques enemigos y pinta
+# estos). Solo si estan en el mapa
+if hasAppearTiles:
+    appearLast = tileRangeLast('appear', appearTile)
+    if appearLast >= int(flagTile):
+        exitWithErrorMessage("The 'appear' tiles must be before the 'flag' tile in the tileset (items cannot appear)")
+    if any(int(appearTile) <= int(animated) <= appearLast for animated in animatedTilesIds):
+        exitWithErrorMessage("The 'appear' tiles cannot be animated (the animation would always show them)")
+    configStr += "#DEFINE APPEAR_TILE_ENABLED\n"
+    configStr += "const APPEAR_TILE as ubyte = " + str(appearTile) + "\n"
+    configStr += tileRangeConfig("APPEAR_TILE", 'appear', appearTile)
 
 # modo levels: cada nivel (una fila de pantallas del mapa; en vertical, una columna) tiene como mucho
 # una llave, la de su puerta
@@ -2449,6 +2489,8 @@ for layer in data['layers']:
                         "pass3": 0,
                         "pass4": 0,
                         "sprites_alternative": 0,
+                        "puzzle": 0,
+                        "puzzleExit": 0,
                     }
             
                 if object['type'] == '' and 'properties' in object:
@@ -2606,6 +2648,17 @@ for layer in data['layers']:
                                     
                                     if not 'teleportTo' in attributesSort:
                                         attributesSort.append('teleportTo')
+                            elif object['properties'][prop]['name'] in ('puzzle', 'puzzleExit'):
+                                # puzle de salidas (solo modo normal): suma de direcciones (2 abajo, 4 izquierda,
+                                # 6 derecha, 8 arriba) y lado por el que se sale al acertarla
+                                if arcadeMode or levelsMode:
+                                    print("WARNING: the " + object['properties'][prop]['name'] + " screen attribute has no effect in arcade or levels mode")
+                                else:
+                                    attributes[screenId][object['properties'][prop]['name']] = int(object['properties'][prop]['value'])
+
+                                    if not 'puzzle' in attributesSort:
+                                        attributesSort.append('puzzle')
+                                        attributesSort.append('puzzleExit')
                             elif object['properties'][prop]['name'] == 'sprites_alternative':
                                 # segundo juego de sprites (sprites_alt.zxp) en esta pantalla
                                 if object['properties'][prop]['value'] == True:
@@ -2635,6 +2688,18 @@ for layer in data['layers']:
                     print(object)
                     errorMessage = 'Unknown object type. Only "enemy", "text", "screen_attributes" or "player" are allowed. Found: ' + object['type']
                     exitWithErrorMessage(errorMessage)   
+
+# puzle de salidas: la suma es de direcciones (pares) y la salida tiene que ser una de ellas
+for screenId in attributes:
+    puzzleValue = attributes[screenId].get("puzzle", 0)
+    puzzleExitValue = attributes[screenId].get("puzzleExit", 0)
+    if puzzleValue or puzzleExitValue:
+        if puzzleValue < 2 or puzzleValue > 240 or puzzleValue % 2:
+            exitWithErrorMessage("Screen " + str(screenId) + ": puzzle must be an even number between 2 and 240 (it is a sum of directions 2, 4, 6, 8). Found: " + str(puzzleValue))
+        if puzzleExitValue not in (2, 4, 6, 8):
+            exitWithErrorMessage("Screen " + str(screenId) + ": puzzleExit must be 2 (down), 4 (left), 6 (right) or 8 (up). Found: " + str(puzzleExitValue))
+        if puzzleValue < puzzleExitValue:
+            exitWithErrorMessage("Screen " + str(screenId) + ": puzzle (" + str(puzzleValue) + ") must be >= puzzleExit (" + str(puzzleExitValue) + "): the last exit always adds its value, so the sum could never match")
 
 # musica 3 mientras el jefe de la pantalla esta vivo (al morir no se cambia)
 if bossMusic:
@@ -2722,6 +2787,30 @@ if lanternEnabled:
     configStr += "const LANTERN_TILE as ubyte = " + lanternTile + "\n"
     configStr += tileRangeConfig("LANTERN_TILE", 'lantern', lanternTile)
     allocScreenObject("SCREEN_OBJECT_LANTERN_INDEX", 'lantern')
+    # lanternHalo: las pantallas oscuras quedan negras (sin tiles_dark) y la linterna solo da un halo
+    if lanternHalo:
+        configStr += "#DEFINE LANTERN_HALO\n"
+        # #DEFINE para poder usarlo en el asm del halo (drawSpriteWithHalo)
+        haloAttr = lanternHaloColor & 127
+        if lanternHaloFlicker:
+            # parpadeo (solo 128K): el color va sin brillo y se le pone el brillo de enemiesFrame 1 a 4
+            haloAttr &= 63
+            configStr += "#DEFINE LANTERN_HALO_FLICKER\n"
+        configStr += "#DEFINE LANTERN_HALO_ATTR " + str(haloAttr) + "\n"
+        if getProjectPlatformName() == "next":
+            if haloAttr == 0:
+                # lanternHaloColor 0 (negro): en Next los tiles del halo no se tinen, conservan sus colores
+                configStr += "#DEFINE LANTERN_HALO_NO_TINT\n"
+            # trama de la ULA que oscurece fuera del halo (lanternHaloDim, de 10 a 100 de 10 en 10): Bayer 8x8,
+            # un byte por linea de la celda (bit 7 = pixel de la izquierda)
+            bayer = ((0, 32, 8, 40, 2, 34, 10, 42), (48, 16, 56, 24, 50, 18, 58, 26),
+                     (12, 44, 4, 36, 14, 46, 6, 38), (60, 28, 52, 20, 62, 30, 54, 22),
+                     (3, 35, 11, 43, 1, 33, 9, 41), (51, 19, 59, 27, 49, 17, 57, 25),
+                     (15, 47, 7, 39, 13, 45, 5, 37), (63, 31, 55, 23, 61, 29, 53, 21))
+            dim = max(10, min(100, int(round(lanternHaloDim / 10.0)) * 10))
+            dots = round(dim * 64 / 100)
+            pattern = [sum(128 >> x for x in range(8) if row[x] < dots) for row in bayer]
+            configStr += "#DEFINE NEXT_HALO_PATTERN " + ",".join(str(p) for p in pattern) + "\n"
 
 if objectIndexNext == 0:
     # sin ningun objeto guardado (arcade): un byte por pantalla para que la fila no quede vacia
@@ -2827,6 +2916,8 @@ if screenAttributesEnabled and len(attributesSort) > 0:
                 "pass3": 0,
                 "pass4": 0,
                 "sprites_alternative": 0,
+                "puzzle": 0,
+                "puzzleExit": 0,
             }
 
         print(attributes[screenId])
@@ -2941,9 +3032,7 @@ if adventureTexts and len(texts) > 0:
 
     print("ALL ADVENTURES LENGTH "+ str(len(texts)))
     print("ALL TEXTS LENGTH "+ str(len(allTexts)))
-else:
-    if os.path.isfile(SCREENS_FOLDER + "adventuretexts.scr"):
-        exitWithErrorMessage('adventuretexts.scr file exists but there are no texts in the map. Please add some texts to use this feature or rename this file to avoid using it.')
+# sin textos no se escribe textsCoord.bin y adventuretexts.scr se queda fuera de la compilacion (gameScreenList)
 
 
 
@@ -3312,6 +3401,26 @@ if "#DEFINE SOUND_STEPS_ENABLED" in configStr:
     configStr += "Const SOUND_STEPS_TONE as Byte = " + str(19 + SOUND_TONE_SHIFT.get(soundStepsTone, 0)) + "\n"
 if "#DEFINE SOUND_JUMP_ENABLED" in configStr:
     configStr += "Const SOUND_JUMP_TONE as Byte = " + str(30 + SOUND_TONE_SHIFT.get(soundJumpTone, 0)) + "\n"
+
+# Next: los efectos van al segundo AY (nextSfx): periodo de tono del AY (1.75 MHz / (16 * frecuencia))
+# de la nota de BEEP (0 = do central)
+def nextAyTone(pitch):
+    semitones = (261.625565290, 277.182631135, 293.664768100, 311.126983881, 329.627557039, 349.228231549,
+                 369.994422674, 391.995436072, 415.304697513, 440.0, 466.163761616, 493.883301378)
+    note = int(pitch) + 60
+    return min(4095, round(109375 / (semitones[note % 12] * 2 ** (note // 12 - 5))))
+
+if getProjectPlatformName() == "next":
+    if "#DEFINE SOUND_STEPS_ENABLED" in configStr:
+        stepsTone = 19 + SOUND_TONE_SHIFT.get(soundStepsTone, 0)
+        configStr += "Const SOUND_STEPS_AY as UInteger = " + str(nextAyTone(stepsTone)) + "\n"
+        configStr += "Const SOUND_STEPS_AY_ALT as UInteger = " + str(nextAyTone(stepsTone + 5)) + "\n"
+    if "#DEFINE SOUND_JUMP_ENABLED" in configStr:
+        # nota SOUND_JUMP_TONE - (protaY >> 2), con protaY hasta el borde de abajo
+        jumpTone = 30 + SOUND_TONE_SHIFT.get(soundJumpTone, 0)
+        jumpTones = [nextAyTone(jumpTone - i) for i in range(((screenHeight * 2 + heightSkip * 2) * posScale >> 2) + 1)]
+        configStr += "Dim soundJumpAy(" + str(len(jumpTones) - 1) + ") as UInteger => {" + ", ".join(str(t) for t in jumpTones) + "}\n"
+
 if soundFx and musicEnabled == 1 and not soundWithMusic:
     configStr += "#DEFINE SOUND_FX_MUSIC_CHECK\n"
 

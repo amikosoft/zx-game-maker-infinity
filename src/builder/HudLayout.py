@@ -36,6 +36,7 @@ HUD_ELEMENTS = [
     ("message",        "HUD_MESSAGE",          11, 21, 10, "Mensajes (máx. 10 letras)", "Messages (max 10 letters)"),
     ("enemyEnergyBar", "HUD_ENEMY_ENERGY_BAR", 11, 21, 10, "Barra energia enemigo", "Enemy energy bar"),
     ("screenTitle",    "HUD_SCREEN_TITLE",      6, 21, 20, "Titulo de pantalla",    "Screen title"),
+    ("code",           "HUD_CODE",             14, 12,  4, "Codigo de la puerta (al escribirlo)", "Door code (while typing it)"),
 ]
 
 # Elementos de la pantalla de titulo (menu), seccion "title"
@@ -111,6 +112,7 @@ USED_WHEN = {
     "message":        [("MESSAGES_ENABLED", True)],
     "enemyEnergyBar": [("HUD_ENEMIES_ENERGY_BAR", True)],
     "screenTitle":    [("SCREEN_TITLES_ENABLED", True)],
+    "code":           [("SCREEN_PASSWORD_ENABLED", True)],
     "map":            [("GAMEMAP_SHOW_ENABLED", True)],
     # pantalla de inicio
     "mode":           [("EXPLORATION_MODE_ENABLED", True)],

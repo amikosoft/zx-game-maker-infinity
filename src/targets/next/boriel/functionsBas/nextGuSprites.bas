@@ -10,7 +10,13 @@ Dim nextTileMap(767) As UByte
 ' banco de tiles activo: T0 normal, T1 oscuro
 Dim nextTileBank As UByte = NEXT_TILE_BANK_T0
 ' 1 mientras mapColor tiene tenidos los colores de los tiles (mapDraw los restaura; sin parpadeo)
-Dim nextTinted As UByte = 0
+Dim nextTinted As UByte = 0          ' 2: paleta tocada sin tenir (lanternHalo sin tenir): mapDraw la restaura y hay parpadeo
+#ifdef LANTERN_HALO
+' mascara de la ULA de lanternHalo en pantalla oscura: trama de 8x8 (lanternHaloDim; NEXT_HALO_PATTERN, un byte
+' por linea de la celda, de config.bas: tabla _nextHaloPattern, en drawSpriteWithHalo) que oscurece Layer 2 como un
+' filtro; el halo la deja a 0 (tabla _nextHaloClear)
+Dim nextPalPriority As UByte = 128      ' bit de prioridad de Layer 2 que deja mapColor (0 en pantalla oscura)
+#endif
 #ifdef SCREEN_SCROLL_TRANSITION
 ' cambio de pantalla con scroll (screenScrollTransition): direccion de salida (4 izquierda, 6 derecha,
 ' 0 sin scroll) y 1 mientras mapDraw prepara la pantalla nueva solo en nextTileMap (sin pintarla)
@@ -18,7 +24,12 @@ Dim screenScrollDir As UByte = 0
 Dim nextTileRecordOnly As UByte = 0
 ' pantalla vieja mientras dura el scroll
 Dim scrollOldMap(767) As UByte
+#ifdef LANTERN_HALO
+' 1 si la pantalla que se ve es oscura (tapada por la mascara de la ULA): en el scroll su lado va con tile 0
+Dim nextShownDark As UByte = 0
 #endif
+#endif
+
 
 ' Sin sprites por software no hace falta diferir nada: se pinta al momento
 #define SetTileChecked SetTile
@@ -36,10 +47,20 @@ Sub SetTile(TileNumber As UByte, Color As UInteger, X As UInteger, Y As UInteger
     #ifdef SCREEN_SCROLL_TRANSITION
     End If
     #endif
-    ' borra el texto de la ULA en la celda (en 128K el tile lo pisaba)
+    ' borra el texto de la ULA en la celda (en 128K el tile lo pisaba). Con lanternHalo, en la zona de juego
+    ' de una pantalla oscura la celda se rellena con la trama negra (_nextHaloPattern): la mascara que oscurece
+    ' Layer 2 (el halo la abre)
     ASM
         PROC
         LOCAL clearLoop
+        #ifdef LANTERN_HALO
+        LOCAL haloLit, ulaDone
+        #ifdef SCREEN_SCROLL_TRANSITION
+        ld a,(_nextTileRecordOnly)  ; pantalla nueva del scroll: la ULA la prepara mapDraw al hacer el scroll
+        or a
+        jr nz,ulaDone
+        #endif
+        #endif
         ld a,(IX+10)            ; Y
         ld e,a
         and $18
@@ -52,12 +73,46 @@ Sub SetTile(TileNumber As UByte, Color As UInteger, X As UInteger, Y As UInteger
         rrca
         or (IX+8)               ; X
         ld l,a
+        #ifdef LANTERN_HALO
+        ld de,_nextHaloClear    ; pixels: 0 (transparente)
+        ld a,(_screenIsDark)
+        or a
+        jr z,haloLit
+        ld a,(IX+8)
+        sub PLAY_AREA_X
+        cp PLAY_AREA_W
+        jr nc,haloLit
+        ld a,(IX+10)
+        sub PLAY_AREA_Y
+        cp PLAY_AREA_H
+        jr nc,haloLit
+        ld de,_nextHaloPattern  ; trama de tinta
+        push hl
+        ld a,h                  ; atributo de la celda: $58 + tercio
+        rrca
+        rrca
+        rrca
+        and 3
+        or $58
+        ld h,a
+        ld (hl),0               ; tinta negra
+        pop hl
+haloLit:
+        #else
         xor a
+        #endif
         ld b,8
 clearLoop:
+        #ifdef LANTERN_HALO
+        ld a,(de)               ; linea de la trama
+        inc de
+        #endif
         ld (hl),a
         inc h
         djnz clearLoop
+        #ifdef LANTERN_HALO
+ulaDone:
+        #endif
         ENDP
     END ASM
 End Sub
@@ -189,7 +244,12 @@ Sub NextFlashTiles(flashed As UByte)
     For i = 1 To NEXT_FLASH_COUNT
         NextRegA($40, Peek(p))
         NextRegA($44, Peek(p + 1 + flashed))
+        #ifdef LANTERN_HALO_NO_TINT
+        ' pantalla oscura: sin la prioridad de los tiles front (si no, se pintan encima de la trama)
+        if screenIsDark then NextRegA($44, Peek(p + 2 + flashed) bAnd 127) else NextRegA($44, Peek(p + 2 + flashed))
+        #else
         NextRegA($44, Peek(p + 2 + flashed))
+        #endif
         p = p + 5
     Next i
 End Sub
@@ -221,10 +281,13 @@ Sub RenderFrame()
     nextLoopTick = nextLoopTick + 1
     #ifdef NEXT_FLASH_COUNT
     nextFlashFrame = nextFlashFrame + 1
-    If (nextFlashFrame bAnd 31) = 0 And nextTinted = 0 Then NextFlashTiles((nextFlashFrame bAnd 32) >> 4)  ' 0: normal, 2: parpadeando
+    If (nextFlashFrame bAnd 31) = 0 And nextTinted <> 1 Then NextFlashTiles((nextFlashFrame bAnd 32) >> 4)  ' 0: normal, 2: parpadeando
     #endif
     #ifdef SPRITES_ALT_ENABLED
     If spritesAlt <> nextSpritesLoaded Then NextSpritesLoad(spritesAlt)
+    #endif
+    #ifdef LANTERN_HALO
+    if SCREEN_LOOKS_DARK then nextSpriteCount = 0  ' lanternHalo a oscuras (sin linterna): no se ve ningun sprite
     #endif
     NextSpritesFlush(0)
 End Sub

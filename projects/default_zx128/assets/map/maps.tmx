@@ -4,146 +4,167 @@
   <chunksize width="30" height="19"/>
  </editorsettings>
  <properties>
-  <property name="adventureTexts" type="bool" value="true"/>
-  <property name="adventureTextsAcceptWithFire" type="bool" value="true"/>
-  <property name="adventureTextsBackgroundColor" type="int" value="1"/>
-  <property name="adventureTextsClearScreen" type="bool" value="true"/>
+  <property name="adventureTexts" type="bool" value="false"/>
+  <property name="adventureTextsAcceptWithFire" type="bool" value="false"/>
+  <property name="adventureTextsBackgroundColor" type="int" value="0"/>
+  <property name="adventureTextsClearScreen" type="bool" value="false"/>
   <property name="adventureTextsHideTiles" type="bool" value="false"/>
-  <property name="adventureTextsLength" propertytype="adventureTextsLength" value="60"/>
-  <property name="adventureTextsShowTiles" type="bool" value="true"/>
+  <property name="adventureTextsLength" propertytype="adventureTextsLength" value="30"/>
+  <property name="adventureTextsShowTiles" type="bool" value="false"/>
   <property name="adventureTextsSound" type="bool" value="false"/>
-  <property name="ammo" type="int" value="100"/>
+  <property name="allItemsMode" propertytype="goalModes" value="victory"/>
+  <property name="ammo" type="int" value="-1"/>
+  <property name="ammoDistance" type="bool" value="false"/>
   <property name="ammoIncrement" type="int" value="10"/>
-  <property name="animatePeriodTile" type="int" value="20"/>
-  <property name="animatedTilesMode" propertytype="animatedTilesModes" value="Solid tiles disappears"/>
-  <property name="backgroundAttribute" type="int" value="71"/>
-  <property name="borderDamageColor" value="2"/>
+  <property name="animatePeriodTile" type="int" value="10"/>
+  <property name="animatedTilesMode" propertytype="animatedTilesModes" value="Standar"/>
+  <property name="backgroundAttribute" type="int" value="7"/>
+  <property name="borderDamageColor" value="0"/>
   <property name="bossInvinciblePeriod" type="int" value="0"/>
-  <property name="bright" type="int" value="1"/>
-  <property name="bulletAnimation" type="bool" value="true"/>
+  <property name="bossMusic" type="bool" value="false"/>
+  <property name="bright" type="int" value="0"/>
+  <property name="bulletAnimation" type="bool" value="false"/>
   <property name="bulletDisableCollisions" type="bool" value="false"/>
-  <property name="bulletDistance" type="int" value="20"/>
-  <property name="bulletsCollisionWithBullets" type="bool" value="true"/>
-  <property name="buttonPauseEnabled" type="bool" value="true"/>
-  <property name="buttonQuitEnabled" type="bool" value="true"/>
-  <property name="checkpointsEnabled" type="bool" value="true"/>
+  <property name="bulletDistance" type="int" value="0"/>
+  <property name="bulletsCollisionWithBullets" type="bool" value="false"/>
+  <property name="buttonPauseEnabled" type="bool" value="false"/>
+  <property name="buttonQuitEnabled" type="bool" value="false"/>
+  <property name="checkpointsEnabled" type="bool" value="false"/>
   <property name="coinsEnabled" type="bool" value="false"/>
-  <property name="coinsForAmmo" type="int" value="25"/>
-  <property name="coinsForKey" type="int" value="50"/>
-  <property name="coinsForLives" type="int" value="10"/>
-  <property name="coinsIncrement" type="int" value="100"/>
-  <property name="coinsInitial" type="int" value="5"/>
+  <property name="coinsForAmmo" type="int" value="0"/>
+  <property name="coinsForKey" type="int" value="0"/>
+  <property name="coinsForLives" type="int" value="0"/>
+  <property name="coinsIncrement" type="int" value="10"/>
+  <property name="coinsInitial" type="int" value="40"/>
   <property name="consoleMode" propertytype="consoleMode" value="No"/>
-  <property name="damageAmount" type="int" value="1"/>
-  <property name="demoModeEnabled" type="bool" value="true"/>
-  <property name="demoModeIdleSeconds" type="int" value="10"/>
-  <property name="demoModeScreenSeconds" type="int" value="5"/>
-  <property name="dropTile" type="int" value="175"/>
-  <property name="enemiesAlertDistance" value="medium"/>
+  <property name="damageAmount" type="int" value="5"/>
+  <property name="demoModeEnabled" type="bool" value="false"/>
+  <property name="demoModeIdleSeconds" type="int" value="15"/>
+  <property name="demoModeScreenSeconds" type="int" value="4"/>
+  <property name="dropTile" type="int" value="0"/>
+  <property name="enemiesAlertDistance" value="near"/>
   <property name="enemiesBulletCollision" type="bool" value="true"/>
-  <property name="enemiesCollisionProtaDamage" type="bool" value="true"/>
+  <property name="enemiesCollisionProtaDamage" type="bool" value="false"/>
   <property name="enemiesNormalCollide" type="bool" value="false"/>
   <property name="enemiesPursuitCollide" type="bool" value="true"/>
-  <property name="enemiesRandomMovements" type="bool" value="true"/>
+  <property name="enemiesRandomMovements" type="bool" value="false"/>
   <property name="enemiesRespawn" type="bool" value="true"/>
-  <property name="enemiesRespawnInScreen" type="bool" value="true"/>
-  <property name="enemiesShoot" type="int" value="1"/>
-  <property name="enemiesShootCooldown" type="int" value="100"/>
-  <property name="enemiesShootDirection" propertytype="enemiesShootDirection" value="aimed"/>
+  <property name="enemiesRespawnInScreen" type="bool" value="false"/>
+  <property name="enemiesShoot" type="int" value="0"/>
+  <property name="enemiesShootCooldown" type="int" value="0"/>
+  <property name="enemiesShootDirection" propertytype="enemiesShootDirection" value="all"/>
   <property name="enemiesShootOnlyLookingPlayer" type="bool" value="false"/>
-  <property name="enemiesShootSpeed" value="slow"/>
+  <property name="enemiesShootSpeed" value="fast"/>
   <property name="enemiesShootingLookAtPlayer" type="bool" value="false"/>
   <property name="enemiesSlowDown" type="bool" value="false"/>
-  <property name="enemiesSound" type="bool" value="true"/>
+  <property name="enemiesSound" type="bool" value="false"/>
   <property name="enemiesTrapShowWhileStatic" type="bool" value="false"/>
   <property name="explorationModeEnabled" type="bool" value="true"/>
-  <property name="fadeTilesFramesCount" type="int" value="20"/>
-  <property name="fadeTilesInScreenMax" type="int" value="5"/>
-  <property name="finalItemMode" propertytype="finalItemMode" value="Hide until finish"/>
-  <property name="finalItemTile" type="int" value="223"/>
-  <property name="fontCustom" propertytype="fontCustomTypes" value="ArtDeco_Lines"/>
+  <property name="explorationModeStart" propertytype="explorationModeStart" value="arcade"/>
+  <property name="fadeTilesFramesCount" type="int" value="0"/>
+  <property name="fadeTilesInScreenMax" type="int" value="0"/>
+  <property name="finalItemMode" propertytype="finalItemMode" value="Always shown"/>
+  <property name="finalItemTile" type="int" value="0"/>
+  <property name="fontCustom" propertytype="fontCustomTypes" value="default"/>
   <property name="gameLanguage" value="es"/>
+  <property name="gameMapColorCompleted" type="int" value="39"/>
+  <property name="gameMapColorNotVisited" type="int" value="23"/>
+  <property name="gameMapColorVisited" type="int" value="15"/>
+  <property name="gameMapCurrentChar" value="X"/>
+  <property name="gameMapCurrentShowChar" type="bool" value="true"/>
   <property name="gameMapOnlyVisited" type="bool" value="false"/>
-  <property name="gameMapRooms" type="bool" value="true"/>
-  <property name="gameMapSeparatedRooms" type="bool" value="true"/>
-  <property name="gameMapXAdjustment" type="int" value="12"/>
-  <property name="gameMapYAdjustment" type="int" value="10"/>
+  <property name="gameMapRooms" type="bool" value="false"/>
+  <property name="gameMapSeparatedRooms" type="bool" value="false"/>
+  <property name="gameMapXAdjustment" type="int" value="13"/>
+  <property name="gameMapYAdjustment" type="int" value="11"/>
   <property name="gameMode" propertytype="gameMode" value="normal"/>
   <property name="gameName" value="Game Name"/>
   <property name="gameView" propertytype="gameView" value="side"/>
-  <property name="glueMode" propertytype="glueModes" value="slow down"/>
-  <property name="glueTileEnabled" type="bool" value="true"/>
-  <property name="goalItems" type="int" value="1"/>
+  <property name="glueMode" propertytype="glueModes" value="prevent jump and slow down"/>
+  <property name="glueTileEnabled" type="bool" value="false"/>
+  <property name="goalItems" type="int" value="2"/>
   <property name="graphicsSpriteColors" type="bool" value="false"/>
   <property name="gravityLow" type="bool" value="false"/>
   <property name="hiScore" type="bool" value="false"/>
-  <property name="hudMessagesEnabled" type="bool" value="true"/>
-  <property name="hudShowAmmoMessage" type="bool" value="false"/>
+  <property name="hudAmmoBarChar" type="int" value="32"/>
+  <property name="hudAmmoBarColor" type="int" value="6"/>
+  <property name="hudAmmoBarEmptyColor" type="int" value="0"/>
+  <property name="hudEnergyBarChar" type="int" value="32"/>
+  <property name="hudMessageBadColor" type="int" value="144"/>
+  <property name="hudMessageGoodColor" type="int" value="160"/>
+  <property name="hudMessagesEnabled" type="bool" value="false"/>
+  <property name="hudShowAmmoMessage" type="bool" value="true"/>
   <property name="hudShowChecksMessage" type="bool" value="true"/>
   <property name="hudShowCoinsMessage" type="bool" value="true"/>
-  <property name="hudShowDoorMessage" type="bool" value="false"/>
-  <property name="hudShowEnemiesEnergyBar" type="bool" value="true"/>
+  <property name="hudShowDoorMessage" type="bool" value="true"/>
+  <property name="hudShowEnemiesEnergyBar" type="bool" value="false"/>
   <property name="hudShowEnemiesWallMessage" type="bool" value="true"/>
-  <property name="hudShowItemsMessage" type="bool" value="false"/>
+  <property name="hudShowItemsMessage" type="bool" value="true"/>
   <property name="hudShowKeysMessage" type="bool" value="true"/>
-  <property name="hudShowLivesMessage" type="bool" value="false"/>
-  <property name="hudShowProtaEnergyBar" type="bool" value="true"/>
-  <property name="hudShowScreenTitle" type="bool" value="true"/>
-  <property name="idleTime" type="int" value="25"/>
-  <property name="initialLife" type="int" value="5"/>
+  <property name="hudShowLivesMessage" type="bool" value="true"/>
+  <property name="hudShowProtaEnergyBar" type="bool" value="false"/>
+  <property name="hudShowScreenTitle" type="bool" value="false"/>
+  <property name="idleTime" type="int" value="0"/>
+  <property name="initialLife" type="int" value="40"/>
   <property name="ink" value="7"/>
-  <property name="invincibleItemPeriod" type="int" value="200"/>
-  <property name="itemsAllBehaviour" propertytype="itemsBehaviour" value="Hidden in dark"/>
-  <property name="itemsCountdown" type="bool" value="true"/>
+  <property name="invincibleItemPeriod" type="int" value="0"/>
+  <property name="itemsAllBehaviour" propertytype="itemsBehaviour" value="Always shown"/>
+  <property name="itemsCountdown" type="bool" value="false"/>
   <property name="itemsEnabled" type="bool" value="true"/>
-  <property name="itemsMulticolor" type="bool" value="true"/>
+  <property name="itemsMulticolor" type="bool" value="false"/>
   <property name="jetPackFuel" type="int" value="0"/>
   <property name="jumpCancelAllowed" type="bool" value="false"/>
   <property name="jumpContinuous" type="bool" value="false"/>
   <property name="jumpDouble" type="bool" value="false"/>
-  <property name="jumpOnEnemies" type="bool" value="true"/>
-  <property name="jumpType" propertytype="jumpType" value="accelerated"/>
+  <property name="jumpGlide" type="bool" value="false"/>
+  <property name="jumpOnEnemies" type="bool" value="false"/>
+  <property name="jumpType" propertytype="jumpType" value="constant"/>
   <property name="jumpWalls" type="bool" value="false"/>
   <property name="keysEnabled" type="bool" value="true"/>
   <property name="killJumpingOnTop" type="bool" value="false"/>
-  <property name="layoutSkipHeight" type="int" value="1"/>
-  <property name="layoutSkipWidth" type="int" value="1"/>
+  <property name="layoutSkipHeight" type="int" value="0"/>
+  <property name="layoutSkipWidth" type="int" value="0"/>
   <property name="lifeAmount" type="int" value="5"/>
-  <property name="livesDeadBackgroundColor" type="int" value="2"/>
-  <property name="livesEnergy" type="int" value="3"/>
-  <property name="livesMode" propertytype="livesMode" value="show graveyard"/>
-  <property name="maxAnimatedTilesPerScreen" type="int" value="5"/>
+  <property name="livesDeadBackgroundColor" type="int" value="0"/>
+  <property name="livesEnergy" type="int" value="0"/>
+  <property name="livesMode" propertytype="livesMode" value="disabled"/>
+  <property name="maxAnimatedTilesPerScreen" type="int" value="6"/>
   <property name="maxEnemiesPerScreen" type="int" value="3"/>
-  <property name="mechanicalBeltEnabled" type="bool" value="true"/>
+  <property name="mechanicalBeltEnabled" type="bool" value="false"/>
   <property name="mechanicalBeltSlow" type="bool" value="true"/>
-  <property name="musicEnabled" type="bool" value="true"/>
-  <property name="musicToggleEnabled" type="bool" value="true"/>
+  <property name="musicEnabled" type="bool" value="false"/>
+  <property name="musicToggleEnabled" type="bool" value="false"/>
   <property name="newBeeperPlayer" type="bool" value="true"/>
   <property name="paper" type="int" value="0"/>
   <property name="password" value=""/>
   <property name="permanentMovement" propertytype="permanentMovementModes" value="Disabled"/>
-  <property name="platformMoveable" type="bool" value="true"/>
-  <property name="playerColor" type="int" value="67"/>
-  <property name="playerReadyConfirmation" type="bool" value="true"/>
-  <property name="redefineKeysEnabled" type="bool" value="true"/>
-  <property name="secondCharacter" propertytype="secondCharacterModes" value="shield"/>
+  <property name="platformMoveable" type="bool" value="false"/>
+  <property name="playerColor" type="int" value="0"/>
+  <property name="playerReadyConfirmation" type="bool" value="false"/>
+  <property name="redefineKeysEnabled" type="bool" value="false"/>
+  <property name="respawnGlider" type="bool" value="false"/>
+  <property name="respawnShield" type="bool" value="false"/>
+  <property name="secondCharacter" propertytype="secondCharacterModes" value="disabled"/>
   <property name="shooting" type="bool" value="true"/>
   <property name="shootingMode" propertytype="shootingMode" value="bullet"/>
-  <property name="shootingPreventJump" type="bool" value="true"/>
-  <property name="shouldKillEnemies" type="bool" value="true"/>
-  <property name="shouldPickUpItems" type="bool" value="true"/>
-  <property name="soundSteps" type="bool" value="true"/>
-  <property name="spritesDrawMode" propertytype="spritesDrawModes" value="mask"/>
+  <property name="shootingPreventJump" type="bool" value="false"/>
+  <property name="shouldKillEnemies" type="bool" value="false"/>
+  <property name="shouldPickUpItems" type="bool" value="false"/>
+  <property name="soundJump" type="bool" value="false"/>
+  <property name="soundSteps" type="bool" value="false"/>
+  <property name="spritesDrawMode" propertytype="spritesDrawModes" value="normal"/>
   <property name="stepsCount" type="int" value="4"/>
-  <property name="teleportAnimation" type="bool" value="true"/>
-  <property name="teleportDisabledTile" type="bool" value="true"/>
-  <property name="teleportEnabled" type="bool" value="true"/>
-  <property name="teleportSound" type="bool" value="true"/>
-  <property name="trampolinEnabled" type="bool" value="true"/>
+  <property name="swordFrames" type="int" value="4"/>
+  <property name="teleportAnimation" type="bool" value="false"/>
+  <property name="teleportDisabledTile" type="bool" value="false"/>
+  <property name="teleportEnabled" type="bool" value="false"/>
+  <property name="teleportSound" type="bool" value="false"/>
+  <property name="trampolinEnabled" type="bool" value="false"/>
   <property name="transpasableItems" type="int" value="16"/>
   <property name="ulaPlusValidation" type="bool" value="false"/>
-  <property name="useBreakableTile" type="bool" value="true"/>
-  <property name="waitPressKeyAfterLoad" type="bool" value="true"/>
+  <property name="useBreakableTile" type="bool" value="false"/>
+  <property name="waitPressKeyAfterLoad" type="bool" value="false"/>
+  <property name="weaponNeedsItem" type="bool" value="false"/>
  </properties>
  <tileset firstgid="1" name="tiles" tilewidth="8" tileheight="8" tilecount="256" columns="32">
   <image source="tiles.png" width="256" height="64"/>
@@ -295,7 +316,7 @@
 11,10,11,10,11,10,11,10,11,10,11,10,11,10,11,10,11,10,11,10,11,10,11,10,11,10,1,102,1,18,
 19,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,225,1,102,1,19,
 18,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,96,1,1,1,1,1,1,225,1,102,1,18,
-19,1,1,1,1,1,1,1,1,1,1,1,1,1,246,1,198,1,1,1,206,206,1,247,1,225,1,102,1,19,
+19,1,1,1,1,1,1,1,1,1,1,1,1,1,246,1,198,1,1,1,206,206,1,245,1,225,1,102,1,19,
 18,106,106,1,1,1,1,1,1,101,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,18,
 19,1,1,1,1,1,1,1,1,101,125,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,19,
 18,1,1,1,1,1,1,1,1,101,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,18,

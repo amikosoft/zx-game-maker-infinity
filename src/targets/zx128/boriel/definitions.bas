@@ -413,6 +413,12 @@ Dim finalDark as ubyte = 0
     Dim currentTeleportTo as ubyte = 0
     #endif
     #define getScreenAttribute(index) peek(screenObjectsRow + SCREEN_ATTRS_OFFSET + index)
+
+    #ifdef SCREEN_PUZZLE_ENABLED
+        ' puzle de salidas: suma de las salidas intentadas y lado por el que se entro (10 - direccion)
+        Dim puzzleSum as ubyte = 0
+        Dim puzzleBack as ubyte = 0
+    #endif
     
     #ifdef SCREEN_PASSWORD_ENABLED
         Dim currentScreenPass(3) as ubyte = {0, 0, 0, 0}
@@ -527,10 +533,24 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #endif
 #ifdef ENEMY_DOOR_TILE_RANGE
     #define IS_ENEMY_DOOR_TILE(t) (t >= ENEMY_DOOR_TILE and t <= ENEMY_DOOR_TILE_END)
-    #define removeEnemyDoorTiles removeTileRangeFromScreen(ENEMY_DOOR_TILE, ENEMY_DOOR_TILE_END)
 #else
     #define IS_ENEMY_DOOR_TILE(t) (t = ENEMY_DOOR_TILE)
-    #define removeEnemyDoorTiles removeTilesFromScreen(ENEMY_DOOR_TILE)
+#endif
+#ifdef APPEAR_TILE_ENABLED
+    ' tiles appear: solo se ven con la pantalla completada. Al completarla se redibuja la pantalla, que
+    ' quita los bloques enemigos y pinta los appear
+    #ifdef APPEAR_TILE_RANGE
+        #define IS_APPEAR_TILE(t) (t >= APPEAR_TILE and t <= APPEAR_TILE_END)
+    #else
+        #define IS_APPEAR_TILE(t) (t = APPEAR_TILE)
+    #endif
+    #define removeEnemyDoorTiles mapDraw(0)
+#else
+    #ifdef ENEMY_DOOR_TILE_RANGE
+        #define removeEnemyDoorTiles removeTileRangeFromScreen(ENEMY_DOOR_TILE, ENEMY_DOOR_TILE_END)
+    #else
+        #define removeEnemyDoorTiles removeTilesFromScreen(ENEMY_DOOR_TILE)
+    #endif
 #endif
 
 #ifdef KEYS2_ENABLED
@@ -569,7 +589,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define KEY_OBJECT getScreenObject(SCREEN_OBJECT_KEY_INDEX)
     #define clearKeyObject clearScreenObject(SCREEN_OBJECT_KEY_INDEX)
-    #define returnIfNoKeyObject If not KEY_OBJECT Then return
+    #define returnIfNoKeyObject If not KEY_OBJECT Then Return 0
 #endif
 #ifdef KEY2_RESPAWN
     #define KEY2_OBJECT 1
@@ -578,7 +598,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define KEY2_OBJECT getScreenObject(SCREEN_OBJECT_KEY2_INDEX)
     #define clearKey2Object clearScreenObject(SCREEN_OBJECT_KEY2_INDEX)
-    #define returnIfNoKey2Object If not KEY2_OBJECT Then return
+    #define returnIfNoKey2Object If not KEY2_OBJECT Then Return 0
 #endif
 #ifdef LIFE_RESPAWN
     #define LIFE_OBJECT 1
@@ -587,7 +607,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define LIFE_OBJECT getScreenObject(SCREEN_OBJECT_LIFE_INDEX)
     #define clearLifeObject clearScreenObject(SCREEN_OBJECT_LIFE_INDEX)
-    #define returnIfNoLifeObject If not LIFE_OBJECT Then return
+    #define returnIfNoLifeObject If not LIFE_OBJECT Then Return 0
 #endif
 #ifdef AMMO_RESPAWN
     #define AMMO_OBJECT 1
@@ -596,7 +616,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define AMMO_OBJECT getScreenObject(SCREEN_OBJECT_AMMO_INDEX)
     #define clearAmmoObject clearScreenObject(SCREEN_OBJECT_AMMO_INDEX)
-    #define returnIfNoAmmoObject If not AMMO_OBJECT Then return
+    #define returnIfNoAmmoObject If not AMMO_OBJECT Then Return 0
 #endif
 #ifdef COIN_RESPAWN
     #define COIN_OBJECT 1
@@ -605,7 +625,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define COIN_OBJECT getScreenObject(SCREEN_OBJECT_COIN_INDEX)
     #define clearCoinObject clearScreenObject(SCREEN_OBJECT_COIN_INDEX)
-    #define returnIfNoCoinObject If not COIN_OBJECT Then return
+    #define returnIfNoCoinObject If not COIN_OBJECT Then Return 0
 #endif
 #ifdef SHIELD_RESPAWN
     #define SHIELD_OBJECT 1
@@ -614,7 +634,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define SHIELD_OBJECT getScreenObject(SCREEN_OBJECT_SHIELD_INDEX)
     #define clearShieldObject clearScreenObject(SCREEN_OBJECT_SHIELD_INDEX)
-    #define returnIfNoShieldObject If not SHIELD_OBJECT Then return
+    #define returnIfNoShieldObject If not SHIELD_OBJECT Then Return 0
 #endif
 #ifdef WEAPON_RESPAWN
     #define WEAPON_OBJECT 1
@@ -623,7 +643,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define WEAPON_OBJECT getScreenObject(SCREEN_OBJECT_WEAPON_INDEX)
     #define clearWeaponObject clearScreenObject(SCREEN_OBJECT_WEAPON_INDEX)
-    #define returnIfNoWeaponObject If not WEAPON_OBJECT Then return
+    #define returnIfNoWeaponObject If not WEAPON_OBJECT Then Return 0
 #endif
 #ifdef LANTERN_RESPAWN
     #define LANTERN_OBJECT 1
@@ -632,7 +652,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define LANTERN_OBJECT getScreenObject(SCREEN_OBJECT_LANTERN_INDEX)
     #define clearLanternObject clearScreenObject(SCREEN_OBJECT_LANTERN_INDEX)
-    #define returnIfNoLanternObject If not LANTERN_OBJECT Then return
+    #define returnIfNoLanternObject If not LANTERN_OBJECT Then Return 0
 #endif
 
 #ifdef LANTERN_ENABLED
@@ -671,7 +691,7 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
 #else
     #define GLIDER_OBJECT getScreenObject(SCREEN_OBJECT_GLIDER_INDEX)
     #define clearGliderObject clearScreenObject(SCREEN_OBJECT_GLIDER_INDEX)
-    #define returnIfNoGliderObject If not GLIDER_OBJECT Then return
+    #define returnIfNoGliderObject If not GLIDER_OBJECT Then Return 0
 #endif
 
 #ifdef ARCADE_MODE

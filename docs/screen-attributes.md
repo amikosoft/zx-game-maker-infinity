@@ -25,6 +25,8 @@ El atributo **dark** te permite indicar al motor que la pantalla esté oscura al
 
 Con **allItemsMode** o **finalBossMode** en *darkness* todo el mapa puede pasar a estar oscuro durante la partida (ver [Fin de la partida](game-modes.md#fin-de-la-partida-victoria-u-oscuridad)). No hace falta que haya pantallas **dark**.
 
+Con el atributo general **lanternHalo** las pantallas oscuras no usan **tiles_dark.zxp** (en 128K no ocupa memoria): quedan negras y, al llevar la linterna, solo se ve un halo alrededor del protagonista, con los tiles de un solo color (**lanternHaloColor**), que en 128K puede parpadear (**lanternHaloFlicker**). En Next, con la linterna, fuera del halo los tiles y los sprites se ven oscurecidos con una trama en lugar de negros.
+
 Cabe recordar que el juego de tiles oscuros se encuentra en el fichero **tiles_dark.zxp**. La lógica de sólidos, etc etc se mantiene igual. Por lo que si tienes un tile sólido en tiles.zxp, tendrás que tener el mismo tile sólido en tiles_dark.zxp pero no tiene por qué pintarse igual. Por otro lado, aunque se llame dark puedes simplemente poner otros colores y ocultar algunos tiles para simular otras cosas. Por ejemplo, puedes usarlo para simular que el jugador entra en una habitación con una luz de neón.
 
 ## HUD Alternativo
@@ -116,3 +118,35 @@ Ahora pueden pasar 2 cosas según configures:
 
 * **Unidireccional múltiple** El jugador entraría por la pantalla 1 y saldría por la pantalla 2, pero al entrar por la pantalla 2 saldría por la pantalla 3. Y así sucesivamente.
 Para esta configuración simplemente se debe poner el **teleportTo** de cada portal a la siguiente, no estás obligado a poner siempre la misma dirección de entrada y salida.
+
+## Puzle de salidas
+
+Con los atributos **puzzle** y **puzzleExit** la pantalla se convierte en un laberinto: solo se sale por el lado bueno con la combinación correcta de salidas. Solo funciona en el modo de juego normal (ni arcade ni levels).
+
+Cada lado tiene un valor, como en el teclado numérico:
+
+* **8** arriba
+* **2** abajo
+* **4** izquierda
+* **6** derecha
+
+* **puzzle**: la suma que hay que conseguir (un número par entre 2 y 240, y no menor que **puzzleExit**, porque la última salida siempre suma su valor).
+* **puzzleExit**: el lado por el que se sale al conseguirla (2, 4, 6 u 8).
+
+### Funcionamiento
+
+* Al entrar en la pantalla la suma empieza en 0.
+* Cada vez que el jugador intenta salir por un lado, se suma el valor de ese lado:
+    * Si es el lado **puzzleExit** y la suma es exactamente **puzzle**, pasa a la siguiente pantalla y el puzle queda resuelto para el resto de la partida.
+    * Si la suma se ha pasado de **puzzle**, salga por el lado que salga, vuelve a 0 y, con los mensajes del HUD activos, se muestra el mensaje **TEXT_PUZZLE** ("PERDIDO" por defecto; se desactiva con **hudShowPuzzleMessage**).
+    * En cualquier otro caso (incluido cualquier otro lado) reaparece por el lado opuesto de la misma pantalla.
+* Mientras la suma esté a 0, el jugador puede volver por el lado por el que entró sin que cuente. Es la única forma de salir sin resolver el puzle.
+* Una vez resuelto, todos los lados quedan libres.
+
+*Por ejemplo*: con **puzzle** 14 y **puzzleExit** 6, el jugador entra por la izquierda, sale por arriba (8) y reaparece abajo, y luego sale por la derecha (8 + 6 = 14): pasa a la pantalla de la derecha.
+
+Consideraciones:
+
+* La pantalla resuelta usa el mismo estado que matar a todos los enemigos o acertar la contraseña: no lo combines con ellos en la misma pantalla.
+* En vista lateral, caer por abajo también cuenta (2) y se reaparece arriba.
+* Ocupa 2 bytes por pantalla en el banco de datos, en todas las pantallas aunque solo una tenga puzle.

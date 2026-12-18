@@ -174,7 +174,7 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | **useBreakableTile** | sí / no | no | Permite usar tiles rompibles. |
 | **breakableIndividualArcade** | sí / no | sí | Modo arcade: los tiles rompibles se rompen de uno en uno y no se guarda su estado (ahorra un byte por pantalla; sin levelRestartOnDeath la pantalla no se recarga al morir). Desactivado: como en los demás modos, al romper uno se rompen todos los de la pantalla. |
 | **breakableCompletesScreen** | sí / no | no | Al romper los tiles rompibles de la pantalla (si se rompen de uno en uno, al romper el último) se da por completada y se quita el muro de enemigos, como al matar a todos los enemigos. Requiere useBreakableTile. |
-| **transpasableItems** | número | `16` | Cuántos tiles traspasables hay en la zona reservada tras el tile unlockable. |
+| **transpasableItems** | número | `16` | Tamaño de la zona reservada tras el último tile unlockable: los tiles traspasables son los de esa zona menos el último (con 16, son traspasables los 15 siguientes al unlockable). Las escaleras en diagonal (stepsCount) son los primeros de la zona. |
 | **respawnKey** | sí / no | no | Si vuelve a aparecer al entrar otra vez en la pantalla (no guarda estado por pantalla). |
 | **respawnKey2** | sí / no | no | Si vuelve a aparecer al entrar otra vez en la pantalla. |
 | **respawnLife** | sí / no | no | Si vuelve a aparecer al entrar otra vez en la pantalla. |
@@ -183,6 +183,10 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | **respawnShield** | sí / no | no | Si vuelve a aparecer al entrar otra vez en la pantalla. |
 | **respawnWeapon** | sí / no | sí | Si vuelve a aparecer al entrar otra vez en la pantalla. |
 | **respawnLantern** | sí / no | sí | Si vuelve a aparecer al entrar otra vez en la pantalla. |
+| **lanternHalo** | sí / no | no | Modo de la linterna. Desactivado: las pantallas oscuras usan tiles_dark.zxp y la linterna ilumina toda la pantalla. Activado: las pantallas oscuras quedan negras (no usa tiles_dark.zxp ni ocupa su memoria) y la linterna solo ilumina un halo alrededor del protagonista, con los tiles de un solo color (lanternHaloColor). En Next, con la linterna, fuera del halo los tiles y los sprites se ven oscurecidos con una trama en lugar de negros. |
+| **lanternHaloColor** | atributo de color | `6` | Color del halo de lanternHalo: tinta (color de los tiles y sprites dentro del halo), papel y brillo. En Next solo cuentan la tinta y el brillo (color de los tiles); con 0 (negro) los tiles no se tinen y conservan sus colores. |
+| **lanternHaloFlicker** | sí / no | no | El halo de lanternHalo parpadea: lanternHaloColor va sin brillo (se le quita si lo tiene) y se le pone el brillo la mitad de cada ciclo de animacion de los enemigos. Solo 128K. |
+| **lanternHaloDim** | número | `70` | Cuanto oscurece la trama de lanternHalo fuera del halo, en %: de 10 a 100, de 10 en 10 (otro valor va a la decena mas cercana; 100 = negro). Solo Next. |
 
 ## Monedas
 
@@ -249,6 +253,7 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | **hudShowShieldMessage** | sí / no | sí | Mensaje al coger el escudo (texto TEXT_SHIELD del editor de textos). |
 | **hudShowWeaponMessage** | sí / no | sí | Mensaje al coger el item weapon (TEXT_WEAPON de los textos del juego). |
 | **hudShowShieldLostMessage** | sí / no | sí | Mensaje al perder el escudo (texto TEXT_SHIELD_LOST del editor de textos). |
+| **hudShowPuzzleMessage** | sí / no | sí | Mensaje al fallar el puzle de salidas de una pantalla (atributos puzzle/puzzleExit; texto TEXT_PUZZLE del editor de textos). |
 | **hudShowDoorCodeMessage** | sí / no | sí | Mensaje al pedir el código de una puerta (texto TEXT_CODE del editor de textos), en la caja de mensajes del HUD. |
 
 ## Mapa del juego
@@ -256,6 +261,8 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | Atributo | Valores | Por defecto | Descripción |
 |---|---|---|---|
 | **gameMapRooms** | sí / no | no | Activa el mapa del juego con las habitaciones. |
+| **gameMapXAdjustment** | número | `14` | Posición horizontal del mapa del juego, en caracteres. |
+| **gameMapYAdjustment** | número | `10` | Posición vertical del mapa del juego, en caracteres. |
 | **gameMapSeparatedRooms** | sí / no | no | Muestra las habitaciones del mapa separadas en lugar de juntas. |
 | **gameMapOnlyVisited** | sí / no | no | Solo muestra las pantallas visitadas. |
 | **gameMapCurrentChar** | texto | `X` | Carácter que marca la habitación actual en el mapa del juego (uno, sin comillas ni barra \). |
@@ -310,3 +317,4 @@ Sólo en ZX Spectrum Next.
 |---|---|---|---|
 | **nextTileFlash** | sí / no | sí | Los tiles con FLASH en su atributo de tiles.zxp / tiles_dark.zxp parpadean durante la partida, como en 128K (intercambiando sus dos colores en la paleta). Solo tiles de 2 colores. |
 | **screenScrollTransition** | sí / no | no | Al cambiar de pantalla, la pantalla vieja se desplaza y entra la nueva con scroll (de 16 en 16 píxeles), en horizontal o en vertical según por dónde se salga. El HUD no se mueve. No se hace al pasar de nivel ni en arcade. |
+| **nextHudBackground** | sí / no | no | Las celdas vacías (tile 0) no tapan el HUD: lo que haya dibujado en hud.png / hud.scr en la zona de juego hace de fondo de todas las pantallas. Los demás tiles siguen siendo opacos. |
