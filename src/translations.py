@@ -10,7 +10,7 @@ TRANSLATIONS = {
         "memory": "MEMORIA",
         "build_game": "Compilar Juego",
         "build_verbose": "Compilar Detallado",
-        "build_graphics": "Compilar Gráficos",
+        "build_graphics": "Compilar Gráficos", "build_music": "Compilar Músicas",
         "build_tzx": "Compilar TZX",
         "build_tzx_confirm": "Se hará una compilación completa del juego y, además, las cintas TZX en dist/: "
                              "<juego>.tzx (normal) y, con turbo, <juego>-turbo.tzx y <juego>-turbo-experimental.tzx "
@@ -39,6 +39,7 @@ TRANSLATIONS = {
         "map_editor": "Editor de mapa (beta)",
         "graphics_manager": "Gráficos (tiles y sprites)",
         "sounds_manager": "Sonidos (efectos y músicas)",
+        "cover_editor": "Carátula de la cinta",
         "title_editor": "Editor Pantalla de Inicio",
         "redefine_editor": "Editor Pantalla Redefinir Teclas",
         "gamemap_editor": "Editor de pantalla de mapa",
@@ -158,7 +159,7 @@ TRANSLATIONS = {
         "memory": "MEMORY",
         "build_game": "Build Game",
         "build_verbose": "Build Verbose",
-        "build_graphics": "Build Graphics",
+        "build_graphics": "Build Graphics", "build_music": "Build Music",
         "build_tzx": "Build TZX",
         "build_tzx_confirm": "A full game build will be done, plus the TZX tapes in dist/: <game>.tzx (normal) "
                              "and, with turbo, <game>-turbo.tzx and <game>-turbo-experimental.tzx (the main program "
@@ -187,6 +188,7 @@ TRANSLATIONS = {
         "map_editor": "Map editor (beta)",
         "graphics_manager": "Graphics (tiles and sprites)",
         "sounds_manager": "Sounds (effects and music)",
+        "cover_editor": "Tape cover",
         "title_editor": "Title Screen Editor",
         "redefine_editor": "Redefine Keys Screen Editor",
         "gamemap_editor": "Map Screen Editor",

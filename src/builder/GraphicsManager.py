@@ -216,11 +216,8 @@ class GraphicsManager(EditorPage):
         self.editButtons = {".zxp": [], ".png": []}
         actions = QHBoxLayout()
         actions.setSpacing(8)
-        # PNG: el editor propio (PngEditor) ademas de los externos
-        editPng = button(self.texts["edit_png"], "primary", self.editPng)
-        editPng.setVisible(self.ext == ".png")
-        actions.addWidget(editPng)
-        self.editButtons[".png"].append(editPng)
+        # el editor propio (PngEditor, que tambien edita .zxp) ademas de los externos
+        actions.addWidget(button(self.texts["edit_png"], "primary", self.editPng))
         for ext, tools in ((".zxp", graphicsTools(app.app_settings)), (".png", imageTools(app.app_settings))):
             for tool in tools:
                 btn = button(self.texts["edit_with"].format(tool=tool["title"]), "primary",
@@ -392,17 +389,18 @@ class GraphicsManager(EditorPage):
 
     def editPng(self):
         name = self.selected()
-        if not name or self.ext != ".png":
+        if not name:
             return
         from builder.PngEditor import PngEditorPage
         zxp = self.zxp(name)
         kind = ("sprites" if zxp.startswith("sprites") else "tiles" if zxp in ("tiles", "tiles_dark")
                 else "extra" if zxp in ("bullet", "bulletOverhead", "enemyBullet", "sword") else "other")
-        app = self.app
+        app, ext = self.app, self.ext
 
         def back():
             page = GraphicsManager(app)
-            page.formatCombo.setCurrentIndex(page.formatCombo.findData(".png"))
+            if hasattr(page, "formatCombo"):        # solo en Next se elige entre ZXP y PNG
+                page.formatCombo.setCurrentIndex(page.formatCombo.findData(ext))
             page.reload(select=name)
             app.show_page(page, "graphics_manager")
         app.show_page(PngEditorPage(app, self.path(name), kind, back), "graphics_manager")

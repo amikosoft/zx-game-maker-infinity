@@ -2,6 +2,7 @@
 *.zx0
 *.bin
 *.tap
+!projects/*/assets/music/*.tap
 *.pdf
 src/bin/zxbasic/*
 *.tmp.png

@@ -5,6 +5,8 @@
   completa del Spectrum (32x24 caracteres) con el fondo real del juego (hud.scr o hud2.scr) y la
   zona de juego colocada segun layoutSkipWidth / layoutSkipHeight.
 - Modo TILES: pinta tiles (tiles o tiles oscuros) con la paleta. Boton izquierdo pinta, derecho borra.
+  En la paleta se pueden elegir varios tiles (arrastrando o con Mayusculas+clic) y se ponen a la vez; con
+  "Poner de 2 en 2" se colocan en filas de 2 (los 2 primeros arriba), como las llaves guardadas seguidas.
 - Modo OBJETOS: coloca sprites (sprites o sprites alt) y selecciona, mueve y borra objetos.
   El panel de la derecha edita el objeto seleccionado, o los atributos de la pantalla.
 - Rejilla de caracteres (8x8) sobre toda la pantalla, activable.
@@ -69,7 +71,11 @@ TEXTS = {
         "unlock_remember": "No volver a preguntar",
         "lock_dirty": "Hay cambios sin guardar: guárdalos o deshaz los cambios antes de bloquear.",
         "unlocked": "Edición desbloqueada: los cambios se guardan en maps.tmx.",
-        "help_tiles": "Pinta con el botón izquierdo (arrastrando) y borra con el derecho. Elige el tile en la paleta.",
+        "help_tiles": "Pinta con el botón izquierdo (arrastrando) y borra con el derecho. Elige el tile en la paleta: "
+                      "arrastrando (o con Mayúsculas+clic) eliges varios y se ponen a la vez.",
+        "tiles_by_two": "Poner de 2 en 2",
+        "tiles_by_two_tip": "Los tiles elegidos se ponen en filas de 2: los 2 primeros arriba y los siguientes debajo "
+                            "(p. ej. una llave de 4 tiles guardados seguidos).",
         "help_objects": "Clic izquierdo: selecciona un objeto, o coloca el sprite elegido en la paleta. Arrastra para "
                         "mover (ajuste de 8 px). Clic derecho: borra el objeto.",
         "screens": "PANTALLAS", "palette": "PALETA",
@@ -138,7 +144,11 @@ TEXTS = {
         "unlock_remember": "Do not ask again",
         "lock_dirty": "There are unsaved changes: save them or undo them before locking.",
         "unlocked": "Editing unlocked: changes are saved to maps.tmx.",
-        "help_tiles": "Paint with the left button (drag) and erase with the right one. Pick the tile in the palette.",
+        "help_tiles": "Paint with the left button (drag) and erase with the right one. Pick the tile in the palette: "
+                      "dragging (or Shift+click) picks several and they are placed at once.",
+        "tiles_by_two": "Place 2 by 2",
+        "tiles_by_two_tip": "The picked tiles are placed in rows of 2: the first 2 on top and the next ones below "
+                            "(e.g. a key of 4 tiles stored one after another).",
         "help_objects": "Left click: select an object, or place the sprite picked in the palette. Drag to move it "
                         "(snaps to 8 px). Right click: delete the object.",
         "screens": "SCREENS", "palette": "PALETTE",
@@ -189,7 +199,8 @@ INT_RE = re.compile(r"^-?\d+$")
 
 
 class TilePalette(QWidget):
-    """Tileset completo: al pulsar un tile emite su indice dentro del tileset."""
+    """Tileset completo: al pulsar un tile emite su indice dentro del tileset. Con multi, arrastrando (o con
+    Mayusculas+clic) se elige un rectangulo de tiles: selected es la esquina donde se empezo y last la otra."""
     picked = Signal(int)
 
     def __init__(self, parent=None):
@@ -199,6 +210,10 @@ class TilePalette(QWidget):
         self.columns = 1
         self.count = 0
         self.selected = -1
+        self.last = -1
+        self.multi = False
+        self.dragging = False
+        self.zoom = ZOOM              # se ajusta al ancho del panel (sin scroll horizontal)
 
     def setSet(self, image, ts):
         self.image = image
@@ -206,12 +221,29 @@ class TilePalette(QWidget):
         self.columns = ts.columns
         self.count = ts.tilecount
         rows = (self.count + self.columns - 1) // self.columns
-        self.setFixedSize(self.columns * self.tw * ZOOM, rows * self.th * ZOOM)
+        self.fitWidth()
         self.update()
 
-    def setSelected(self, index):
+    def fitWidth(self):
+        """Zoom para que el tileset quepa a lo ancho; el alto sigue al zoom (scroll vertical si hace falta)."""
+        self.zoom = max(0.5, self.width() / max(1, self.columns * self.tw))
+        rows = (self.count + self.columns - 1) // self.columns
+        self.setMinimumHeight(int(rows * self.th * self.zoom + 0.999))
+
+    def resizeEvent(self, _event):
+        self.fitWidth()
+
+    def setSelected(self, index, last=None):
         self.selected = index
+        self.last = index if last is None else last
         self.update()
+
+    def selectionRect(self):
+        """(col, fila, ancho, alto) de los tiles elegidos."""
+        a, b = self.selected, self.last if 0 <= self.last < self.count else self.selected
+        c0, c1 = sorted((a % self.columns, b % self.columns))
+        r0, r1 = sorted((a // self.columns, b // self.columns))
+        return c0, r0, c1 - c0 + 1, r1 - r0 + 1
 
     def paintEvent(self, _event):
         p = QPainter(self)
@@ -219,27 +251,47 @@ class TilePalette(QWidget):
         if self.image is not None and not self.image.isNull():
             for i in range(self.count):
                 col, row = i % self.columns, i // self.columns
-                dst = QRectF(col * self.tw * ZOOM, row * self.th * ZOOM, self.tw * ZOOM, self.th * ZOOM)
+                dst = QRectF(col * self.tw * self.zoom, row * self.th * self.zoom, self.tw * self.zoom, self.th * self.zoom)
                 src = QRectF(col * self.tw, row * self.th, self.tw, self.th)
                 p.drawImage(dst, self.image, src)
         if 0 <= self.selected < self.count:
-            col, row = self.selected % self.columns, self.selected // self.columns
+            col, row, w, h = self.selectionRect()
             p.setPen(QPen(QColor(colors()["accent"]), 2))
-            p.drawRect(QRectF(col * self.tw * ZOOM + 1, row * self.th * ZOOM + 1,
-                              self.tw * ZOOM - 2, self.th * ZOOM - 2))
+            p.drawRect(QRectF(col * self.tw * self.zoom + 1, row * self.th * self.zoom + 1,
+                              w * self.tw * self.zoom - 2, h * self.th * self.zoom - 2))
         p.end()
+
+    def indexAt(self, pos):
+        col = int(pos.x() // (self.tw * self.zoom))
+        row = int(pos.y() // (self.th * self.zoom))
+        index = row * self.columns + col
+        return index if 0 <= col < self.columns and 0 <= index < self.count else None
 
     def mousePressEvent(self, event):
         if self.image is None or event.button() != Qt.MouseButton.LeftButton:
             return
-        pos = event.position()
-        col = int(pos.x() // (self.tw * ZOOM))
-        row = int(pos.y() // (self.th * ZOOM))
-        index = row * self.columns + col
-        if 0 <= col < self.columns and 0 <= index < self.count:
-            self.selected = index
+        index = self.indexAt(event.position())
+        if index is None:
+            return
+        if self.multi and event.modifiers() & Qt.KeyboardModifier.ShiftModifier and 0 <= self.selected < self.count:
+            self.last = index
+        else:
+            self.selected = self.last = index
+            self.dragging = self.multi
+        self.update()
+        self.picked.emit(self.selected)
+
+    def mouseMoveEvent(self, event):
+        if not self.dragging:
+            return
+        index = self.indexAt(event.position())
+        if index is not None and index != self.last:
+            self.last = index
             self.update()
-            self.picked.emit(index)
+            self.picked.emit(self.selected)
+
+    def mouseReleaseEvent(self, _event):
+        self.dragging = False
 
 
 class MapCanvas(QWidget):
@@ -258,6 +310,8 @@ class MapCanvas(QWidget):
         self.onPick = None
         self.zoom = ZOOM
         self.layout = []      # mapa completo: (pantalla, x, y) en pixeles del lienzo
+        self.hover = None     # pixel del mapa bajo el raton (para ver el bloque de tiles antes de ponerlo)
+        self.setMouseTracking(mapMode is None)
         self.setFixedSize(round(CHARS_W * TILE * ZOOM), round(CHARS_H * TILE * ZOOM))
 
     def fit(self, width, height):
@@ -314,7 +368,15 @@ class MapCanvas(QWidget):
 
     def mouseMoveEvent(self, event):
         if self.mapMode is None and self.editor.key is not None:
-            self.editor.onMove(*self.toMap(event.position().x(), event.position().y()))
+            self.hover = self.toMap(event.position().x(), event.position().y())
+            self.editor.onMove(*self.hover)
+            if self.editor.mode == "tiles":
+                self.update()
+
+    def leaveEvent(self, _event):
+        if self.hover is not None:
+            self.hover = None
+            self.update()
 
     def mouseReleaseEvent(self, _event):
         if self.mapMode is None and self.editor.key is not None:
@@ -337,7 +399,30 @@ class MapCanvas(QWidget):
                 self._paintNumber(p, key, x, y, current=(key == ed.key))
         else:
             self._paintScreen(p, ed.key, 0, 0, self.zoom, grid=ed.gridOn, selected=True)
+            self._paintStamp(p)
         p.end()
+
+    def _paintStamp(self, p):
+        """Pestaña Tiles: el bloque elegido en la paleta, semitransparente, donde se pondria al pulsar."""
+        ed = self.editor
+        if self.hover is None or ed.mode != "tiles" or ed.readOnly:
+            return
+        place = ed.stampAt(*self.hover)
+        if place is None:
+            return
+        col, row, block = place
+        cell = TILE * self.zoom
+        x0, y0 = self.toCanvas((ed.key[0] + col) * TILE, (ed.key[1] + row) * TILE, ed.key, 0, 0, self.zoom)
+        p.setOpacity(0.65)
+        for dy, gids in enumerate(block):
+            for dx, gid in enumerate(gids):
+                if ed.inside(col + dx, row + dy):
+                    self._drawGid(p, gid & FLIP_MASK, QRectF(x0 + dx * cell, y0 + dy * cell, cell, cell))
+        p.setOpacity(1)
+        w, h = max(len(r) for r in block), len(block)
+        p.setPen(QPen(QColor(colors()["accent"]), 1, Qt.PenStyle.DashLine))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(QRectF(x0, y0, w * cell - 1, h * cell - 1))
 
     def gameMapCells(self):
         """Habitacion -> celda (columna, fila) del mapa del juego, como pathDraw de draw.bas:
@@ -818,6 +903,8 @@ class MapEditor(EditorPage):
         self.clipboard = None         # (sprite, puntos referenciados) copiados con Ctrl+C
         self.lastPoint = None         # ultimo clic en la pestaña Objetos: donde se pega
         self.selectedGid = {"tiles": None, "objects": None}
+        self.tileSelection = None     # (conjunto, primero, ultimo) de los tiles elegidos en la paleta
+        self.tileBlock = None         # gids que se ponen a la vez, por filas
         self.stroke = None
         self.gridOn = True
         self._viewport = (760, 700)
@@ -907,6 +994,7 @@ class MapEditor(EditorPage):
         sideScroll = QScrollArea()
         sideScroll.setWidget(panel)
         sideScroll.setWidgetResizable(True)
+        sideScroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)   # todo se ajusta al ancho
         sideScroll.setFrameShape(QFrame.Shape.NoFrame)
         sideScroll.setFixedWidth(380)
         sideScroll.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
@@ -993,8 +1081,14 @@ class MapEditor(EditorPage):
         self.palette.picked.connect(self.onPalettePicked)
         scroll = QScrollArea()
         scroll.setWidget(self.palette)
+        scroll.setWidgetResizable(True)          # la paleta se ajusta al ancho: sin scroll horizontal
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFixedHeight(260)
         layout.addWidget(scroll)
+        self.byTwoCheck = QCheckBox(self.texts["tiles_by_two"])
+        self.byTwoCheck.setToolTip(self.texts["tiles_by_two_tip"])
+        self.byTwoCheck.toggled.connect(lambda _on: self.updateTileBlock())
+        layout.addWidget(self.byTwoCheck)
         self.helpLabel = label("", "muted", wrap=True)
         layout.addWidget(self.helpLabel)
         # solo en la pestaña Tiles (ver onTabChanged)
@@ -1013,6 +1107,7 @@ class MapEditor(EditorPage):
         self.pageLayouts[index].insertWidget(0, self.paletteBox)   # arriba: debajo queda el estiramiento
         self.paletteBox.show()
         self.tileTypesBtn.setVisible(index == 1)
+        self.byTwoCheck.setVisible(index == 1)
         self.fillSets(OBJECT_SET_NAMES if index == 0 else TILE_SET_NAMES)
         if not self.fitsTab(self.target):
             self.target = None               # el objeto seleccionado no es de esta pestaña
@@ -1274,6 +1369,11 @@ class MapEditor(EditorPage):
         if ts is None:
             return
         self.palette.setSet(self.image(ts), ts)
+        self.palette.multi = self.mode == "tiles"
+        sel = self.tileSelection
+        if self.mode == "tiles" and sel is not None and sel[0] == ts.name:
+            self.palette.setSelected(sel[1], sel[2])
+            return
         selected = self.selectedGid[self.mode]
         self.palette.setSelected(ts.index(selected) if selected is not None and ts.contains(selected) else -1)
 
@@ -1281,6 +1381,28 @@ class MapEditor(EditorPage):
         ts = self._tileset(self.setCombo.currentData())
         if ts is not None:
             self.selectedGid[self.mode] = ts.firstgid + index
+            if self.mode == "tiles":
+                self.tileSelection = (ts.name, self.palette.selected, self.palette.last)
+                self.updateTileBlock()
+
+    def updateTileBlock(self):
+        """Los gids que se ponen a la vez: el rectangulo elegido en la paleta o, de 2 en 2, sus tiles
+        en orden (de izquierda a derecha y de arriba abajo) en filas de 2."""
+        sel = self.tileSelection
+        ts = self._tileset(sel[0]) if sel is not None else None
+        if ts is None:
+            self.tileBlock = None
+            return
+        _name, first, last = sel
+        c0, c1 = sorted((first % ts.columns, last % ts.columns))
+        r0, r1 = sorted((first // ts.columns, last // ts.columns))
+        rows = [[ts.firstgid + r * ts.columns + c for c in range(c0, c1 + 1) if r * ts.columns + c < ts.tilecount]
+                for r in range(r0, r1 + 1)]
+        rows = [row for row in rows if row]
+        if self.byTwoCheck.isChecked():
+            flat = [gid for row in rows for gid in row]
+            rows = [flat[i:i + 2] for i in range(0, len(flat), 2)]
+        self.tileBlock = rows or None
 
     def _tileset(self, name):
         for ts in self.tmx.tilesets:
@@ -1846,14 +1968,15 @@ class MapEditor(EditorPage):
             return                     # fuera de la zona de juego (fondo del HUD): no se edita
         if self.mode == "tiles":
             self.selectCell(mx, my)            # muestra las propiedades de la celda (texto, si lo tiene)
-            gid = self.selectedGid["tiles"] if button == Qt.MouseButton.LeftButton else \
-                (EMPTY_TILE if button == Qt.MouseButton.RightButton else None)
-            if gid is None:
+            block = self.currentBlock() if button == Qt.MouseButton.LeftButton else \
+                ([[EMPTY_TILE]] if button == Qt.MouseButton.RightButton else None)
+            if block is None:
                 if button == Qt.MouseButton.LeftButton:
                     self.setStatus(self.texts["no_tile"], "error")
                 return
             self.tmx.pushUndo()
-            self.stroke = {"kind": "paint", "gid": gid, "changed": False}
+            # al arrastrar, los bloques se ponen uno junto a otro (alineados con el primero)
+            self.stroke = {"kind": "paint", "block": block, "origin": (col, row), "changed": False}
             self.paintAt(mx, my)
             return
 
@@ -1912,11 +2035,38 @@ class MapEditor(EditorPage):
         else:
             self.tmx.discardUndo()
 
-    def paintAt(self, mx, my):
+    def currentBlock(self):
+        """Los gids que pone el boton izquierdo (por filas), o None si no hay tile elegido."""
+        if self.tileBlock:
+            return self.tileBlock
+        return [[self.selectedGid["tiles"]]] if self.selectedGid["tiles"] else None
+
+    def stampAt(self, mx, my):
+        """(col, fila, bloque) donde caeria el bloque con el raton en (mx, my): mientras se pinta, alineado
+        con el primero; si no, en la celda del raton. None fuera de la zona de juego o sin bloque."""
         col, row = self.cellOf(mx, my)
         if not self.inside(col, row):
+            return None
+        s = self.stroke
+        block = s["block"] if s is not None and s["kind"] == "paint" else self.currentBlock()
+        if not block:
+            return None
+        if s is not None and s["kind"] == "paint":
+            (oc, orow), w, h = s["origin"], max(len(r) for r in block), len(block)
+            col, row = oc + (col - oc) // w * w, orow + (row - orow) // h * h
+        return col, row, block
+
+    def paintAt(self, mx, my):
+        place = self.stampAt(mx, my)
+        if place is None:
             return
-        if self.tmx.setTile(self.key, col, row, self.stroke["gid"]):
+        col, row, block = place
+        changed = False
+        for dy, gids in enumerate(block):
+            for dx, gid in enumerate(gids):
+                if self.inside(col + dx, row + dy) and self.tmx.setTile(self.key, col + dx, row + dy, gid):
+                    changed = True
+        if changed:
             self.stroke["changed"] = True
             self.canvas.update()
 

@@ -18,7 +18,7 @@ from pathlib import Path
 
 # scripts del motor: en la version compilada van dentro del paquete (sys._MEIPASS), si no junto a este fichero
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-SCRIPTS = {"build": "build.py", "graphics": "build-graphics.py", "sprites-preview": "sprites-preview.py"}
+SCRIPTS = {"build": "build.py", "graphics": "build-graphics.py", "music": "build-music.py", "sprites-preview": "sprites-preview.py"}
 
 
 def runScript(path, args):

@@ -5,20 +5,26 @@ A la izquierda el tileset y a la derecha dos pestañas:
 - Tipos: se elige un tipo y se pulsa un tile; en los que admiten rango, Mayusculas+clic marca el ultimo.
   Al aplicar se guardan como type de cada <tile> (el ultimo de un rango como <codigo>_end), que es lo
   que lee tiled-build.py.
+  En los de rango se puede ampliar el rango por la izquierda o la derecha haciendo hueco en el tileset:
+  se insertan tiles vacios y se corren los siguientes en los graficos, todas las pantallas, los tipos y
+  los atributos con numero de tile (ver TilesetShift). Se confirma, se guarda al momento y no se deshace.
+- Mover tiles: se eligen tiles en el tileset (arrastrando un rectangulo o con Ctrl+clic) y se llevan a otro
+  sitio (arrastrandolos o con las flechas). Los tiles normales que habia en el destino pasan a los huecos
+  que deja la seleccion; no se puede pisar un tile con tipo o atributo que no este en la seleccion.
 - Atributos: los atributos del juego que tienen que ver con los tiles (los mismos controles que el
   editor de atributos del juego). Se guardan en gameAttributes.json del proyecto.
 """
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHBoxLayout, QListWidget,
-                               QListWidgetItem, QScrollArea, QTabWidget, QVBoxLayout, QWidget)
+                               QListWidgetItem, QScrollArea, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 from builder.GameAttributes import attributesFromMap, getProjectPlatform, loadGameAttributes, saveGameAttributes
 from builder.GameAttributesEditor import AttributeRow, GameAttributesEditor
 from builder.helper import MAPS_FILE, MAPS_PROJECT
 from builder.MapProperties import catalogProperties, categoryVisible, loadEnums, withRenamedProperties
-from builder.QtUi import button, colors, error, label, setFlag, setRole
+from builder.QtUi import button, colors, confirm, error, label, setFlag, setRole
 from builder.TileTypes import (ATTRIBUTE_COLORS, SOLID_ROWS, TILE_ATTRIBUTES, TILE_NUMBER_ATTRIBUTES, TILE_TYPE_GROUPS,
                                TYPE_KIND, WARNINGS, attributeTiles, tileTypeWarnings)
 
@@ -52,6 +58,55 @@ TEXTS = {
         "no_start": "Pulsa primero el tile inicial del rango.",
         "tile_tip": "Tile {tile}: {name}", "tile_free": "Tile {tile}",
         "readonly": "Solo lectura: desbloquea el editor para cambiar los tipos.",
+        "grow": "Ampliar el rango (tiles):", "grow_left": "◀ Por la izquierda", "grow_right": "Por la derecha ▶",
+        "grow_tip": "Inserta tiles vacíos junto al rango y corre los siguientes: cambia los gráficos, todas las "
+                    "pantallas, los tipos y los atributos con número de tile.",
+        "grow_title": "Reajustar el tileset",
+        "grow_ask": "Se insertarán {n} tiles vacíos {side} de «{name}» y los tiles desde el {pos} se correrán {n} "
+                    "posiciones hasta los huecos libres ({gaps}). «{name}» pasará a ser los tiles {a}–{b}.\n\n"
+                    "Se cambiarán:\n· {screens} pantallas del mapa\n· los tipos de tiles y los atributos con número de tile\n"
+                    "· los gráficos: {files}\n\n"
+                    "El mapa y los gráficos se guardan ahora y no se puede deshacer.{pending}{warnings}\n\n¿Seguir?",
+        "grow_side_left": "antes", "grow_side_right": "después",
+        "grow_pending": "\n\nTambién se guardan los cambios que tengas sin guardar en el mapa y en esta ventana.",
+        "grow_warnings": "\n\n⚠ Atención:\n{lines}",
+        "grow_solid": "· Los tiles {tiles} dejan de estar en las {rows} primeras filas: ya no serán sólidos.",
+        "grow_attr": "· «{name}» marcará otros tiles: {before} → {after}.",
+        "grow_no_room": "No hay sitio: hacen falta {n} tiles libres (sin usar en el mapa, sin tipo y sin dibujo) "
+                        "desde el {pos} hasta el final del tileset y hay {free}.",
+        "grow_blocked": "No hay sitio: algunos gráficos tienen menos tiles que el tileset y se perderían tiles con dibujo.\n\n{lines}",
+        "grow_drawn": "· {file}: tiles {tiles} tienen dibujo.",
+        "grow_done": "Tileset reajustado: «{name}» = tiles {a}–{b}. {screens} pantallas cambiadas.",
+        "grow_error": "No se pudo reajustar el tileset:\n{error}",
+        "move_mode": "Mover tiles", "move_apply": "MOVER", "move_reset": "Volver a su sitio",
+        "move_tip": "Elige tiles en el tileset (arrastrando o con Ctrl+clic) y llévalos a otro sitio arrastrándolos "
+                    "o con las flechas. Los tiles normales del destino pasan a los huecos que deja la selección.",
+        "move_hint": "Elige tiles: arrastra un rectángulo o usa Ctrl+clic. Después arrástralos o usa las flechas.",
+        "move_state": "{n} tiles elegidos. Desplazamiento: {dx} columnas, {dy} filas.",
+        "move_out": "Se sale del tileset.",
+        "move_special": "Pisaría tiles con tipo o atributo fuera de la selección: {tiles}.",
+        "move_split": "Partiría el rango de «{name}»: elige todos sus tiles o ninguno.",
+        "move_ok": "Se puede mover: {swap}.",
+        "move_swap": "los tiles {tiles} del destino pasan a {to}", "move_noswap": "el destino está libre de tiles con tipo",
+        "move_title": "Mover tiles",
+        "move_ask": "Se moverán {n} tiles ({from_} → {to}).{swap}\n\nSe cambiarán:\n· {screens} pantallas del mapa\n"
+                    "· los tipos de tiles y los atributos con número de tile\n· los gráficos: {files}\n\n"
+                    "El mapa y los gráficos se guardan ahora y no se puede deshacer.{pending}{warnings}\n\n¿Seguir?",
+        "move_ask_swap": "\nLos tiles {tiles} que había en el destino pasan a {to}.",
+        "move_solid": "· Cambian de zona sólida (3 primeras filas): {tiles}.",
+        "move_done": "Tiles movidos. {screens} pantallas cambiadas.",
+        "shrink": "Reducir el rango:", "shrink_title": "Reducir el rango",
+        "shrink_tip": "Quita tiles del rango por ese lado: se borran de los gráficos y quedan libres; en el mapa se "
+                      "cambian por el tile vacío. El resto del tileset no se mueve.",
+        "shrink_ask": "Se quitará{plural} {what} de «{name}», que pasará a ser {range}.\n\n"
+                      "· Se borran de los gráficos ({files}) y quedan libres.\n· {screens}\n\n"
+                      "El mapa y los gráficos se guardan ahora y no se puede deshacer.{pending}{warnings}\n\n¿Seguir?",
+        "shrink_screens": "{screens} pantallas los usan: allí se cambian por el tile vacío (0).",
+        "shrink_unused": "No se usan en ninguna pantalla.",
+        "shrink_attr": "· «{name}» es el tile {tile}, que se quita: queda a 0.",
+        "shrink_one": "el tile {tiles}", "shrink_many": "los tiles {tiles}", "shrink_plural": "n",
+        "shrink_too_much": "«{name}» tiene {size} tiles: tiene que quedar al menos uno.",
+        "shrink_done": "Rango reducido: «{name}» = {range}. {screens} pantallas cambiadas.",
     },
     "en": {
         "title": "Tile settings",
@@ -76,6 +131,55 @@ TEXTS = {
         "no_start": "Click the first tile of the range first.",
         "tile_tip": "Tile {tile}: {name}", "tile_free": "Tile {tile}",
         "readonly": "Read only: unlock the editor to change the types.",
+        "grow": "Grow the range (tiles):", "grow_left": "◀ On the left", "grow_right": "On the right ▶",
+        "grow_tip": "Inserts empty tiles next to the range and moves the following ones: it changes the graphics, "
+                    "every screen, the types and the attributes with a tile number.",
+        "grow_title": "Rearrange the tileset",
+        "grow_ask": "{n} empty tiles will be inserted {side} «{name}» and the tiles from {pos} on will move {n} "
+                    "places up to the free gaps ({gaps}). «{name}» will be tiles {a}–{b}.\n\n"
+                    "It changes:\n· {screens} screens of the map\n· the tile types and the attributes with a tile number\n"
+                    "· the graphics: {files}\n\n"
+                    "The map and the graphics are saved now and it cannot be undone.{pending}{warnings}\n\nGo on?",
+        "grow_side_left": "before", "grow_side_right": "after",
+        "grow_pending": "\n\nYour unsaved changes in the map and in this window are saved too.",
+        "grow_warnings": "\n\n⚠ Warning:\n{lines}",
+        "grow_solid": "· Tiles {tiles} leave the first {rows} rows: they will not be solid any more.",
+        "grow_attr": "· «{name}» will mark other tiles: {before} → {after}.",
+        "grow_no_room": "There is no room: {n} free tiles (unused in the map, without a type and not drawn) are needed "
+                        "from {pos} to the end of the tileset and there are {free}.",
+        "grow_blocked": "There is no room: some graphics have fewer tiles than the tileset and drawn tiles would be lost.\n\n{lines}",
+        "grow_drawn": "· {file}: tiles {tiles} are drawn.",
+        "grow_done": "Tileset rearranged: «{name}» = tiles {a}–{b}. {screens} screens changed.",
+        "grow_error": "Could not rearrange the tileset:\n{error}",
+        "move_mode": "Move tiles", "move_apply": "MOVE", "move_reset": "Back to place",
+        "move_tip": "Pick tiles in the tileset (dragging or Ctrl+click) and take them elsewhere by dragging them "
+                    "or with the arrows. The plain tiles at the destination go to the gaps the selection leaves.",
+        "move_hint": "Pick tiles: drag a rectangle or use Ctrl+click. Then drag them or use the arrows.",
+        "move_state": "{n} tiles picked. Offset: {dx} columns, {dy} rows.",
+        "move_out": "It goes out of the tileset.",
+        "move_special": "It would overwrite tiles with a type or attribute outside the selection: {tiles}.",
+        "move_split": "It would split the range of «{name}»: pick all of its tiles or none.",
+        "move_ok": "It can be moved: {swap}.",
+        "move_swap": "tiles {tiles} at the destination go to {to}", "move_noswap": "the destination has no typed tiles",
+        "move_title": "Move tiles",
+        "move_ask": "{n} tiles will be moved ({from_} → {to}).{swap}\n\nIt changes:\n· {screens} screens of the map\n"
+                    "· the tile types and the attributes with a tile number\n· the graphics: {files}\n\n"
+                    "The map and the graphics are saved now and it cannot be undone.{pending}{warnings}\n\nGo on?",
+        "move_ask_swap": "\nTiles {tiles} that were at the destination go to {to}.",
+        "move_solid": "· They change solid zone (first 3 rows): {tiles}.",
+        "move_done": "Tiles moved. {screens} screens changed.",
+        "shrink": "Shrink the range:", "shrink_title": "Shrink the range",
+        "shrink_tip": "Removes tiles from the range on that side: they are erased from the graphics and become free; "
+                      "in the map they are replaced by the empty tile. The rest of the tileset does not move.",
+        "shrink_ask": "{What} will be removed from «{name}», which will be {range}.\n\n"
+                      "· They are erased from the graphics ({files}) and become free.\n· {screens}\n\n"
+                      "The map and the graphics are saved now and it cannot be undone.{pending}{warnings}\n\nGo on?",
+        "shrink_screens": "{screens} screens use them: there they are replaced by the empty tile (0).",
+        "shrink_unused": "No screen uses them.",
+        "shrink_attr": "· «{name}» is tile {tile}, which is removed: it becomes 0.",
+        "shrink_one": "tile {tiles}", "shrink_many": "tiles {tiles}", "shrink_plural": "",
+        "shrink_too_much": "«{name}» has {size} tiles: at least one must be left.",
+        "shrink_done": "Range shrunk: «{name}» = {range}. {screens} screens changed.",
     },
 }
 
@@ -256,6 +360,7 @@ class TileAttributes:
 class TileTypesCanvas(QWidget):
     """Tileset ampliado con las zonas (sólidos e items), los tiles con tipo y los del tipo elegido."""
     clicked = Signal(int, bool)        # indice del tile, Mayusculas pulsada
+    moved = Signal()                   # cambia la seleccion o el desplazamiento (modo mover)
 
     def __init__(self, image, ts, model, describe):
         super().__init__()
@@ -264,6 +369,13 @@ class TileTypesCanvas(QWidget):
         self.columns, self.count = ts.columns, ts.tilecount
         self.code = None
         self.attrTiles = {}              # atributo -> tiles (pestaña Atributos)
+        # modo mover: tiles elegidos, desplazamiento (columnas, filas), si el destino vale y el gesto en curso
+        self.moveMode = False
+        self.moveSel = set()
+        self.offset = (0, 0)
+        self.moveValid = True
+        self.gesture = None              # ("rect", ancla) / ("drag", celda de inicio, desplazamiento inicial)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         rows = (self.count + self.columns - 1) // self.columns
         self.setFixedSize(self.columns * self.tw * ZOOM, rows * self.th * ZOOM)
         self.setMouseTracking(True)
@@ -307,27 +419,110 @@ class TileTypesCanvas(QWidget):
             for tid in tids:
                 if tid < self.count:
                     p.drawRect(self.cellRect(tid, inset))
-        if self.code:
+        if self.code and not self.moveMode:
             p.setPen(QPen(QColor(PICKED_COLOR), 3))
             for tid in self.model.tilesOf(self.code):
                 if tid < self.count:
                     p.drawRect(self.cellRect(tid, 2))
+        if self.moveMode:
+            self.paintMove(p)
         p.end()
+
+    def destination(self, tid):
+        """Tile al que va tid con el desplazamiento, o None si se sale del tileset."""
+        col, row = tid % self.columns + self.offset[0], tid // self.columns + self.offset[1]
+        index = row * self.columns + col
+        return index if 0 <= col < self.columns and row >= 0 and index < self.count else None
+
+    def paintMove(self, p):
+        """Seleccion (punteada) y, si se ha desplazado, sus tiles en el destino (verde vale, rojo no)."""
+        p.setPen(QPen(QColor("#00c8ff"), 2, Qt.PenStyle.DashLine))
+        for tid in self.moveSel:
+            p.drawRect(self.cellRect(tid, 1))
+        if self.offset == (0, 0):
+            return
+        color = QColor("#3fd35a" if self.moveValid else "#ff4040")
+        for tid in self.moveSel:
+            to = self.destination(tid)
+            if to is None:
+                continue
+            col, row = tid % self.columns, tid // self.columns
+            p.setOpacity(0.85)
+            p.drawImage(self.cellRect(to), self.image, QRectF(col * self.tw, row * self.th, self.tw, self.th))
+            p.setOpacity(1)
+            p.setPen(QPen(color, 2))
+            p.drawRect(self.cellRect(to, 1))
+
+    def cellAt(self, pos):
+        return int(pos.x() // (self.tw * ZOOM)), int(pos.y() // (self.th * ZOOM))
+
+    def setMoveSel(self, tids):
+        self.moveSel = set(tids)
+        self.offset = (0, 0)
+        self.moved.emit()
+        self.update()
 
     def mousePressEvent(self, event):
         index = self.indexAt(event.position())
-        if index is not None and event.button() == Qt.MouseButton.LeftButton:
+        if index is None or event.button() != Qt.MouseButton.LeftButton:
+            return
+        if not self.moveMode:
             self.clicked.emit(index, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+            return
+        cell = self.cellAt(event.position())
+        src = (cell[1] - self.offset[1]) * self.columns + cell[0] - self.offset[0]
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.setMoveSel(self.moveSel ^ {index} if self.offset == (0, 0) else {index})
+        elif src in self.moveSel and 0 <= cell[0] - self.offset[0] < self.columns:
+            self.gesture = ("drag", cell, self.offset)        # se arrastra la seleccion
+        else:
+            self.gesture = ("rect", index)
+            self.setMoveSel({index})
 
     def mouseMoveEvent(self, event):
         index = self.indexAt(event.position())
-        self.setToolTip("" if index is None else self.describe(index))
+        if self.gesture is None or not self.moveMode:
+            if not self.moveMode:
+                self.setToolTip("" if index is None else self.describe(index))
+            return
+        if self.gesture[0] == "rect" and index is not None:
+            a, b = self.gesture[1], index
+            c0, c1 = sorted((a % self.columns, b % self.columns))
+            r0, r1 = sorted((a // self.columns, b // self.columns))
+            tids = {r * self.columns + c for r in range(r0, r1 + 1) for c in range(c0, c1 + 1)}
+            self.setMoveSel({tid for tid in tids if tid < self.count})
+        elif self.gesture[0] == "drag":
+            (c0, r0), (dx, dy) = self.gesture[1], self.gesture[2]
+            c, r = self.cellAt(event.position())
+            offset = (dx + c - c0, dy + r - r0)
+            if offset != self.offset:
+                self.offset = offset
+                self.moved.emit()
+                self.update()
+
+    def mouseReleaseEvent(self, _event):
+        self.gesture = None
+
+    def nudge(self, dx, dy):
+        if self.moveMode and self.moveSel:
+            self.offset = (self.offset[0] + dx, self.offset[1] + dy)
+            self.moved.emit()
+            self.update()
+
+    def keyPressEvent(self, event):
+        steps = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
+        if self.moveMode and event.key() in steps:
+            self.nudge(*steps[event.key()])
+        else:
+            super().keyPressEvent(event)
+
 
 
 class TileTypesDialog(QDialog):
     def __init__(self, editor, ts, image):
         super().__init__(editor)
         self.editor = editor
+        self.ts = ts
         self.lang = editor.lang
         self.t = TEXTS[self.lang]
         self.names = {code: (des if self.lang == "es" else den)
@@ -346,6 +541,21 @@ class TileTypesDialog(QDialog):
         self.canvas.clicked.connect(self.onTileClicked)
         left.addWidget(self.canvas)        # el tileset cabe entero: sin scroll
         left.addWidget(label(self.t["legend"].format(solid=SOLID_COLOR, items=ITEMS_COLOR)))
+        # mover tiles dentro del tileset
+        moveRow = QHBoxLayout()
+        self.moveModeBtn = button(self.t["move_mode"], "toggle", self.toggleMoveMode, tooltip=self.t["move_tip"])
+        self.moveModeBtn.setCheckable(True)
+        self.moveModeBtn.setEnabled(not editor.readOnly)
+        moveRow.addWidget(self.moveModeBtn)
+        self.moveApplyBtn = button(self.t["move_apply"], "primary", self.applyMove)
+        self.moveResetBtn = button(self.t["move_reset"], None, lambda: self.canvas.setMoveSel(self.canvas.moveSel))
+        moveRow.addWidget(self.moveApplyBtn)
+        moveRow.addWidget(self.moveResetBtn)
+        moveRow.addStretch(1)
+        left.addLayout(moveRow)
+        self.moveLabel = label("", "muted", wrap=True)
+        left.addWidget(self.moveLabel)
+        self.canvas.moved.connect(self.onMoveChanged)
         left.addStretch(1)
         columns.addLayout(left, 1)
 
@@ -365,6 +575,26 @@ class TileTypesDialog(QDialog):
         right.addWidget(self.helpLabel)
         self.removeBtn = button(self.t["remove"], None, self.removeType)
         right.addWidget(self.removeBtn)
+        # rangos: ampliar haciendo hueco en el tileset
+        growRow = QHBoxLayout()
+        growRow.addWidget(label(self.t["grow"], "muted"))
+        self.growSpin = QSpinBox()
+        self.growSpin.setRange(1, 32)
+        growRow.addWidget(self.growSpin)
+        self.growLeftBtn = button(self.t["grow_left"], None, lambda: self.growRange("left"), tooltip=self.t["grow_tip"])
+        self.growRightBtn = button(self.t["grow_right"], None, lambda: self.growRange("right"), tooltip=self.t["grow_tip"])
+        growRow.addWidget(self.growLeftBtn)
+        growRow.addWidget(self.growRightBtn)
+        growRow.addStretch(1)
+        right.addLayout(growRow)
+        shrinkRow = QHBoxLayout()
+        shrinkRow.addWidget(label(self.t["shrink"], "muted"))
+        self.shrinkLeftBtn = button(self.t["grow_left"], None, lambda: self.shrinkRange("left"), tooltip=self.t["shrink_tip"])
+        self.shrinkRightBtn = button(self.t["grow_right"], None, lambda: self.shrinkRange("right"), tooltip=self.t["shrink_tip"])
+        shrinkRow.addWidget(self.shrinkLeftBtn)
+        shrinkRow.addWidget(self.shrinkRightBtn)
+        shrinkRow.addStretch(1)
+        right.addLayout(shrinkRow)
         self.tabs.addTab(typesPage, self.t["tab_types"])
         self.tabs.addTab(self.attributesPage(), self.t["tab_attrs"])
         self.tabs.setFixedWidth(510)
@@ -385,6 +615,7 @@ class TileTypesDialog(QDialog):
         layout.addWidget(buttons)
         self.fillList()
         self.onTypePicked()
+        self.onMoveChanged()
 
     # ------------------------------------------------------------------ atributos
 
@@ -482,6 +713,12 @@ class TileTypesDialog(QDialog):
         self.canvas.update()
         self.helpLabel.setText(self.t["help_" + TYPE_KIND[code]] if code else "")
         self.removeBtn.setEnabled(bool(code) and bool(self.model.tilesOf(code)) and not self.editor.readOnly)
+        canGrow = bool(code) and TYPE_KIND[code] == "range" and code in self.model.range and not self.editor.readOnly
+        for widget in (self.growSpin, self.growLeftBtn, self.growRightBtn):
+            widget.setEnabled(canGrow)
+        canShrink = canGrow and self.model.range[code][1] > self.model.range[code][0]
+        for widget in (self.shrinkLeftBtn, self.shrinkRightBtn):
+            widget.setEnabled(canShrink)
 
     # ------------------------------------------------------------------ edicion
 
@@ -530,6 +767,309 @@ class TileTypesDialog(QDialog):
         self.fillList()
         self.onTypePicked()
         self.updateAttributeTiles()
+
+    # ------------------------------------------------------------------ hacer hueco en el tileset
+
+    def growRange(self, side):
+        """Amplia el rango del tipo elegido n tiles por un lado, corriendo los siguientes del tileset."""
+        from builder.TilesetShift import loadTilesetGraphics, shiftMapping
+        code, n, t = self.currentCode(), self.growSpin.value(), self.t
+        if code not in self.model.range or self.editor.readOnly:
+            return
+        if self.attrs.invalid:
+            error(self, t["title"], t["bad_int"].format(names=", ".join(sorted(self.attrs.invalid))))
+            return
+        tmx, ts = self.editor.tmx, self.ts
+        first, last = self.model.range[code]
+        pos = first if side == "left" else last + 1
+        count = ts.tilecount
+        try:
+            graphics = loadTilesetGraphics(tmx.folder)
+        except (OSError, ValueError, IndexError) as e:
+            error(self, t["grow_title"], t["grow_error"].format(error=e))
+            return
+        # huecos: los primeros n tiles libres despues de pos (sin usar, sin tipo, sin atributo y sin dibujo)
+        used = tmx.usedTileIds()
+        usedIds = set().union(*used.values()) if used else set()
+        types = self.model.toTileTypes()
+        referenced = {self.attrs.values.get(name) for name in TILE_NUMBER_ATTRIBUTES}
+        gaps = [tid for tid in range(pos, count)
+                if tid not in usedIds and tid not in types and tid not in referenced
+                and all(g.isEmpty(tid) for g in graphics)][:n]
+        if len(gaps) < n:
+            error(self, t["grow_title"], t["grow_no_room"].format(n=n, pos=pos, free=len(gaps)))
+            return
+        mapping = shiftMapping(pos, gaps)
+        blocked = []
+        for g in graphics:
+            drawn = g.lost(pos, gaps, mapping)
+            if drawn:
+                blocked.append(t["grow_drawn"].format(file=g.name, tiles=self.tileList(drawn)))
+        if blocked:
+            error(self, t["grow_title"], t["grow_blocked"].format(lines="\n".join(blocked)))
+            return
+        # avisos: tiles que salen de las filas solidas y atributos que marcarian otros tiles
+        warnings = []
+        solidEnd = SOLID_ROWS * ts.columns
+        leaving = [tid for tid in range(pos, solidEnd) if tid not in gaps and mapping(tid) >= solidEnd
+                   and (tid in usedIds or tid in types or any(not g.isEmpty(tid) for g in graphics))]
+        if leaving:
+            warnings.append(t["grow_solid"].format(tiles=self.tileList(leaving), rows=SOLID_ROWS))
+        newTypes = {mapping(tid): kind for tid, kind in types.items()}
+        newModel = TileTypeModel(newTypes)
+        newModel.range[code] = [first, last + n]
+        newValues = self.remappedValues(mapping)
+        sideView = self.attrs.saved.get("gameView", "side") != "overhead"
+        unlockable = newModel.range.get("unlockable")
+        before = {name: sorted(mapping(tid) for tid in tids) for name, tids in self.attributeTiles().items()}
+        after = attributeTiles(newValues, unlockable[1] if unlockable else None, sideView)
+        for name in sorted(set(before) | set(after)):
+            if before.get(name, []) != after.get(name, []):
+                warnings.append(t["grow_attr"].format(name=name, before=self.tileList(before.get(name, [])),
+                                                      after=self.tileList(after.get(name, []))))
+        screens = sum(1 for ids in used.values() if any(mapping(tid) != tid for tid in ids))
+        pending = tmx.dirty or types != self.original or bool(self.attrs.changes())
+        text = t["grow_ask"].format(
+            n=n, side=t["grow_side_" + side], name=self.names[code], pos=pos, a=first, b=last + n,
+            gaps=self.tileList(gaps),
+            screens=screens, files=", ".join(g.name for g in graphics) or "—",
+            pending=t["grow_pending"] if pending else "",
+            warnings=t["grow_warnings"].format(lines="\n".join(warnings)) if warnings else "")
+        if not confirm(self, t["grow_title"], text, warn=True):
+            return
+        if self.commitTileset(graphics, lambda g: g.shift(pos, gaps, mapping), mapping, newModel, newValues):
+            self.setStatus(t["grow_done"].format(name=self.names[code], a=first, b=last + n, screens=screens), "ok")
+
+    def commitTileset(self, graphics, changeGraphics, mapping, newModel, newValues, typesFirst=False):
+        """Aplica y guarda un reajuste del tileset: graficos, atributos con numero de tile, pantallas (con
+        mapping), tipos (newModel) y maps.tmx; vacia el deshacer del mapa. typesFirst: los tipos nuevos van
+        con los numeros viejos (al reducir) y se ponen antes de cambiar las pantallas."""
+        tmx, t = self.editor.tmx, self.t
+        try:
+            for g in graphics:
+                changeGraphics(g)
+                g.save()
+            # atributos del juego (gameAttributes.json) con numero de tile
+            self.attrs.values = newValues
+            if self.attrs.hasOwn:
+                self.attrs.save()
+                self.attrs.original = dict(newValues)
+            for row in self.attrs.rows.values():
+                row.showValue()
+                row.refresh()
+            # mapa: pantallas, tipos y propiedades; se guarda y se vacia el deshacer
+            if typesFirst:
+                tmx.setTileTypes(newModel.toTileTypes())
+            tmx.remapTiles(mapping)
+            if not typesFirst:
+                tmx.setTileTypes(newModel.toTileTypes())
+            self.model = newModel
+            self.canvas.model = newModel
+            self.original = newModel.toTileTypes()
+            if not self.editor.save():
+                raise OSError(tmx.path)
+            tmx.clearUndo()
+        except (OSError, ValueError) as e:
+            error(self, t["grow_title"], t["grow_error"].format(error=e))
+            return False
+        self.editor._images.clear()
+        self.canvas.image = self.editor.image(self.ts)
+        self.editor.canvas.update()
+        self.editor.showSet()
+        self.refresh()
+        return True
+
+    # ------------------------------------------------------------------ mover tiles
+
+    def toggleMoveMode(self):
+        on = self.moveModeBtn.isChecked()
+        self.canvas.moveMode = on
+        self.canvas.gesture = None
+        self.canvas.setMoveSel(set())
+        if on:
+            self.canvas.setFocus()
+
+    def specialTiles(self):
+        """Tiles que no se pueden pisar: con tipo (tambien los de dentro de un rango) o con atributo."""
+        special = set(self.model.toTileTypes())
+        for code in TYPE_KIND:
+            special.update(self.model.tilesOf(code))
+        for name in TILE_NUMBER_ATTRIBUTES:
+            value = self.attrs.values.get(name)
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                special.add(value)
+        return special
+
+    def movePlan(self):
+        """(mapping, desplazados, huecos, error) del movimiento del lienzo. mapping es una permutacion: la
+        seleccion va a su destino y los tiles del destino que no son de la seleccion pasan a los huecos."""
+        c, t = self.canvas, self.t
+        sel = sorted(c.moveSel)
+        if not sel or c.offset == (0, 0):
+            return None, [], [], None
+        dest = {tid: c.destination(tid) for tid in sel}
+        if any(to is None for to in dest.values()):
+            return None, [], [], t["move_out"]
+        displaced = sorted(set(dest.values()) - set(sel))
+        holes = sorted(set(sel) - set(dest.values()))
+        blocked = [tid for tid in displaced if tid in self.specialTiles()]
+        if blocked:
+            return None, [], [], t["move_special"].format(tiles=self.tileList(blocked))
+        table = dict(dest)
+        table.update(zip(displaced, holes))
+        mapping = lambda tid: table.get(tid, tid)
+        # los rangos tienen que seguir seguidos y en orden
+        for code, (first, last) in self.model.range.items():
+            moved = [mapping(tid) for tid in range(first, last + 1)]
+            if moved != list(range(moved[0], moved[0] + len(moved))):
+                return None, [], [], t["move_split"].format(name=self.names.get(code, code))
+        return mapping, displaced, holes, None
+
+    def onMoveChanged(self):
+        c, t = self.canvas, self.t
+        on = c.moveMode
+        self.moveApplyBtn.setVisible(on)
+        self.moveResetBtn.setVisible(on)
+        self.moveLabel.setVisible(on)
+        if not on:
+            return
+        mapping, displaced, holes, err = self.movePlan()
+        c.moveValid = err is None
+        if not c.moveSel:
+            text, role = t["move_hint"], "muted"
+        else:
+            text = t["move_state"].format(n=len(c.moveSel), dx=c.offset[0], dy=c.offset[1])
+            if err:
+                text, role = text + " " + err, "warn"
+            elif mapping is not None:
+                swap = t["move_swap"].format(tiles=self.tileList(displaced), to=self.tileList(holes)) if displaced \
+                    else t["move_noswap"]
+                text, role = text + " " + t["move_ok"].format(swap=swap), "ok"
+            else:
+                role = "muted"
+        self.moveLabel.setText(text)
+        setRole(self.moveLabel, role)
+        self.moveApplyBtn.setEnabled(mapping is not None)
+        self.moveResetBtn.setEnabled(c.offset != (0, 0))
+        c.update()
+
+    def applyMove(self):
+        from builder.TilesetShift import loadTilesetGraphics
+        t, tmx = self.t, self.editor.tmx
+        if self.editor.readOnly:
+            return
+        if self.attrs.invalid:
+            error(self, t["title"], t["bad_int"].format(names=", ".join(sorted(self.attrs.invalid))))
+            return
+        mapping, displaced, holes, err = self.movePlan()
+        if mapping is None:
+            return
+        try:
+            graphics = loadTilesetGraphics(tmx.folder)
+        except (OSError, ValueError, IndexError) as e:
+            error(self, t["move_title"], t["grow_error"].format(error=e))
+            return
+        sel = sorted(self.canvas.moveSel)
+        changedTiles = set(sel) | set(displaced)
+        used = tmx.usedTileIds()
+        screens = sum(1 for ids in used.values() if ids & changedTiles)
+        solidEnd = SOLID_ROWS * self.ts.columns
+        usedIds = set().union(*used.values()) if used else set()
+        crossing = [tid for tid in sorted(changedTiles) if (tid < solidEnd) != (mapping(tid) < solidEnd)
+                    and (tid in usedIds or any(not g.isEmpty(tid) for g in graphics))]
+        warnings = [t["move_solid"].format(tiles=self.tileList(crossing))] if crossing else []
+        types = self.model.toTileTypes()
+        newModel = TileTypeModel({mapping(tid): kind for tid, kind in types.items()})
+        newValues = self.remappedValues(mapping)
+        pending = tmx.dirty or types != self.original or bool(self.attrs.changes())
+        text = t["move_ask"].format(
+            n=len(sel), from_=self.tileList(sel), to=self.tileList(mapping(tid) for tid in sel),
+            swap=t["move_ask_swap"].format(tiles=self.tileList(displaced), to=self.tileList(holes)) if displaced else "",
+            screens=screens, files=", ".join(g.name for g in graphics) or "—",
+            pending=t["grow_pending"] if pending else "",
+            warnings=t["grow_warnings"].format(lines="\n".join(warnings)) if warnings else "")
+        if not confirm(self, t["move_title"], text, warn=True):
+            return
+        if self.commitTileset(graphics, lambda g: g.permute(mapping, changedTiles), mapping, newModel, newValues):
+            self.canvas.setMoveSel({mapping(tid) for tid in sel})       # la seleccion sigue en su sitio nuevo
+            self.setStatus(t["move_done"].format(screens=screens), "ok")
+
+    def shrinkRange(self, side):
+        """Quita n tiles del rango del tipo elegido por un lado: se borran de los graficos y quedan libres;
+        en el mapa, donde estaban se pone el tile 0 (vacio). El resto del tileset no se mueve."""
+        from builder.TilesetShift import loadTilesetGraphics
+        code, n, t = self.currentCode(), self.growSpin.value(), self.t
+        if code not in self.model.range or self.editor.readOnly:
+            return
+        if self.attrs.invalid:
+            error(self, t["title"], t["bad_int"].format(names=", ".join(sorted(self.attrs.invalid))))
+            return
+        tmx = self.editor.tmx
+        first, last = self.model.range[code]
+        if n > last - first:
+            error(self, t["grow_title"], t["shrink_too_much"].format(name=self.names[code], size=last - first + 1))
+            return
+        removed = list(range(first, first + n)) if side == "left" else list(range(last - n + 1, last + 1))
+        newRange = [first + n, last] if side == "left" else [first, last - n]
+        try:
+            graphics = loadTilesetGraphics(tmx.folder)
+        except (OSError, ValueError, IndexError) as e:
+            error(self, t["grow_title"], t["grow_error"].format(error=e))
+            return
+        gone = set(removed)
+        mapping = lambda tid: 0 if tid in gone else tid
+        newModel = TileTypeModel(self.model.toTileTypes())
+        newModel.range[code] = newRange
+        newValues = self.remappedValues(mapping)
+        used = tmx.usedTileIds()
+        screens = sum(1 for ids in used.values() if ids & gone)
+        warnings = []
+        for name in sorted(TILE_NUMBER_ATTRIBUTES):
+            if self.attrs.values.get(name) in gone:
+                warnings.append(t["shrink_attr"].format(name=name, tile=self.attrs.values[name]))
+        sideView = self.attrs.saved.get("gameView", "side") != "overhead"
+        unlockable = newModel.range.get("unlockable")
+        before = {name: sorted(tids) for name, tids in self.attributeTiles().items()}
+        after = attributeTiles(newValues, unlockable[1] if unlockable else None, sideView)
+        for name in sorted(set(before) | set(after)):
+            if before.get(name, []) != after.get(name, []):
+                warnings.append(t["grow_attr"].format(name=name, before=self.tileList(before.get(name, [])),
+                                                      after=self.tileList(after.get(name, []))))
+        pending = tmx.dirty or self.model.toTileTypes() != self.original or bool(self.attrs.changes())
+        text = t["shrink_ask"].format(
+            what=t["shrink_one" if n == 1 else "shrink_many"].format(tiles=self.tileList(removed)),
+            What=t["shrink_one" if n == 1 else "shrink_many"].format(tiles=self.tileList(removed)).capitalize(),
+            plural=t["shrink_plural"] if n > 1 else "", name=self.names[code], range=self.tileList(range(newRange[0], newRange[1] + 1)),
+            screens=t["shrink_screens"].format(screens=screens) if screens else t["shrink_unused"],
+            files=", ".join(g.name for g in graphics) or "—",
+            pending=t["grow_pending"] if pending else "",
+            warnings=t["grow_warnings"].format(lines="\n".join(warnings)) if warnings else "")
+        if not confirm(self, t["shrink_title"], text, warn=True):
+            return
+        if self.commitTileset(graphics, lambda g: g.clear(removed), mapping, newModel, newValues, typesFirst=True):
+            self.setStatus(t["shrink_done"].format(name=self.names[code],
+                                                   range=self.tileList(range(newRange[0], newRange[1] + 1)),
+                                                   screens=screens), "ok")
+
+    def remappedValues(self, mapping):
+        """Atributos de esta ventana con los numeros de tile corridos."""
+        values = dict(self.attrs.values)
+        for name in TILE_NUMBER_ATTRIBUTES:
+            value = values.get(name)
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                values[name] = mapping(value)
+        return values
+
+    @staticmethod
+    def tileList(tids):
+        """1, 2, 5–9: los tiles seguidos se juntan en un rango."""
+        tids, parts = sorted(tids), []
+        for tid in tids:
+            if parts and tid == parts[-1][1] + 1:
+                parts[-1][1] = tid
+            else:
+                parts.append([tid, tid])
+        return ", ".join(str(a) if a == b else f"{a}–{b}" for a, b in parts) or "—"
 
     def applyTypes(self):
         if self.attrs.invalid:

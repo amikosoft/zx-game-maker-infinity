@@ -11,11 +11,12 @@ import os
 import re
 import shutil
 
-from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer
+from PySide6.QtCore import QFileSystemWatcher, Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QInputDialog, QListWidget, QListWidgetItem, QVBoxLayout
 
 from builder.ExternalTools import appLogger, runTool, toolsOfKind
 from builder.helper import ASSETS_FOLDER
+from builder.MusicPlayer import SystemPlayer, renderSong
 from builder.QtUi import EditorPage, button, confirm, error, floatingPanel, label
 
 # carpeta -> (extension editable, extension que usa el juego), en el orden en que se muestran
@@ -60,6 +61,10 @@ TEXTS = {
         "delete_confirm": "¿Borrar {file}? No se puede deshacer.",
         "cloned": "Clonado {old} → {new}", "deleted": "Borrado {file}",
         "error": "No se pudo completar la operación:\n{error}",
+        "play": "▶ ESCUCHAR", "stop": "■ PARAR", "rendering": "Preparando {file}...",
+        "playing": "Sonando {file} ({time} hasta el loop)",
+        "not_pt3": "{file} no es un PT3 compilado (es un módulo de texto de Vortex Tracker): guárdalo como PT3 para escucharlo.",
+        "no_player": "No se puede reproducir: no hay pw-play, paplay ni aplay en el sistema.",
     },
     "en": {
         "title": "Sounds",
@@ -88,10 +93,33 @@ TEXTS = {
         "delete_confirm": "Delete {file}? This cannot be undone.",
         "cloned": "Cloned {old} → {new}", "deleted": "Deleted {file}",
         "error": "The operation could not be completed:\n{error}",
+        "play": "▶ LISTEN", "stop": "■ STOP", "rendering": "Preparing {file}...",
+        "playing": "Playing {file} ({time} up to the loop)",
+        "not_pt3": "{file} is not a compiled PT3 (it is a Vortex Tracker text module): save it as PT3 to listen to it.",
+        "no_player": "Cannot play: there is no pw-play, paplay or aplay on the system.",
     },
 }
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
+
+
+class RenderThread(QThread):
+    """Genera el .wav de una musica sin bloquear la ventana. Sin padre y guardado en RUNNING hasta que acaba:
+    si se cierra el panel mientras se prepara, el hilo termina solo."""
+    RUNNING = set()
+    done = Signal(object, object)       # (hilo, resultado de renderSong o excepcion)
+
+    def __init__(self, path):
+        super().__init__()
+        self.path = path
+        RenderThread.RUNNING.add(self)
+        self.finished.connect(lambda: RenderThread.RUNNING.discard(self))
+
+    def run(self):
+        try:
+            self.done.emit(self, renderSong(self.path))
+        except Exception as exc:
+            self.done.emit(self, exc)
 
 
 class SoundsManager(EditorPage):
@@ -121,6 +149,18 @@ class SoundsManager(EditorPage):
         side.addWidget(self.nameLabel)
         side.addWidget(self.infoLabel)
         side.addWidget(self.exportLabel)
+        # escuchar la musica seleccionada (.pt3 o .tap) como sonaria en el juego (builder/MusicPlayer.py)
+        self.player = SystemPlayer()
+        self.playing = None             # entrada que suena (o se esta preparando)
+        self.renderThread = None
+        self.playButton = button(self.texts["play"], "primary", self.togglePlay)
+        playRow = QHBoxLayout()
+        playRow.addWidget(self.playButton)
+        playRow.addStretch(1)
+        side.addLayout(playRow)
+        self.playTimer = QTimer(self)
+        self.playTimer.setSingleShot(True)
+        self.playTimer.timeout.connect(self.stopPlay)
         side.addStretch(1)
         # reemplazar, clonar y borrar el fichero seleccionado
         fileActions = QHBoxLayout()
@@ -223,6 +263,9 @@ class SoundsManager(EditorPage):
 
     def showSelected(self):
         entry = self.selected()
+        if entry != getattr(self, "playing", None):
+            self.stopPlay()
+        self.playButton.setVisible(entry is not None and entry[0] == "music")
         for btn in (self.replaceButton, self.cloneButton, self.deleteButton):
             btn.setEnabled(entry is not None)
         for kind in self.editButtons:
@@ -244,6 +287,60 @@ class SoundsManager(EditorPage):
         else:
             self.infoLabel.setText(self.texts["game_" + kind])
             self.exportLabel.setText("")
+
+    # ------------------------------------------------------------------ escuchar
+    def togglePlay(self):
+        if self.playing or self.renderThread:
+            self.stopPlay()
+            return
+        entry = self.selected()
+        if not entry or entry[0] != "music":
+            return
+        if not SystemPlayer.available():
+            self.setStatus(self.texts["no_player"], "error")
+            return
+        self.playing = entry
+        self.playButton.setText(self.texts["stop"])
+        self.setStatus(self.texts["rendering"].format(file=entry[1] + entry[2]))
+        self.renderThread = RenderThread(self.path(entry))
+        self.renderThread.done.connect(self.rendered)
+        self.renderThread.start()
+
+    def rendered(self, thread, result):
+        if thread is not self.renderThread:
+            return                      # se paro o se cambio de musica mientras se preparaba
+        self.renderThread = None
+        entry = self.playing
+        name = entry[1] + entry[2]
+        if isinstance(result, Exception):
+            self.stopPlay()
+            self.setStatus(self.texts["error"].format(error=result), "error")
+            return
+        if result is None:
+            self.stopPlay()
+            self.setStatus(self.texts["not_pt3"].format(file=name), "error")
+            return
+        wavPath, seconds = result
+        try:
+            self.player.play(wavPath)
+        except OSError as exc:
+            self.stopPlay()
+            self.setStatus(self.texts["error"].format(error=exc), "error")
+            return
+        self.playTimer.start(int(seconds * 1000) + 500)
+        self.setStatus(self.texts["playing"].format(file=name, time=f"{int(seconds) // 60}:{int(seconds) % 60:02d}"),
+                       "ok")
+
+    def stopPlay(self):
+        self.playing = None
+        self.renderThread = None
+        self.playTimer.stop()
+        self.player.stop()
+        self.playButton.setText(self.texts["play"])
+
+    def hideEvent(self, event):
+        self.stopPlay()
+        super().hideEvent(event)
 
     # ------------------------------------------------------------------ acciones
     def replaceFile(self):

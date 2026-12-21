@@ -20,7 +20,7 @@ import webbrowser
 FROZEN = getattr(sys, "frozen", False)
 os.chdir(os.path.join(os.path.dirname(sys.executable), "src") if FROZEN else os.path.dirname(os.path.abspath(__file__)))
 # version compilada: la compilacion y las herramientas las hace zxinfinity (ver zxinfinity.py)
-FROZEN_SCRIPTS = {"make-game": "build", "make-graphics": "graphics", "sprites-preview": "sprites-preview"}
+FROZEN_SCRIPTS = {"make-game": "build", "make-graphics": "graphics", "make-music": "music", "sprites-preview": "sprites-preview"}
 
 import pyfiglet
 from PySide6.QtCore import QEvent, QObject, QProcess, Qt, QThread, QTimer, Signal
@@ -41,7 +41,7 @@ from configuration.project import (DEFAULT_PROJECT, DEFAULT_PLATFORM, SUPPORTED_
                                    setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-version = "7.1.0"
+version = "7.2.0"
 RESTART_EXIT_CODE = 3
 
 # Secciones: clave -> (icono, clave de traduccion)
@@ -395,6 +395,7 @@ class ZXInfinityApp(QMainWindow):
                 ("game_attributes", self.open_game_attributes_editor, False),
                 ("edit_texts", self.open_text_editor, False),
                 ("console_mode", self.open_keys_editor, False),
+                ("cover_editor", self.open_cover_editor, False),
             ]),
             ("tools", [
                 ("__external__", None, False),          # herramientas externas (Tiled...), configurables
@@ -601,14 +602,14 @@ class ZXInfinityApp(QMainWindow):
         return newest
 
     @staticmethod
-    def newest_graphics_time():
-        """Fecha del .zxp (tiles, sprites, balas...) mas reciente del proyecto."""
+    def newest_asset_time(extension):
+        """Fecha del fichero mas reciente del proyecto con esa extension (.zxp de graficos, .pt3 de musicas)."""
         newest = 0.0
         root = os.path.join("..", "projects", PROJECT_NAME)
         for folder, dirs, files in os.walk(root):
             dirs[:] = [d for d in dirs if d != "dist" and not d.startswith(".")]
             for name in files:
-                if name.lower().endswith(".zxp"):
+                if name.lower().endswith(extension):
                     try:
                         newest = max(newest, os.path.getmtime(os.path.join(folder, name)))
                     except OSError:
@@ -616,17 +617,19 @@ class ZXInfinityApp(QMainWindow):
         return newest
 
     def on_build_check(self):
-        self.check_graphics_changes()
+        self.check_asset_changes("graphics", ".zxp", "make-graphics")
+        self.check_asset_changes("music", ".pt3", "make-music")
         self.update_build_info()
 
-    def check_graphics_changes(self):
-        """Si cambia un .zxp del proyecto, compila los graficos (make-graphics) sin esperar a pulsar nada.
-        La primera vez de cada proyecto solo guarda la fecha actual. Se marca antes de lanzarlo: si falla,
-        no se reintenta hasta que vuelva a cambiar un grafico."""
+    def check_asset_changes(self, key, extension, script):
+        """Si cambia un grafico (.zxp) o una musica (.pt3) del proyecto, los compila (make-graphics /
+        make-music) sin esperar a pulsar nada y sin salir de la pagina abierta (p. ej. el editor de graficos
+        tras guardar un .zxp). La primera vez de cada proyecto solo guarda la fecha actual.
+        Se marca antes de lanzarlo: si falla, no se reintenta hasta que vuelva a cambiar."""
         if self.script_running:
             return
-        newest = self.newest_graphics_time()
-        seen = self.app_settings.setdefault("graphics", {})
+        newest = self.newest_asset_time(extension)
+        seen = self.app_settings.setdefault(key, {})
         if PROJECT_NAME not in seen:
             seen[PROJECT_NAME] = newest
             self.save_settings()
@@ -634,7 +637,7 @@ class ZXInfinityApp(QMainWindow):
         if newest > seen[PROJECT_NAME]:
             seen[PROJECT_NAME] = newest
             self.save_settings()
-            self.run_script("make-graphics")
+            self.run_script(script, stay=True)
 
     def refresh_project_version(self):
         """Nombre del proyecto, su plataforma, version semver y numero de compilacion."""
@@ -779,6 +782,7 @@ class ZXInfinityApp(QMainWindow):
         self.add_action(menu, texts.get("build_verbose", "Build Verbose"),
                         lambda: self.run_script("make-game", ["--verbose"]), free)
         self.add_action(menu, texts.get("build_graphics", "Build Graphics"), lambda: self.run_script("make-graphics"), free)
+        self.add_action(menu, texts.get("build_music", "Build Music"), lambda: self.run_script("make-music"), free)
         if not isNextProject():
             self.add_action(menu, texts.get("build_tzx", "Build TZX"), self.build_tzx, free)
         if emulatorPlatform():
@@ -833,7 +837,8 @@ class ZXInfinityApp(QMainWindow):
         free = not self.script_running
         projects = menu.addMenu(texts.get("menu_projects", "Projects"))
         for name in listProjects():
-            self.add_action(projects, name, lambda n=name: self.switch_project(n, ask=True), free, checked=(name == PROJECT_NAME))
+            label = f"{name}  [{platformName(getProjectPlatform(gameAttributesFile(name)))}]"
+            self.add_action(projects, label, lambda n=name: self.switch_project(n, ask=True), free, checked=(name == PROJECT_NAME))
         self.add_action(menu, texts.get("project_new", "New project..."), self.new_project, free)
         self.add_action(menu, texts.get("project_clone", "Clone current project..."), self.clone_current_project, free)
         version = formatSemver(getProjectVersion(PROJECT_NAME))
@@ -1009,6 +1014,10 @@ class ZXInfinityApp(QMainWindow):
     def open_sounds_manager(self):
         from builder.SoundsManager import SoundsManager
         self.show_page(SoundsManager(self), "sounds_manager")
+
+    def open_cover_editor(self):
+        from builder.CoverEditor import CoverEditor
+        self.show_page(CoverEditor(self), "cover_editor")
 
     def open_screens_manager(self):
         from builder.ScreensManager import ScreensManager
@@ -1231,14 +1240,14 @@ class ZXInfinityApp(QMainWindow):
         self.set_status(self.texts().get("welcome", "Welcome"), None)
 
     # ------------------------------------------------------------------ scripts
-    def run_script(self, script_name, extra_args=None):
+    def run_script(self, script_name, extra_args=None, stay=False):
         """Lanza scripts/<nombre>.sh (.ps1 en Windows), o en la version compilada zxinfinity, y vuelca su
-        salida en el log."""
+        salida en el log. stay: sin cambiar de pagina (la salida va al log igualmente)."""
         if self.script_running:
             return
         if script_name == "make-game" and not self.check_boriel(lambda: self.run_script(script_name, extra_args)):
             return
-        if not self.show_log():
+        if not stay and not self.show_log():
             return
         windows = platform.system() == "Windows"
         if FROZEN:

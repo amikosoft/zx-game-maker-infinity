@@ -471,6 +471,69 @@ class TmxMap:
                     types[int(tile.get("id"))] = kind
         return types
 
+    def usedTileIds(self, names=("tiles", "dark tileset")):
+        """pantalla -> conjunto de tiles (indice dentro de su tileset) de esos tilesets que usa."""
+        sets = [ts for ts in self.tilesets if ts.name in names]
+        used = {}
+        for key in self.chunkEls:
+            ids = set()
+            for v in self.tiles(key):
+                gid = v & FLIP_MASK
+                for ts in sets:
+                    if ts.contains(gid):
+                        ids.add(gid - ts.firstgid)
+                        break
+            used[key] = ids
+        return used
+
+    def remapTiles(self, mapping, names=("tiles", "dark tileset"), numberProps=("dropTile", "finalItemTile")):
+        """Cambia los tiles de esos tilesets segun mapping(indice) -> indice nuevo: los de todas las pantallas
+        (con sus bits de volteo), los <tile> de los tilesets (tipos y animaciones), la propiedad "tile" de
+        los atributos de pantalla y las propiedades del mapa que son un numero de tile.
+        Devuelve las pantallas cambiadas."""
+        sets = [ts for ts in self.tilesets if ts.name in names]
+        changed = set()
+        for key in self.chunkEls:
+            values = self.tiles(key)
+            for i, v in enumerate(values):
+                gid = v & FLIP_MASK
+                for ts in sets:
+                    if ts.contains(gid):
+                        new = ts.firstgid + mapping(gid - ts.firstgid)
+                        if new != gid:
+                            values[i] = new | (v & ~FLIP_MASK)
+                            changed.add(key)
+                        break
+        self._changedChunks |= changed
+        for ts in sets:
+            el = self._tilesetEl(ts.name)
+            tiles = el.findall("tile")
+            for tile in tiles:
+                tile.set("id", str(mapping(int(tile.get("id")))))
+                for frame in tile.findall("animation/frame"):
+                    frame.set("tileid", str(mapping(int(frame.get("tileid")))))
+            if tiles:                               # ordenados por id (el export de Tiled lo necesita)
+                start = list(el).index(tiles[0])
+                for tile in tiles:
+                    el.remove(tile)
+                for i, tile in enumerate(sorted(tiles, key=lambda e: int(e.get("id")))):
+                    el.insert(start + i, tile)
+        for group in self.groups:
+            for obj in group.findall("object"):
+                if obj.get("type") != SCREEN_ATTRIBUTES:
+                    continue
+                for prop in obj.findall("properties/property"):
+                    if prop.get("name") == "tile" and prop.get("value", "").isdigit():
+                        prop.set("value", str(mapping(int(prop.get("value")))))
+        for prop in self.root.findall("properties/property"):
+            if prop.get("name") in numberProps and prop.get("value", "").isdigit() and int(prop.get("value")) > 0:
+                prop.set("value", str(mapping(int(prop.get("value")))))
+        self.dirty = True
+        return changed
+
+    def clearUndo(self):
+        self._undo.clear()
+
     def setTileTypes(self, types, name="tiles"):
         """Cambia los tipos del tileset por los de types (id -> type). Los <tile> quedan ordenados por id
         (el export de Tiled lo necesita) y conservan lo demas que tengan (animaciones, propiedades)."""

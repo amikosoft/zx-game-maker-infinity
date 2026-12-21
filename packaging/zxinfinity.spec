@@ -14,7 +14,7 @@ SRC = os.path.join(ROOT, "src")
 WINDOWS = os.name == "nt"
 
 # scripts del motor que zxinfinity ejecuta (van dentro del paquete; se analizan para incluir lo que importan)
-SCRIPTS = ["build.py", "build-graphics.py", "sprites-preview.py",
+SCRIPTS = ["build.py", "build-graphics.py", "build-music.py", "sprites-preview.py",
            "bin/tiled-build.py", "bin/check-memory.py", "bin/memoryImageGenerator.py"]
 
 datas = [(os.path.join(SRC, script), os.path.dirname(script) or ".") for script in SCRIPTS]

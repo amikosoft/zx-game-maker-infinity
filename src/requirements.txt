@@ -1,5 +1,6 @@
 Pillow
 matplotlib
+numpy
 bin2tap
 skoolkit
 zxtaputils
