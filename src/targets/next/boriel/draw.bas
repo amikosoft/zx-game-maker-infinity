@@ -83,13 +83,11 @@ Sub mapDraw(withHud as ubyte)
         #endif
     end if
 
-    #ifdef SCREEN_DARK_ENABLED
-    #ifndef LANTERN_HALO
-        ' Next: banco de tiles T0 normal o T1 oscuro (tileSet y darkTileSet no existen: misma direccion)
-        ' (con lanternHalo siempre T0: la ULA tapa la pantalla oscura y en el halo se ven los tiles normales)
+    #ifdef SCREEN_TILES_ALT
+        ' Next: banco de tiles T0 normal o T1, el segundo juego (pantalla oscura sin lanternHalo o con
+        ' tilesAlternative; con lanternHalo la ULA tapa la pantalla oscura y el halo deja ver el juego que toque)
         nextTileBank = NEXT_TILE_BANK_T0
-        if SCREEN_LOOKS_DARK then nextTileBank = NEXT_TILE_BANK_T0 + 1
-    #endif
+        if SCREEN_TILES_ALT then nextTileBank = NEXT_TILE_BANK_T0 + 1
     #endif
 
     ' Dibujo oculto: la zona de juego se muestra con el color de fondo (tinta = papel)

@@ -29,6 +29,12 @@ Con el atributo general **lanternHalo** las pantallas oscuras no usan **tiles_da
 
 Cabe recordar que el juego de tiles oscuros se encuentra en el fichero **tiles_dark.zxp**. La lógica de sólidos, etc etc se mantiene igual. Por lo que si tienes un tile sólido en tiles.zxp, tendrás que tener el mismo tile sólido en tiles_dark.zxp pero no tiene por qué pintarse igual. Por otro lado, aunque se llame dark puedes simplemente poner otros colores y ocultar algunos tiles para simular otras cosas. Por ejemplo, puedes usarlo para simular que el jugador entra en una habitación con una luz de neón.
 
+## Segundo juego de tiles
+
+El atributo **tilesAlternative** hace que la pantalla use el juego de tiles de **tiles_dark.zxp** (en Next, *darktiles.png*) aunque no esté oscura, como un segundo juego de tiles. Los números de tile mantienen su función (sólidos, puertas, items...): sólo cambia el dibujo y, en 128K, sus colores. Tiled muestra siempre *tiles.png*, así que estas pantallas se verán distintas en el juego.
+
+Con **lanternHalo** una pantalla puede tener a la vez **tilesAlternative** y **dark**: el halo deja ver el segundo juego de tiles. Sin **lanternHalo** las pantallas oscuras ya usan ese juego. Con alguna pantalla con este atributo, **tiles_dark.zxp** se empaqueta aunque se use **lanternHalo**.
+
 ## HUD Alternativo
 
 El atributo **hud2** te permite indicar al motor que la pantalla use un HUD alternativo en esa pantalla. El scr asociado que debe existir es *hud2.scr*. Por defecto se usa el HUD normal de siempre.

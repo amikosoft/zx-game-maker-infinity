@@ -29,6 +29,7 @@ Antes de compilar se comprueba que Boriel ZX Basic 1.19 o superior esté en `bor
 ## Menú Soporte
 
 * **Info Rápida**: muestra en el log la información del motor, la versión de Boriel, un resumen de uso y los datos del juego actual. Es lo que aparece al arrancar.
+* **Amikonsejos**: el consejo del día, con trucos sueltos sobre compilar, el mapa, los gráficos, las pantallas, etc. Sale también al arrancar, salvo que desmarques **Mostrar al iniciar**. Los consejos están en `src/ui/tips_es.txt` y `tips_en.txt` (uno por bloque, separados por una línea en blanco; `-> pagina.md` añade el botón para abrir esa página de la documentación).
 * **Web, GitHub, Telegram, Discord**: enlaces a la web del proyecto y a la comunidad.
 
 ## Botones Docs y Donar

@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QMessageBox, QButtonGroup, QCh
 
 from builder.GameAttributes import getGameAttribute
 from builder.PropertyCatalog import ENUM_VALUES, categoryOf, knownProperties
-from builder.helper import MAPS_FILE, SCREENS_FOLDER
+from builder.helper import MAPS_FILE, PROJECT_NAME, SCREENS_FOLDER
 from builder.QtUi import EditorPage, askYesNoCancel, button, colors, confirm, error, floatingPanel, label, monoFont, warning
 from builder.ScrImage import HEIGHT as SCR_H, WIDTH as SCR_W, loadScrRgb
 from builder.HudEditor import projectFontData, renderScreen
@@ -471,11 +471,12 @@ class MapCanvas(QWidget):
         w, h = tmx.chunkSize(key)
         playX, playY = ox + sw * cell, oy + sh * cell
         p.fillRect(QRectF(playX, playY, w * cell, h * cell), QColor("#000000"))
+        alt = ed.tilesAlternative(key)
         for row in range(h):
             for col in range(w):
                 gid = tmx.getTile(key, col, row) & FLIP_MASK
                 if gid:
-                    self._drawGid(p, gid, QRectF(playX + col * cell, playY + row * cell, cell, cell))
+                    self._drawGid(p, gid, QRectF(playX + col * cell, playY + row * cell, cell, cell), alt)
 
         if grid:
             p.setPen(QPen(QColor(255, 255, 255, 46), 1))
@@ -504,11 +505,12 @@ class MapCanvas(QWidget):
         cell = TILE * z
         if not sprites:
             w, h = tmx.chunkSize(key)
+            alt = self.editor.tilesAlternative(key)
             for row in range(h):
                 for col in range(w):
                     gid = tmx.getTile(key, col, row) & FLIP_MASK
                     if gid:
-                        self._drawGid(p, gid, QRectF(ox + col * cell, oy + row * cell, cell, cell))
+                        self._drawGid(p, gid, QRectF(ox + col * cell, oy + row * cell, cell, cell), alt)
             return
         for _group, obj in tmx.objectsIn(key):
             if obj.get("gid") is None:
@@ -552,13 +554,20 @@ class MapCanvas(QWidget):
         p.setPen(QColor("#ffffff"))
         p.drawText(label_rect, Qt.AlignmentFlag.AlignCenter, str(self.editor.screenNumber(key)))
 
-    def _drawGid(self, p, gid, dst):
+    def _drawGid(self, p, gid, dst, alt=False):
+        """alt: pantalla con tilesAlternative (o dark sin lanternHalo), los tiles de "tiles" se dibujan con los de
+        "dark tileset" (como el juego)."""
         ts = self.editor.tmx.tilesetOf(gid)
+        index = ts.index(gid) if ts else 0
+        if alt and ts is not None and ts.name == "tiles":
+            dark = next((t for t in self.editor.tmx.tilesets if t.name == "dark tileset"), None)
+            darkImage = self.editor.image(dark) if dark is not None else None
+            if darkImage is not None and not darkImage.isNull() and index < dark.tilecount:
+                ts = dark
         image = self.editor.image(ts) if ts else None
         if image is None or image.isNull():
             p.fillRect(dst, QColor(255, 0, 255))
             return
-        index = ts.index(gid)
         col, row = index % ts.columns, index // ts.columns
         src = QRectF(col * ts.tileWidth, row * ts.tileHeight, ts.tileWidth, ts.tileHeight)
         p.drawImage(dst, image, src)
@@ -916,7 +925,7 @@ class MapEditor(EditorPage):
             self.body.addWidget(label(self.texts["error_load"].format(error=e), "error", wrap=True))
             return
         self._buildUi()
-        self.setScreen(self.tmx.chunkKeys()[0])
+        self.setScreen(self.lastScreen())
         self.saveBtn = self.addFooterButton(self.texts["save"], "primary", self.save)
         self.saveBuildBtn = self.addFooterButton(self.texts["save_build"], "primary",
                                                  lambda: self.app.save_and_build(self.save))
@@ -1431,6 +1440,16 @@ class MapEditor(EditorPage):
                                               for p in self.tmx.properties(attrs))
         return self._scrImage((["hud2"] if wantsHud2 else []) + ["hud"])
 
+    def tilesAlternative(self, key):
+        """True si el juego pinta la pantalla con tiles_dark: atributo tilesAlternative, o dark sin lanternHalo."""
+        attrs = self.tmx.screenAttributes(key)
+        if attrs is None:
+            return False
+        props = {p.get("name"): p.get("value") for p in self.tmx.properties(attrs)}
+        if props.get("tilesAlternative") == "true":
+            return True
+        return props.get("dark") == "true" and not getGameAttribute("lanternHalo", False, MAPS_FILE)
+
     def gameMapBackground(self):
         """Fondo del mapa del juego: gamemap.scr, y si no existe hud.scr (como el juego y el editor del HUD)."""
         return self._scrImage(["gamemap", "hud"])
@@ -1452,8 +1471,18 @@ class MapEditor(EditorPage):
 
     # ------------------------------------------------------------------ pantalla y panel
 
+    def lastScreen(self):
+        """Ultima pantalla abierta de este proyecto, o la primera si no hay o ya no existe."""
+        keys = self.tmx.chunkKeys()
+        key = tuple(self.app.app_settings.get("map_screens", {}).get(PROJECT_NAME) or ())
+        return key if key in keys else keys[0]
+
     def setScreen(self, key):
         self.key = key
+        screens = self.app.app_settings.setdefault("map_screens", {})
+        if screens.get(PROJECT_NAME) != list(key):
+            screens[PROJECT_NAME] = list(key)
+            self.app.save_settings()
         self.cell = None
         self.target = None
         self.canvas.update()
@@ -1948,7 +1977,12 @@ class MapEditor(EditorPage):
         self.target = obj
         x0, y0, _w, _h = self.canvas._rectOf(obj)
         self.tmx.pushUndo()
-        self.stroke = {"kind": "drag", "obj": obj, "ox": mx, "oy": my, "x": x0, "y": y0, "changed": False}
+        # un enemigo arrastra sus puntos (el punto E de su rango de movimiento): se mueven lo mismo que el
+        start = (float(obj.get("x", "0")), float(obj.get("y", "0")))
+        points = [(pt, float(pt.get("x", "0")), float(pt.get("y", "0")))
+                  for pt in (self.tmx.pointsFor(obj) if obj.get("gid") is not None else [])]
+        self.stroke = {"kind": "drag", "obj": obj, "ox": mx, "oy": my, "x": x0, "y": y0, "changed": False,
+                       "start": start, "points": points}
         self.refreshPanel()
         self.canvas.update()
 
@@ -2022,8 +2056,17 @@ class MapEditor(EditorPage):
             ny = int(round((s["y"] + my - s["oy"]) / SNAP)) * SNAP
             if self.tmx.moveObject(s["obj"], nx, ny):
                 s["changed"] = True
+                dx = float(s["obj"].get("x", "0")) - s["start"][0]
+                dy = float(s["obj"].get("y", "0")) - s["start"][1]
+                for pt, px, py in s["points"]:
+                    self.tmx.moveObject(pt, self.coord(px + dx), self.coord(py + dy))
                 self.refreshPanel()
                 self.canvas.update()
+
+    @staticmethod
+    def coord(value):
+        """Coordenada para maps.tmx: entera si lo es (como las deja Tiled)."""
+        return int(value) if float(value).is_integer() else round(value, 3)
 
     def onRelease(self):
         s = self.stroke

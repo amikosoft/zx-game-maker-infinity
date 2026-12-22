@@ -65,8 +65,10 @@ def nextGraphicsBuild():
     first = re.search(r"#define FG_TILE_FIRST (\d+)", config)
     end = re.search(r"#define FG_TILE_END (\d+)", config)
     front = range(int(first.group(1)), int(end.group(1)) + 1) if first and end else range(0)
+    # segundo juego de tiles (T1) y sprites alternativos (S1): solo si el juego los usa
+    skip = ([] if screenDarkEnabled() else ["t1"]) + ([] if getSpritesAlt() else ["s1"])
     convertNextGraphics(MAP_FOLDER, OUTPUT_FOLDER + "next/", ConvertZXPToGuSprites.extraSprites(), front,
-                        tileFlash=getMapProperty("nextTileFlash", True))
+                        tileFlash=getMapProperty("nextTileFlash", True), skip=skip)
     # pantallas a todo color en Layer 2 (PNG de 256x192, o el .scr si no hay PNG): bancos 14 en adelante
     convertNextScreens(SCREENS_FOLDER, OUTPUT_FOLDER + "next/", gameScreenList(getGameMode()),
                        language=getGameLanguage(), console=getConsoleMode() != "No")

@@ -16,7 +16,7 @@
       Antes pregunta si llevan pantalla de carga (sin ella no se hace el experimental) y si se hacen los turbo
     - Ejecutar en emulador: abre la última compilación con el emulador de su plataforma (.z80 en 128K, .nex en Next)
     - Ejecutar TZX / TZX turbo / TZX turbo experimental en emulador: los TZX de Compilar TZX (sólo 128K)
-- Soporte: esta información, la web, GitHub, Telegram y Discord
+- Soporte: esta información, los Amikonsejos, la web, GitHub, Telegram y Discord
 - Docs: la documentación en una ventana aparte, con buscador
 - Configuración
     - Idioma, tema, tamaño de letra del log e intervalo de revisión de cambios

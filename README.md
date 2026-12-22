@@ -18,6 +18,8 @@ Descarga la última versión para tu sistema desde las [releases de GitHub](http
 
 Descomprímela y abre `ZXInfini7y` (`ZXInfini7y.exe` en Windows). No necesitas instalar Python: todo lo que usa el motor va incluido.
 
+Junto a él verás también `zxinfinity` (`zxinfinity.exe` en Windows): no lo abras, es la herramienta de consola que el lanzador usa por dentro para compilar. Si lo abres, también arranca el lanzador, pero con una ventana de consola detrás.
+
 En macOS la aplicación no está firmada y Gatekeeper la bloquea la primera vez que la abres. Para permitirla, haz clic derecho sobre `ZXInfini7y` → **Abrir** y confirma, o quita la cuarentena desde el Terminal, en la carpeta donde la descomprimiste:
 
 ```

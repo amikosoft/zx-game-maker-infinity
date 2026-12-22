@@ -16,6 +16,10 @@ import runpy
 import sys
 from pathlib import Path
 
+# numpy (matplotlib, PIL...) usa OpenBLAS, que reserva un bufer por hilo/nucleo al importarse: en Windows con
+# muchos nucleos o poca memoria falla ("Memory allocation still failed"). El motor no hace algebra pesada.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 # scripts del motor: en la version compilada van dentro del paquete (sys._MEIPASS), si no junto a este fichero
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 SCRIPTS = {"build": "build.py", "graphics": "build-graphics.py", "music": "build-music.py", "sprites-preview": "sprites-preview.py"}

@@ -2,8 +2,6 @@ Dim enemyModeBucle, enemyColBucle, enemyLinBucle, enemyColIniBucle, enemyLinIniB
     enemyLiveBucle, enemyColEndBucle, enemyLinEndBucle, horizontalDirectionBucle, verticalDirectionBucle, _
     tileBucle As Byte
 
-' fila de decompressedEnemiesScreen(MAX_ENEMIES_PER_SCREEN, ENEMIES_ATTRIBUTES_TOTAL): atributos de un enemigo
-Const ENEMY_ROW_SIZE As Ubyte = ENEMIES_ATTRIBUTES_TOTAL + 1
 Dim enemyPtr As Uinteger
 
 #ifdef SIDE_VIEW
@@ -171,6 +169,52 @@ Sub moveEnemies()
                 continue For
             end if
             
+            #ifdef ENEMIES_ROTATION_ENABLED
+                ' rotacion: el enemigo que acaba de morir (vida -99) deja su hueco al siguiente de la lista,
+                ' que entra en cuenta atras (-98). Se hace aqui y no en damageEnemy porque al volver de
+                ' damageEnemy el bucle guarda el estado del muerto encima
+                if PEEK(Byte, enemyPtr + ENEMY_ALIVE) = -99 then
+                    dim rotNext as ubyte = 255
+                    dim rotI as ubyte
+                    #ifdef ENEMIES_ROTATION_LOOP
+                        ' en bucle: el siguiente de la lista que no este ya en otro hueco (si caben todos,
+                        ' reaparece el mismo como en el respawn normal)
+                        if enemiesPoolCount > enemiesScreen then
+                            dim rotBusy as ubyte = 1
+                            while rotBusy
+                                rotNext = enemiesNext
+                                enemiesNext = enemiesNext + 1
+                                if enemiesNext = enemiesPoolCount then enemiesNext = 0
+                                rotBusy = 0
+                                for rotI = 0 to enemiesScreen - 1
+                                    if rotI <> enemyId and enemiesSlotSource(rotI) = rotNext then rotBusy = 1
+                                next rotI
+                            wend
+                            enemiesSlotSource(enemyId) = rotNext
+                        end if
+                    #else
+                        ' sin bucle: cuando ha salido el ultimo de la lista ya no salen mas
+                        if enemiesNext < enemiesPoolCount then
+                            rotNext = enemiesNext
+                            enemiesNext = enemiesNext + 1
+                        end if
+                    #endif
+                    if rotNext <> 255 then
+                        dim rotSrc as uinteger = ENEMIES_POOL_ADDRESS + cast(uinteger, rotNext) * ENEMY_ROW_SIZE
+                        for rotI = 0 to ENEMY_ROW_SIZE - 1
+                            POKE enemyPtr + rotI, PEEK(rotSrc + rotI)
+                        next rotI
+                        enemiesInitialLife(enemyId) = PEEK(Byte, enemyPtr + ENEMY_ALIVE)
+                        POKE Byte enemyPtr + ENEMY_ALIVE, -98
+                    #ifdef ENEMIES_ROTATION_ONCE
+                    else
+                        ' no quedan en la lista: el hueco se queda vacio (sin cuenta atras)
+                        POKE Byte enemyPtr + ENEMY_ALIVE, 0
+                    #endif
+                    end if
+                end if
+            #endif
+
             tileBucle = PEEK(Byte, enemyPtr + ENEMY_TILE) + 1
             If not tileBucle Then continue For
 
@@ -215,6 +259,19 @@ Sub moveEnemies()
             #endif
 
             enemyModeBucle = PEEK(Byte, enemyPtr + ENEMY_MODE)
+
+            #ifdef ENEMIES_COOLDOWN_ENABLED
+                ' espera antes de aparecer: oculto. Los one direction esperan a la vista (mas abajo)
+                #ifdef ENEMIES_ONE_DIRECTION_ENABLED
+                if PEEK(enemyPtr + ENEMY_WAIT) and enemyModeBucle <> ENEMY_MODE_ONEDIRECTION then
+                #else
+                if PEEK(enemyPtr + ENEMY_WAIT) then
+                #endif
+                    POKE enemyPtr + ENEMY_WAIT, PEEK(enemyPtr + ENEMY_WAIT) - 1
+                    continue For
+                end if
+            #endif
+
             enemyColBucle = PEEK(Byte, enemyPtr + ENEMY_CURRENT_COL)
             enemyLinBucle = PEEK(Byte, enemyPtr + ENEMY_CURRENT_LIN)
             enemyColIniBucle = PEEK(Byte, enemyPtr + ENEMY_COL_INI)
@@ -296,6 +353,16 @@ Sub moveEnemies()
             'Dim enemySpeedBucle As Byte = PEEK(Byte, enemyPtr + ENEMY_SPEED)
             horizontalDirectionBucle = PEEK(Byte, enemyPtr + ENEMY_HORIZONTAL_DIRECTION)
             verticalDirectionBucle = PEEK(Byte, enemyPtr + ENEMY_VERTICAL_DIRECTION)
+
+            #ifdef ENEMIES_COOLDOWN_ENABLED
+            #ifdef ENEMIES_ONE_DIRECTION_ENABLED
+                ' one direction: espera quieto en su posicion inicial (antes de la velocidad, para que no la alargue)
+                if PEEK(enemyPtr + ENEMY_WAIT) then
+                    POKE enemyPtr + ENEMY_WAIT, PEEK(enemyPtr + ENEMY_WAIT) - 1
+                    GO TO EnemiesFinal
+                end if
+            #endif
+            #endif
             
             #ifdef ENEMIES_SLOW_DOWN
                 If not enemySpeedBucle or (enemySpeedBucle = 1 and (enemiesFrame bAnd 3) <> 3) or (enemySpeedBucle = 2 and (enemiesFrame bAnd 1) = 1) Then
@@ -435,6 +502,12 @@ Sub moveEnemies()
 
                         #ifdef ENEMIES_SOUND
                             BEEP .01, 4
+                        #endif
+
+                        #ifdef ENEMIES_COOLDOWN_ENABLED
+                            ' vuelve a esperar en la posicion inicial
+                            POKE enemyPtr + ENEMY_WAIT, PEEK(enemyPtr + ENEMY_COOLDOWN)
+                            GO TO EnemiesFinal
                         #endif
                     End If
                 #endif

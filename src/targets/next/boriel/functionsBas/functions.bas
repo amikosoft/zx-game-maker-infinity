@@ -491,13 +491,26 @@ end function
 function allEnemiesKilled() as ubyte
     'if Not enemiesScreen then return 1
     
+    #ifdef ENEMIES_ROTATION_ONCE
+        if enemiesNext < enemiesPoolCount then return 0
+    #endif
+    #ifdef ENEMIES_ROTATION_BOSS
+        ' con el jefe vivo la pantalla no se completa aunque mueran todos a la vez
+        if bossCurEnergy then return 0
+    #endif
+
     if enemiesScreen then
         for enemyId=0 TO enemiesScreen - 1
             'ENEMY_PLATFORM
             #ifdef ENEMIES_PLATFORM_ENABLED
                 if decompressedEnemiesScreen(enemyId, ENEMY_PLATFORM) then continue for
             #endif
-            if decompressedEnemiesScreen(enemyId, ENEMY_ALIVE) > 0 then return 0
+            #ifdef ENEMIES_ROTATION_ONCE
+                ' el que esta entrando (cuenta atras, -98 a -1) tambien cuenta; -99 = recien muerto, 0 = hueco vacio
+                if decompressedEnemiesScreen(enemyId, ENEMY_ALIVE) > -99 and decompressedEnemiesScreen(enemyId, ENEMY_ALIVE) <> 0 then return 0
+            #else
+                if decompressedEnemiesScreen(enemyId, ENEMY_ALIVE) > 0 then return 0
+            #endif
         next enemyId
     end if
     return 1

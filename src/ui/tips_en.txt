@@ -1,0 +1,226 @@
+# Build and play
+Press Build Game in the bar below the log (or in the Play and build menu) and, when it finishes, Play Normal to try it. Build Verbose shows the full compiler output if something fails.
+-> compilacion.md
+
+# Unbuilt changes?
+The status bar says "Changes not built" when you have touched a project file since the last build. If it says "Up to date", what you play is the latest you made.
+-> visual-interface.md
+
+# The left panel
+The ≡ button in the top menu opens the panel with every editor: Console, Game, Tools, Layout and Memory. It hides by itself when you pick an option, click outside or press Escape.
+-> visual-interface.md
+
+# Projects
+From the Project menu you can create a new project (ZX 128K or Next), clone the current one or switch to another. The default_* templates are a starting point and cannot be deleted.
+-> proyectos.md
+
+# Versions and backups
+Project → Version → close version saves a zip of the project in backups/. From Closed versions you can bring any of them back as a new project.
+-> proyectos.md
+
+# Saved builds
+Every successful build saves the game attributes and keys. If a change breaks something, Project → Saved builds restores those of an earlier build; then build again.
+-> proyectos.md
+
+# Game attributes
+Game → Game Attributes gathers every option (game mode, view, items, HUD, enemies...) with a search box. Each attribute shows its default value and is marked if you changed it. SAVE AND BUILD does it all at once.
+-> referencia-atributos.md
+
+# Drawing the map in Tiled
+The game map is maps.tmx and is edited with Tiled (in Tools). Paint tiles on the map layer and place enemies and points on the objects layer. Every row must have the same number of screens.
+-> dibujando-mapa.md
+
+# Built-in map editor
+Tools → Map editor (beta) edits maps.tmx without leaving the launcher. It opens read-only: press Unlock editing to change it. Ctrl+Z undoes and Ctrl+S saves.
+-> visual-interface.md
+
+# Tile types
+In the Map editor, Tiles tab → TILE SETTINGS… gives each tile its type (solid, door, key, item...) by clicking it in the tileset, and warns about combinations that would not build.
+-> visual-interface.md
+
+# Export the map as an image
+In the Map editor, MAPS… → EXPORT IMAGE… saves the whole map as a high-resolution PNG with the loading screen and the game name. Great for showing it off or for the instructions.
+-> visual-interface.md
+
+# Graphics: tiles and sprites
+Tools → Graphics (tiles and sprites) shows the project's .zxp files (tiles, sprites...). From there you open them in your graphics editor, export them to PNG, clone or delete them. After changing the tiles, Build Graphics prepares them for Tiled.
+-> visual-interface.md
+
+# SCR screens
+Tools → Screens (SCR) lists the game screens (loading, title, ending, HUD...) and marks the required ones. They can have variants per language (_<language>), console mode (_console) and ULAplus (_ulaplus).
+-> visual-interface.md
+
+# Screen layout
+In Layout you drag the HUD elements (lives, energy, messages...), and those of the title, redefine keys and map screens, snapped to the character grid.
+-> layout.md
+
+# Texts and languages
+Game → Edit Game Texts shows every text per language with its length (HUD texts have a maximum). With + New language you translate the game into another language.
+-> visual-interface.md
+
+# Sounds and music
+Tools → Sounds (effects and music) gathers the effects (BeepFX, .spj) and the music (Vortex Tracker, .pt3), shows which ones the game uses and warns if any needs exporting.
+-> sound_fx.md
+
+# Fonts
+Tools → Reload/View Fonts picks the game font and lets you edit its characters on an 8×8 grid. There are many more at damieng.com/typography/zx-origins.
+-> visual-interface.md
+
+# Jump curve
+Tools → Jump editor defines the player's jump by dragging the bar of each frame. Saving turns on the custom jump.
+-> visual-interface.md
+
+# Memory
+The Memory button in the left panel shows how much each bank uses after the last build. Console → map.txt shows where the code ends against the $C000 limit.
+-> visual-interface.md
+
+# TZX tapes
+Build TZX makes three tapes in dist/: normal, turbo and experimental turbo, for a real Spectrum or TZXDuino (128K only). It takes longer than a normal build.
+-> compilacion.md
+
+# External tools
+In Settings → External tools… you choose the programs the engine uses: Tiled, graphics and sound editors, and the emulators for Run in emulator.
+-> visual-interface.md
+
+# Placing an enemy
+On the objects layer, drag the enemy's first sprite to its starting position (hold Ctrl to snap to the grid). Then add a point where it should stop and give it an object property pointing to the enemy: depending on where the point is, it moves horizontally, vertically or diagonally.
+-> enemies.md
+
+# Moving platforms
+Any sprite can be a moving platform: set the object's class to platform. It is placed and moves just like an enemy, with its end point.
+-> enemies.md
+
+# Enemy behaviour
+The enemy's mode property changes how it moves: alert (chases you when you get close), pursuit, one direction, clockwise or anticlockwise, and trap (hidden until it has you in line).
+-> enemies.md
+
+# Life and speed of each enemy
+The life property (int) sets how many shots an enemy takes; 99, or inmortal set to true, makes it invincible. The speed property goes from 1 (slow) to 3 (fast, the default).
+-> enemies.md
+
+# Shooting enemies
+Set enemiesShoot to 1 or more in the game attributes and turn on shoot in each enemy that should fire. enemiesShootDirection, enemiesShootSpeed and enemiesShootCooldown set where, how fast and how often.
+-> enemies.md
+
+# Jumping on enemies
+jumpOnEnemies lets you jump on top of enemies without taking damage. With enemiesRespawnInScreen they come back after being killed, and with enemiesSlowDown they slow down and speed up again instead of dying.
+-> enemies.md
+
+# Animation with 2 or 4 sprites
+The sprites property of an enemy or platform picks its animation: 0 uses 2 sprites (the chosen one and the one to its right), ideal for platforms; without it, 4, for enemies that face each direction.
+-> enemies.md
+
+# Side or overhead
+gameView picks the view: side for a side-on platformer, with jumping, or overhead for a top-down view, where the player moves in four directions.
+-> game-modes.md
+
+# Game modes
+gameMode changes the gameplay: normal (free map), arcade (clear each screen to move on), levels (each map row is a level) or vertical levels (each column is a level).
+-> game-modes.md
+
+# Arcade mode
+In arcade each screen stands alone: collecting every item makes the key appear to go to the next one. Design the screens in a single row and place the player in each; leaving through one edge brings you back through the opposite one.
+-> game-modes.md
+
+# Exploration mode
+explorationModeEnabled adds an exploration option to the menu: enemies stand still (platforms don't) so the map can be explored calmly. Handy for beginners or for testing the map.
+-> game-modes.md
+
+# The player on the map
+The player object marks where the player starts. In its properties you can change color, energy and lives without touching the general game attributes.
+-> game-modes.md
+
+# Per-screen attributes
+An object of class screen_attributes on a map screen changes that screen only: background colour (background), background tile (tile), dark on entry (dark), alternative HUD (hud2), boss (bossEnergy)... In the Map editor they are edited with SCREEN PROPERTIES….
+-> screen-attributes.md
+
+# Dark screens
+With the dark attribute the screen starts dark and uses the tiles from tiles_dark.zxp; switches turn it on and off. With lanternHalo only a halo around the player is visible when carrying the lantern.
+-> screen-attributes.md
+
+# Final boss
+bossEnergy gives the screen a single energy bar for all its enemies. If you also set finalScreen, emptying it ends the game.
+-> screen-attributes.md
+
+# Teleport
+Turn on teleportEnabled, place teleport tiles on the screen (a 2×2 block works best) and set teleportTo in its attributes to the destination screen number, counting from 1 left to right and top to bottom. Only one portal per screen.
+-> screen-attributes.md
+
+# Exit puzzle
+With puzzle and puzzleExit a screen becomes a maze: each side adds a value (8 up, 2 down, 4 left, 6 right) and you only leave through the right side with the exact sum. Normal game mode only.
+-> screen-attributes.md
+
+# SCR screen variants
+A screen can have different versions per language (title_es.scr), for console mode (title_console.scr) or for ULAplus (title_ulaplus.scr). Tools → Screens (SCR) shows them next to the normal one.
+-> visual-interface.md
+
+# Sound effects
+The engine uses 7 effects (kill enemy, hurt enemy, shot, key, door, item and life) made with BeepFX. Export the .asm to assets/fx/fx.asm and they are assembled on every build. If you keep the default ones, credit their author, Shiru8bit.
+-> sound_fx.md
+
+# Effects that don't stop the game
+Turn on newBeeperPlayer: the new player plays one line of the effect at a time and hands control back, so the game barely pauses. Keep BeepFX lines short (frames × frame length under 1000, ideally 500).
+-> sound_fx.md
+
+# Music per screen
+The screen attribute music changes the song on entry: music (or music1), music2, music3, title, ending, gameover or no_music. If the same song is already playing it doesn't restart, so you can give each area its own music.
+-> screen-attributes.md
+
+# Game music
+The songs are Vortex Tracker .pt3 files. Tools → Sounds (effects and music) shows which ones the game uses and warns if any needs exporting.
+-> musics.md
+
+# Games for ZX Spectrum Next
+In Project → New project choose the ZX Spectrum Next engine (default_next template). To move a 128K game to Next, use Clone current project with that engine and then review the graphics and screens.
+-> next.md
+
+# Testing on Next
+On Next, Build Game makes a .nex in dist/. Test it with Run in emulator using CSpect, set up in Settings → External tools…. Play Normal, RF and Experimental are 128K only.
+-> next.md
+
+# Full-colour graphics on Next
+On Next, tiles and sprites come from the PNGs in assets/map/ (tiles.png, darktiles.png, sprites.png...). Each sprite sheet allows 15 colours plus transparent. In Tools → Graphics you can create the PNG from the .zxp and edit it with 9-bit colours.
+-> next.md
+
+# Screens on Next
+On Next, screens are 256×192 PNGs with up to 256 colours, in assets/screens/. If a screen only has a .scr, building creates its PNG with Spectrum colours for you to touch up. loading.png is the .nex loading screen.
+-> next.md
+
+# Screen scrolling on Next
+On Next, the screenScrollTransition attribute makes screen changes scroll instead of cutting. Game Attributes only shows the attributes of the project's engine.
+-> next.md
+
+# Graphic adventure
+Turn on adventureTexts and add points of class text to the map with the text in their language property (es, en...). The player reads them by standing on the point and pressing fire; lines are 15 characters long, so break words carefully.
+-> adventure.md
+
+# Adventure text length
+adventureTextsLength sets each text's maximum: 30, 45 or 60 characters (2 to 4 lines of 15). Shorter uses less memory. Up to 250 texts fit in the whole game.
+-> adventure.md
+
+# Adventure steps
+adventureState sets at which step of the adventure a text appears, starting at 1 with no gaps; completing the last one wins the game. That way the same spot can say different things as you progress. Without adventureState the text is just information.
+-> adventure.md
+
+# Texts tied to items
+itemAction links the text to an item: 0 is informative and can always be read; with an item id the text appears when it is collected and, together with adventureState, forces collecting items in order. The id shows in the properties panel when picking the item.
+-> adventure.md
+
+# Hide what's not due yet
+adventureTextsHideTiles hides the tiles of adventure steps that can't be collected yet (paint them on the map and the engine hides them), and adventureTextsShowTiles only draws them once they apply.
+-> adventure.md
+
+# How texts are shown
+Adventure texts can be shown full screen over a background (adventuretexts.scr and adventureTextsClearScreen), change the screen colour while shown (adventureTextsBackgroundColor), sound like a typewriter (adventureTextsSound) or be accepted with fire.
+-> adventure.md
+
+# Lives mode
+With livesMode every hit costs a life: the player dies and goes back to where they entered the screen (or to the start, in arcade). In this mode the player is never invulnerable, so balance the enemies carefully.
+-> lives-mode.md
+
+# Player death sprite
+In lives mode, dying uses the second-to-last sprite in sprites.zxp, just before the enemies' death sprite. Draw it so losing a life is obvious.
+-> lives-mode.md
+
+# The documentation
+The Docs button opens the full documentation in a separate window, with search. The Amikonsejos can be opened again from Support → Amikonsejos.

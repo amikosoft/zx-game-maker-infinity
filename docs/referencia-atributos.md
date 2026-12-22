@@ -132,6 +132,7 @@ Todos los atributos del juego (Juego → Atributos del Juego), por categorías, 
 | Atributo | Valores | Por defecto | Descripción |
 |---|---|---|---|
 | **maxEnemiesPerScreen** | número | `3` | Máximo de enemigos por pantalla (hasta 8). No pongas más de los que uses para ahorrar memoria. |
+| **totalEnemiesPerScreen** | número | `0` | Enemigos que puede tener cada pantalla (hasta 32). Si es mayor que maxEnemiesPerScreen, solo se ven esos a la vez y al morir uno entra el siguiente de la lista (propiedad order del enemigo, o el orden de Tiled), parpadeando. Con enemiesRespawnInScreen la lista vuelve a empezar; sin él, tras el último ya no salen más. 0 = desactivado. |
 | **enemiesRespawn** | sí / no | sí | Los enemigos (no invencibles) reaparecen al volver a entrar en la pantalla. |
 | **enemiesRespawnInScreen** | sí / no | no | Los enemigos reaparecen tras matarlos sin salir de la pantalla, parpadeando antes. |
 | **enemiesSlowDown** | sí / no | no | En lugar de morir, los enemigos se ralentizan y recuperan velocidad poco a poco. |

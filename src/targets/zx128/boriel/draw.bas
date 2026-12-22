@@ -31,15 +31,13 @@ Sub mapDraw(withHud as ubyte)
         multicolorItem(0) = 0
     #endif
 
-    #ifdef SCREEN_DARK_ENABLED
-    #ifndef LANTERN_HALO
-        ' modo halo: siempre los tiles normales (los atributos a 0 los ocultan; en el halo se ven)
-        if SCREEN_LOOKS_DARK then
+    #ifdef SCREEN_TILES_ALT
+        ' segundo juego de tiles: pantalla oscura (sin lanternHalo) o con tilesAlternative
+        if SCREEN_TILES_ALT then
             SetTileset(@darkTileSet(0,0))
         else
             SetTileset(@tileSet(0,0))
         end if
-    #endif
     #endif
 
     ' Dibujo oculto: la zona de juego se muestra con el color de fondo (tinta = papel)

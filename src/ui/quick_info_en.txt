@@ -16,7 +16,7 @@
       It first asks whether they have a loading screen (without it, no experimental one) and whether to build the turbo ones
     - Run in emulator: open the last build with its platform's emulator (.z80 on 128K, .nex on Next)
     - Run TZX / turbo TZX / experimental turbo TZX in emulator: the tapes from Build TZX (128K only)
-- Support: this information, the website, GitHub, Telegram and Discord
+- Support: this information, the Amikonsejos (tips), the website, GitHub, Telegram and Discord
 - Docs: the documentation in its own window, with search
 - Settings
     - Language, theme, log font size and change check interval

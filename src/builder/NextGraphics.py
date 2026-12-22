@@ -229,11 +229,11 @@ def convertSprites(im, extras=()):
     return bytes(data), paletteBytes, count + len(extras), colors
 
 
-def convertProject(assetsMapDir, outDir, extras=(), front=range(0), tileFlash=True):
+def convertProject(assetsMapDir, outDir, extras=(), front=range(0), tileFlash=True, skip=()):
     """Convierte los PNG que existan en assetsMapDir y escribe los ficheros en outDir. extras: sprites
     de 8x8 que van detras de cada hoja de sprites (ConvertZXPToGuSprites.extraSprites). front: numeros
     de los tiles que se pintan delante de los sprites. tileFlash: los tiles con FLASH en su .zxp
-    parpadean (atributo nextTileFlash)."""
+    parpadean (atributo nextTileFlash). skip: bancos ("t1", "s1") que el juego no usa y no se empaquetan."""
     assetsMapDir, outDir = Path(assetsMapDir), Path(outDir)
     outDir.mkdir(parents=True, exist_ok=True)
     report = {}
@@ -242,6 +242,13 @@ def convertProject(assetsMapDir, outDir, extras=(), front=range(0), tileFlash=Tr
                  "' Paletas de los bancos de Next (formato de NextReg $44, 2 bytes por color)"]
     for pngName, suffix, kind in BANKS:
         source = assetsMapDir / pngName
+        if suffix in skip:
+            # el juego no lo usa (skip: "t1" sin segundo juego de tiles, "s1" sin sprites alternativos):
+            # sin su banco en el .nex (se borra el de una compilacion anterior)
+            (outDir / f"{'tiles' if kind == 'tiles' else 'sprites'}_{suffix}.bin").unlink(missing_ok=True)
+            (outDir / f"palette_{suffix}.bin").unlink(missing_ok=True)
+            print(f"  {pngName}: no se usa, banco {suffix} omitido")
+            continue
         if not source.is_file():
             print(f"  {pngName}: no existe, banco {suffix} omitido")
             continue

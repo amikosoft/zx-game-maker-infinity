@@ -101,7 +101,8 @@ def borielPackage():
 
 def installBoriel(progress=None):
     """Descarga el paquete de Boriel de este sistema y lo deja en boriel_dist/<sistema>/ (sustituye al que hubiera
-    solo si todo va bien). progress(hecho, total) durante la descarga (total 0 si no se sabe). Devuelve el problema
+    solo si todo va bien). progress(hecho, total) durante la descarga (total 0 si no se sabe) y progress(-1, 0) al
+    empezar a descomprimir. Devuelve el problema
     que quede (borielProblem) y lanza una excepcion si la descarga o el paquete fallan."""
     url = borielPackage()
     if not url:
@@ -122,6 +123,8 @@ def installBoriel(progress=None):
                 done += len(chunk)
                 if progress:
                     progress(done, total)
+        if progress:
+            progress(-1, 0)
         unpacked = os.path.join(work, "unpacked")
         if archive.endswith(".zip"):
             with zipfile.ZipFile(archive) as package:

@@ -18,6 +18,8 @@ El sprite seleccionado será el usado para la plataforma pudiendo usarse cualqui
 
 * **enemiesRespawnInScreen** activa el mecanismo por el cuál los enemigos resurgen después de matarlos. El enemigo se mostrará parpadeando breves momentos antes de aparecer.
 
+* **totalEnemiesPerScreen** permite poner en cada pantalla más enemigos de los que se ven a la vez (**maxEnemiesPerScreen**). Solo se activa si es mayor que **maxEnemiesPerScreen**. En pantalla están los primeros de la lista (según la propiedad **order** de cada enemigo, o en el orden en que se crearon en Tiled) y, al morir uno, entra el siguiente parpadeando en su posición inicial. Con **enemiesRespawnInScreen** la lista vuelve a empezar (sin repetir uno que ya esté en pantalla); sin él, cuando ha salido el último ya no aparecen más. Ojo: un enemigo invencible o una plataforma no mueren y ocupan su hueco para siempre.
+
 * **enemiesSlowDown** indica al motor que en lugar de morir los enemigos se ralentizen aumentando su velocidad de nuevo poco a poco hasta llegar al máximo de velocidad, que es 3. Ejemplo: Tienes un enemigo velocidad 1, lo ralentizas... a continuación se para unos instantes y empieza a acelerar hasta que llega a velocidad 3.
 
 * **enemiesSound** activa sonido para aquellos enemigos que tienen una sóla dirección de movimiento, como los *one direction* o los enemigos trampa. El sonido lo harán al final de su trayecto. Por ejemplo, se simula el sonido de una gota o del choque con algo.
@@ -146,6 +148,19 @@ Para ello solo tienes que añadir una propiedad personalizada **life** **de tipo
 ### Enemigos invencibles
 
 Para añadir enemigos invencibles solo tendras que ponerle en el atributo **life** el valor **99** o añadir la propiedad **inmortal** a *true*
+
+### Orden
+
+Con la propiedad **order** (de tipo int) eliges el orden de los enemigos dentro de su pantalla, de menor a mayor. Los que no la tienen van detrás, en el orden en que se crearon en Tiled. El orden decide qué enemigos salen primero cuando hay más que **maxEnemiesPerScreen** (los que sobran no se cargan) y, con **totalEnemiesPerScreen**, en qué orden van entrando.
+
+### Espera (cooldown)
+
+Con la propiedad **cooldown** (de tipo int, de 1 a 255) el enemigo espera un tiempo al entrar en la pantalla. Poniendo un valor distinto a cada uno, salen en distinto momento. Usa la misma unidad que **enemiesShootCooldown**. Sin la propiedad, no espera.
+
+* **Una dirección**: aparece en su posición inicial y espera ahí quieto antes de salir, al entrar en la pantalla y en cada pasada. Mientras espera se ve, hace daño y se le puede matar.
+* **Resto de modos**: espera oculto (ni hace daño ni se le puede matar) y luego aparece. Solo espera al entrar en la pantalla o, con **totalEnemiesPerScreen**, cuando le toca entrar.
+
+Las plataformas la ignoran. Un enemigo que está esperando cuenta como vivo para completar la pantalla.
 
 ### Velocidad
 

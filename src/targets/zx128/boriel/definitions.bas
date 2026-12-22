@@ -307,6 +307,8 @@ Dim screenObjectsRow As Uinteger
 #define setScreenObject(index, value) poke screenObjectsRow + index, value
 Dim screensStatus(SCREENS_COUNT) As Ubyte at SCREENS_WON_DATA_ADDRESS
 Dim decompressedEnemiesScreen(MAX_ENEMIES_PER_SCREEN, ENEMIES_ATTRIBUTES_TOTAL) As Byte at DECOMPRESSED_ENEMIES_SCREEN_DATA_ADDRESS
+' fila de decompressedEnemiesScreen(MAX_ENEMIES_PER_SCREEN, ENEMIES_ATTRIBUTES_TOTAL): atributos de un enemigo
+Const ENEMY_ROW_SIZE As Ubyte = ENEMIES_ATTRIBUTES_TOTAL + 1
 Dim screensOffsets(SCREENS_COUNT) As Uinteger at SCREEN_OFFSETS_DATA_ADDRESS
 
 dim decompressedMap(SCREEN_LENGTH) as ubyte
@@ -323,6 +325,25 @@ Const SCREEN_STATUS_COMPLETED as ubyte = 3
 
 #ifdef ENEMIES_RESPAWN_IN_SCREEN_ENABLED
     Dim enemiesInitialLife(MAX_ENEMIES_PER_SCREEN) As Byte at ENEMIES_INITIAL_LIFE_DATA_ADDRESS
+#endif
+
+' rotacion de enemigos (totalEnemiesPerScreen): la pantalla tiene una lista de enemigosPoolCount enemigos y
+' solo enemiesScreen huecos en pantalla; al morir uno entra el siguiente (enemiesNext) de la lista
+#ifdef ENEMIES_ROTATION_ENABLED
+    #ifdef SCREEN_BOSSENERGY_ENABLED
+        ' pantallas de jefe con rotacion: cada golpe baja la barra del jefe y tambien la vida del enemigo
+        #define ENEMIES_ROTATION_BOSS
+    #endif
+    Dim enemiesPoolCount as Ubyte
+    Dim enemiesNext as Ubyte
+    #ifdef ENEMIES_ROTATION_LOOP
+        ' en bucle la lista se guarda intacta detras de los huecos; enemiesSlotSource: que enemigo hay en cada hueco
+        Dim enemiesSlotSource(MAX_ENEMIES_PER_SCREEN) as Ubyte
+        #define ENEMIES_POOL_ADDRESS (DECOMPRESSED_ENEMIES_SCREEN_DATA_ADDRESS + cast(uinteger, MAX_ENEMIES_PER_SCREEN) * ENEMY_ROW_SIZE)
+    #else
+        ' sin bucle los huecos son las primeras filas de la lista (las siguientes no se tocan hasta salir)
+        #define ENEMIES_POOL_ADDRESS DECOMPRESSED_ENEMIES_SCREEN_DATA_ADDRESS
+    #endif
 #endif
 
 #ifdef COINS_ENABLED
@@ -669,6 +690,25 @@ Const ENEMY_MODE_TRAP_DIAGONAL = 13
     #define SCREEN_LOOKS_DARK (screenIsDark and not lanternOn)
 #else
     #define SCREEN_LOOKS_DARK screenIsDark
+#endif
+
+' Segundo juego de tiles (tiles_dark.zxp; en Next, el banco T1): en las pantallas oscuras sin lanternHalo
+' y en las que tienen el atributo tilesAlternative. SCREEN_TILES_ALT solo existe si alguna lo usa
+#ifdef SCREEN_DARK_ENABLED
+    #ifndef LANTERN_HALO
+        #define TILES_ALT_BY_DARK
+    #endif
+#endif
+#ifdef SCREEN_TILESALTERNATIVE_ENABLED
+    #ifdef TILES_ALT_BY_DARK
+        #define SCREEN_TILES_ALT (SCREEN_LOOKS_DARK or getScreenAttribute(SCREEN_TILESALTERNATIVE))
+    #else
+        #define SCREEN_TILES_ALT getScreenAttribute(SCREEN_TILESALTERNATIVE)
+    #endif
+#else
+    #ifdef TILES_ALT_BY_DARK
+        #define SCREEN_TILES_ALT SCREEN_LOOKS_DARK
+    #endif
 #endif
 
 #ifdef GLIDER_ENABLED

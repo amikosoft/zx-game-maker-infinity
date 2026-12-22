@@ -391,7 +391,14 @@ sub damageEnemy(enemyToKill as Ubyte)
             
             BeepFX_Play(1)
         end if
+    #ifdef ENEMIES_ROTATION_BOSS
+    end if
+    ' rotacion: el golpe tambien baja la vida del enemigo (al morir entra el siguiente de la lista). Si ha
+    ' acabado con el jefe, killBossScreenEnemies ya los ha dejado a 0 y se sale abajo (alive < 1).
+    ' Mientras el jefe vive (bossCurEnergy > 0) no se pinta la barra ni el sonido del enemigo
+    #else
     else
+    #endif
     #endif
         #ifdef ENEMIES_SLOW_DOWN
             decompressedEnemiesScreen(enemyToKill, ENEMY_ALIVE) = -50
@@ -413,6 +420,9 @@ sub damageEnemy(enemyToKill as Ubyte)
             alive = alive - 1
 
             #ifdef HUD_ENEMIES_ENERGY_BAR      
+            #ifdef ENEMIES_ROTATION_BOSS
+            if not bossCurEnergy then
+            #endif
                 ' printEnergyBar(alive, 8, 22, 21)
                 #ifdef ENEMIES_RESPAWN_IN_SCREEN_ENABLED
                     printEnergyBar(alive, enemiesInitialLife(enemyToKill), HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, HUD_ENERGY_BAR_FULL_COLOR)
@@ -420,6 +430,9 @@ sub damageEnemy(enemyToKill as Ubyte)
                     printEnergyBar(alive, ENEMIES_MAX_ENERGY, HUD_ENEMY_ENERGY_BAR_X, HUD_ENEMY_ENERGY_BAR_Y, HUD_ENERGY_BAR_FULL_COLOR)
                 #EndIf
                 messageLoopCounter = MESSAGE_LOOPS_VISIBLE
+            #ifdef ENEMIES_ROTATION_BOSS
+            end if
+            #endif
             #endif
             
             #ifdef HISCORE_ENABLED
@@ -434,7 +447,11 @@ sub damageEnemy(enemyToKill as Ubyte)
             if not alive then
                 ' enemySpriteTempTile(enemyToKill) = 0
                 decompressedEnemiesScreen(enemyToKill, ENEMY_ALIVE) = -99
-                BeepFX_Play(0)
+                #ifdef ENEMIES_ROTATION_BOSS
+                    if not bossCurEnergy then BeepFX_Play(0)
+                #else
+                    BeepFX_Play(0)
+                #endif
                 
                 #ifdef DROP_ENABLED
                     dim eneX as ubyte = decompressedEnemiesScreen(enemyToKill, ENEMY_CURRENT_COL) >> 1
@@ -515,10 +532,16 @@ sub damageEnemy(enemyToKill as Ubyte)
                     #endif
                 #endif
             else
-                BeepFX_Play(1)
+                #ifdef ENEMIES_ROTATION_BOSS
+                    if not bossCurEnergy then BeepFX_Play(1)
+                #else
+                    BeepFX_Play(1)
+                #endif
             end if
         #endif
     #ifdef SCREEN_BOSSENERGY_ENABLED
+    #ifndef ENEMIES_ROTATION_BOSS
     end if
+    #endif
     #endif
 end sub

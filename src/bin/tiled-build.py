@@ -62,6 +62,9 @@ spriteAltTileOffset = 0
 darkTilesOffset = 0
 
 maxEnemiesPerScreen = 3
+# enemigos que puede tener cada pantalla; si es mayor que maxEnemiesPerScreen se muestran a la vez
+# solo maxEnemiesPerScreen y van rotando (al morir uno entra el siguiente de la lista)
+totalEnemiesPerScreen = 0
 maxAnimatedTilesPerScreen = 6
 
 animatedTilesMode = "Standar"
@@ -376,6 +379,7 @@ playerColor = 0
 enemiesColor = False
 enemiesSprites = False
 enemiesPlatform = False
+enemiesCooldown = False
 
 bulletAnimation = 0
 bulletsCollisionWithBullets = False
@@ -585,6 +589,8 @@ if 'properties' in data:
                 maxEnemiesPerScreen = property['value']
             else:
                 maxEnemiesPerScreen = 8
+        elif property['name'] == 'totalEnemiesPerScreen':
+            totalEnemiesPerScreen = min(property['value'], 32)
         elif property['name'] == 'spritesWithColors':
             spritesWithColors = 1 if property['value'] else 0
         elif property['name'] == 'backgroundAttribute':
@@ -2235,10 +2241,23 @@ if shouldKillEnemies == 1 or shouldPickUpItems == True:
 if enemiesRespawn == False:
     configStr += "#DEFINE ENEMIES_NOT_RESPAWN_ENABLED\n"
 
+# rotacion de enemigos: cada pantalla guarda hasta totalEnemiesPerScreen y solo maxEnemiesPerScreen estan en
+# pantalla; al morir uno entra el siguiente de la lista parpadeando (usa la cuenta atras del respawn en
+# pantalla). Con enemiesRespawnInScreen la lista da la vuelta (LOOP); sin el, tras el ultimo no salen mas (ONCE)
+enemiesRotation = totalEnemiesPerScreen > maxEnemiesPerScreen
+if enemiesRotation and enemiesSlowDown:
+    print("WARNING: totalEnemiesPerScreen is ignored with enemiesSlowDown (enemies never die)")
+    enemiesRotation = False
+# filas de enemigos de cada pantalla en los datos (la lista completa)
+enemiesPoolSize = totalEnemiesPerScreen if enemiesRotation else maxEnemiesPerScreen
+
 if enemiesSlowDown:
     configStr += "#DEFINE ENEMIES_SLOW_DOWN\n"
 else:
-    if enemiesRespawnInScreen:
+    if enemiesRotation:
+        configStr += "#DEFINE ENEMIES_ROTATION_ENABLED\n"
+        configStr += "#DEFINE ENEMIES_ROTATION_LOOP\n" if enemiesRespawnInScreen else "#DEFINE ENEMIES_ROTATION_ONCE\n"
+    if enemiesRespawnInScreen or enemiesRotation:
         configStr += "#DEFINE ENEMIES_RESPAWN_IN_SCREEN_ENABLED\n"
 
         with open("output/enemiesInitialLife.bin", "wb") as f:
@@ -2333,7 +2352,9 @@ for layer in data['layers']:
                     'shoot': '0',
                     'sprites': '1',
                     'platform': False,
-                    'inmortal': False
+                    'inmortal': False,
+                    'order': None,
+                    'cooldown': 0
                 }
 
                 print(objects[str(object['id'])])
@@ -2353,6 +2374,15 @@ for layer in data['layers']:
                                 objects[str(object['id'])]['life'] = str(property['value'])
                         if property['name'] == 'inmortal':
                             objects[str(object['id'])]['inmortal'] = property['value']
+                        elif property['name'] == 'order':
+                            objects[str(object['id'])]['order'] = int(property['value'])
+                        elif property['name'] == 'cooldown':
+                            # las plataformas no esperan: ocultas seguirian sosteniendo al protagonista
+                            if object['type'] == 'platform':
+                                print("WARNING: cooldown is ignored in platforms (object " + str(object['id']) + ")")
+                            elif int(property['value']) > 0:
+                                objects[str(object['id'])]['cooldown'] = min(255, int(property['value']))
+                                enemiesCooldown = True
                         elif property['name'] == 'speed':
                             if property['value'] in [0, 1, 2]:
                                 objects[str(object['id'])]['speed'] = str(property['value'] + 1)
@@ -2489,6 +2519,7 @@ for layer in data['layers']:
                         "pass3": 0,
                         "pass4": 0,
                         "sprites_alternative": 0,
+                        "tilesAlternative": 0,
                         "puzzle": 0,
                         "puzzleExit": 0,
                     }
@@ -2668,6 +2699,15 @@ for layer in data['layers']:
                                         attributesSort.append('sprites_alternative')
                                 else:
                                     attributes[screenId]["sprites_alternative"] = 0
+                            elif object['properties'][prop]['name'] == 'tilesAlternative':
+                                # segundo juego de tiles (tiles_dark.zxp) en esta pantalla, aunque no este oscura
+                                if object['properties'][prop]['value'] == True:
+                                    attributes[screenId]["tilesAlternative"] = 1
+
+                                    if not 'tilesAlternative' in attributesSort:
+                                        attributesSort.append('tilesAlternative')
+                                else:
+                                    attributes[screenId]["tilesAlternative"] = 0
                             elif object['properties'][prop]['name'] == 'password':
                                 print("-----------------------------------------------")
                                 print(object['properties'][prop]['value'])
@@ -2893,6 +2933,23 @@ if screenAttributesEnabled and len(attributesSort) > 0:
         configStr += "#DEFINE SCREEN_" + attributeTmp.upper() + "_ENABLED\n"
         configStr += "Const SCREEN_" + attributeTmp.upper() + " as ubyte = " + str(attridx) + "\n"
 
+    # jefes con rotacion sin bucle: cada golpe baja la barra del jefe y la vida del enemigo, y la lista se agota.
+    # Si las vidas de la lista no llegan a bossEnergy el jefe no se puede matar: se rebaja a esa suma
+    if enemiesRotation and not enemiesRespawnInScreen:
+        for screenId, screenAttrs in attributes.items():
+            if not screenAttrs.get("bossEnergy"):
+                continue
+            screenList = sorted([enemy for enemy in objects.values() if enemy['screenId'] == screenId],
+                                key=lambda enemy: (enemy['order'] is None, enemy['order'] or 0))[:enemiesPoolSize]
+            livesTotal = sum(int(enemy['life']) for enemy in screenList
+                             if not enemy['platform'] and not enemy['inmortal'] and int(enemy['life']) > 0)
+            if livesTotal == 0:
+                exitWithErrorMessage("Screen " + str(screenId) + " has bossEnergy but none of its enemies can be killed (all invincible, platforms or no enemies), so the boss could not be killed")
+            if livesTotal < screenAttrs["bossEnergy"]:
+                print("WARNING: screen " + str(screenId) + ": bossEnergy " + str(screenAttrs["bossEnergy"]) +
+                      " is more than the life of all its enemies (" + str(livesTotal) + "), so the boss could not be killed: bossEnergy is set to " + str(livesTotal))
+                screenAttrs["bossEnergy"] = livesTotal
+
     print("SCREEN_ATTRIBUTES\n")
     for screenId in range(screensCount):
         print(screenId)
@@ -2916,6 +2973,7 @@ if screenAttributesEnabled and len(attributesSort) > 0:
                 "pass3": 0,
                 "pass4": 0,
                 "sprites_alternative": 0,
+                "tilesAlternative": 0,
                 "puzzle": 0,
                 "puzzleExit": 0,
             }
@@ -3058,6 +3116,11 @@ for enemyId in objects:
         screenEnemies[enemy['screenId']] = []
     screenEnemies[enemy['screenId']].append(enemy)
 
+# orden de los enemigos de cada pantalla (en que hueco empiezan y en que orden entran con totalEnemiesPerScreen):
+# propiedad order del sprite, de menor a mayor; los que no la tienen van detras, en el orden de Tiled
+for screenId in screenEnemies:
+    screenEnemies[screenId].sort(key=lambda enemy: (enemy['order'] is None, enemy['order'] or 0))
+
 enemiesPerScreen = []
 
 configStr += "const INITIAL_SCREEN as ubyte = " + str(initialScreen) + "\n"
@@ -3100,6 +3163,16 @@ if enemiesPlatform:
     configStr += "const ENEMY_PLATFORM as ubyte = " + str(enemiesAttributesTotal) + "\n"
     configStr += "#DEFINE ENEMIES_PLATFORM_ENABLED\n"
 
+# espera de cada enemigo (propiedad cooldown): ENEMY_WAIT es la cuenta atras, que ya viene cargada con el valor
+# inicial en los datos; ENEMY_COOLDOWN guarda el valor para volver a esperar en cada pasada (one direction)
+if enemiesCooldown:
+    enemiesAttributesTotal += 1
+    configStr += "const ENEMY_WAIT as ubyte = " + str(enemiesAttributesTotal) + "\n"
+    if enemiesOneDirection == 1:
+        enemiesAttributesTotal += 1
+        configStr += "const ENEMY_COOLDOWN as ubyte = " + str(enemiesAttributesTotal) + "\n"
+    configStr += "#DEFINE ENEMIES_COOLDOWN_ENABLED\n"
+
 
 configStr += "const ENEMIES_ATTRIBUTES_TOTAL as ubyte = " + str(enemiesAttributesTotal) + "\n"
 enemiesArray = []
@@ -3111,7 +3184,7 @@ for layer in data['layers']:
             if idx in screenEnemies:
                 screen = screenEnemies[idx]
                 enemiesPerScreen.append(0)
-                for i in range(maxEnemiesPerScreen):
+                for i in range(enemiesPoolSize):
                     if i <= len(screen) - 1:
                         enemy = screen[i]
                         if enemy['mode'] == '0' or enemy['mode'] == '1' or enemy['mode'] == '2':
@@ -3197,6 +3270,9 @@ for layer in data['layers']:
 
                         if enemiesPlatform:
                             arrayBuffer.append(1 if enemy['platform'] else 0)
+
+                        if enemiesCooldown:
+                            arrayBuffer.extend([enemy['cooldown'] - (256 if enemy['cooldown'] > 127 else 0)] * (2 if enemiesOneDirection == 1 else 1))
                     else:
                         arrayBuffer.append(0)
                         arrayBuffer.append(0)
@@ -3222,8 +3298,11 @@ for layer in data['layers']:
 
                         if enemiesPlatform:
                             arrayBuffer.append(0)
+
+                        if enemiesCooldown:
+                            arrayBuffer.extend([0] * (2 if enemiesOneDirection == 1 else 1))
             else:
-                for i in range(maxEnemiesPerScreen):
+                for i in range(enemiesPoolSize):
                     arrayBuffer.append(0)
                     arrayBuffer.append(0)
                     arrayBuffer.append(0)
@@ -3249,6 +3328,9 @@ for layer in data['layers']:
                     if enemiesPlatform:
                         arrayBuffer.append(0)
 
+                    if enemiesCooldown:
+                        arrayBuffer.extend([0] * (2 if enemiesOneDirection == 1 else 1))
+
                 enemiesPerScreen.append(0)
             enemiesArray.append(array.array('b', arrayBuffer))
 
@@ -3270,8 +3352,10 @@ with open(outputDir + "enemiesInScreenOffsets.bin", "wb") as f:
 with open("output/enemiesPerScreen.bin", "wb") as f:
     f.write(bytearray(enemiesPerScreen))
 
+# con rotacion en bucle: huecos en pantalla (maxEnemiesPerScreen filas) + copia intacta de la lista detras;
+# sin bucle los huecos son las primeras filas de la lista
 with open("output/decompressedEnemiesScreen.bin", "wb") as f:
-    for i in range(maxEnemiesPerScreen):
+    for i in range(enemiesPoolSize + (maxEnemiesPerScreen if enemiesRotation and enemiesRespawnInScreen else 0)):
         f.write(bytearray([0] * (enemiesAttributesTotal + 1)))
 
 # changer: alterna entre los dos protagonistas con la tecla de accion. Solo si el tile esta colocado

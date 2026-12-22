@@ -11,7 +11,7 @@ CATALOG = {
         ("background", "int"), ("bossEnergy", "int"), ("border", "int"), ("cenital", "bool"),
         ("dark", "bool"), ("finalScreen", "bool"), ("hud2", "bool"), ("music", "string"),
         ("password", "string"), ("puzzle", "int"), ("puzzleExit", "int"),
-        ("sprites_alternative", "bool"), ("teleportTo", "int"),
+        ("sprites_alternative", "bool"), ("teleportTo", "int"), ("tilesAlternative", "bool"),
         ("tile", "int"), ("title", "string"), ("title_es", "string"), ("title_en", "string"),
     ],
     # texto (type="text"), se activa con el tile de su celda
@@ -24,8 +24,8 @@ CATALOG = {
     ],
     # sprites (gid): enemigos, plataformas...
     "sprite": [
-        ("color", "int"), ("energy", "int"), ("inmortal", "bool"), ("life", "int"), ("lives", "int"),
-        ("mode", "string"), ("shoot", "bool"), ("speed", "int"), ("sprites", "int"),
+        ("color", "int"), ("cooldown", "int"), ("energy", "int"), ("inmortal", "bool"), ("life", "int"), ("lives", "int"),
+        ("mode", "string"), ("order", "int"), ("shoot", "bool"), ("speed", "int"), ("sprites", "int"),
         ("trapContinousMode", "string"),
     ],
     # jugador (type="player")

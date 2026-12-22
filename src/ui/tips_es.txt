@@ -1,0 +1,226 @@
+# Compilar y jugar
+Pulsa Compilar Juego en la barra de debajo del log (o en el menú Jugar y compilar) y, cuando termine, Jugar Normal para probarlo. Compilar Detallado muestra toda la salida del compilador si algo falla.
+-> compilacion.md
+
+# ¿Hay cambios sin compilar?
+La barra de estado avisa con «Hay cambios sin compilar» cuando has tocado algún fichero del proyecto desde la última compilación. Si pone «Al día», lo que juegas es lo último que has hecho.
+-> visual-interface.md
+
+# El panel izquierdo
+El botón ≡ del menú superior abre el panel con todos los editores: Consola, Juego, Herramientas, Diseño de pantallas y Memoria. Se oculta solo al elegir una opción, al pulsar fuera o con Escape.
+-> visual-interface.md
+
+# Proyectos
+Desde el menú Proyecto puedes crear un proyecto nuevo (ZX 128K o Next), clonar el actual o cambiar a otro. Las plantillas default_* sirven de punto de partida y no se pueden borrar.
+-> proyectos.md
+
+# Versiones y copias
+Proyecto → Versión → cerrar versión guarda un zip del proyecto en backups/. Desde Versiones cerradas puedes recuperar cualquiera como proyecto nuevo.
+-> proyectos.md
+
+# Compilaciones guardadas
+Cada compilación correcta guarda los atributos del juego y las teclas. Si un cambio lo estropea, en Proyecto → Compilaciones guardadas puedes restaurar los de una compilación anterior y volver a compilar.
+-> proyectos.md
+
+# Atributos del juego
+Juego → Atributos del Juego reúne todas las opciones (modo de juego, vista, items, HUD, enemigos...) con buscador. Cada atributo muestra su valor por defecto y se marca si lo has cambiado. GUARDAR Y COMPILAR lo hace todo de una vez.
+-> referencia-atributos.md
+
+# Dibujar el mapa en Tiled
+El mapa del juego es maps.tmx y se edita con Tiled (en Herramientas). Pinta los tiles en la capa map y coloca enemigos y puntos en la capa objects. Todas las filas deben tener el mismo número de pantallas.
+-> dibujando-mapa.md
+
+# Editor de mapa integrado
+Herramientas → Editor de mapa (beta) edita maps.tmx sin salir del lanzador. Se abre en solo lectura: pulsa Desbloquear edición para cambiarlo. Ctrl+Z deshace y Ctrl+S guarda.
+-> visual-interface.md
+
+# Tipos de tile
+En el Editor de mapa, pestaña Tiles → CONFIGURAR TILES… asigna a cada tile su tipo (sólido, puerta, llave, item...) pulsándolo en el tileset, y avisa de las combinaciones que no compilarían.
+-> visual-interface.md
+
+# Exportar el mapa a imagen
+En el Editor de mapa, MAPAS… → EXPORTAR IMAGEN… guarda el mapa completo en un PNG de alta resolución con la pantalla de carga y el nombre del juego. Ideal para enseñarlo o para las instrucciones.
+-> visual-interface.md
+
+# Gráficos: tiles y sprites
+Herramientas → Gráficos (tiles y sprites) muestra los .zxp del proyecto (tiles, sprites...). Desde ahí los abres con tu editor de gráficos, los exportas a PNG, los clonas o los borras. Tras cambiar los tiles, Compilar Gráficos los prepara para Tiled.
+-> visual-interface.md
+
+# Pantallas SCR
+Herramientas → Pantallas (SCR) lista las pantallas del juego (carga, título, final, HUD...) y marca cuáles son obligatorias. Admite variantes por idioma (_<idioma>), modo consola (_console) y ULAplus (_ulaplus).
+-> visual-interface.md
+
+# Diseño de pantallas
+En Diseño de pantallas colocas arrastrando los elementos del HUD (vidas, energía, mensajes...), los de la pantalla de título, la de redefinir teclas y la del mapa, ajustados a la rejilla de caracteres.
+-> layout.md
+
+# Textos e idiomas
+Juego → Editar Textos Juego muestra todos los textos por idioma con su longitud (los del HUD tienen un máximo). Con + Nuevo idioma traduces el juego a otro idioma.
+-> visual-interface.md
+
+# Sonidos y música
+Herramientas → Sonidos (efectos y música) reúne los efectos (BeepFX, .spj) y las músicas (Vortex Tracker, .pt3), indica cuáles usa el juego y avisa si falta exportar alguno.
+-> sound_fx.md
+
+# Fuentes
+Herramientas → Recargar/Ver Fuentes elige la fuente del juego y permite editar sus caracteres en una rejilla de 8×8. Hay muchas más en damieng.com/typography/zx-origins.
+-> visual-interface.md
+
+# Curva de salto
+Herramientas → Editor de salto define el salto del protagonista arrastrando las barras de cada frame. Al guardar se activa el salto personalizado.
+-> visual-interface.md
+
+# Memoria
+El botón Memoria del panel izquierdo muestra cuánto ocupa cada banco tras la última compilación. Consola → map.txt indica dónde acaba el código frente al límite $C000.
+-> visual-interface.md
+
+# Cintas TZX
+Compilar TZX genera tres cintas en dist/: normal, turbo y turbo experimental, para Spectrum real o TZXDuino (solo 128K). Tarda más que la compilación normal.
+-> compilacion.md
+
+# Herramientas externas
+En Configuración → Herramientas externas… eliges los programas que usa el motor: Tiled, editores de gráficos y sonido, y los emuladores para Ejecutar en emulador.
+-> visual-interface.md
+
+# Colocar un enemigo
+En la capa objects arrastra el primer sprite del enemigo hasta su posición inicial (con Ctrl se ajusta a la rejilla). Después añade un punto donde debe parar y dale una propiedad de tipo objeto que apunte al enemigo: según dónde esté el punto, se moverá en horizontal, vertical o diagonal.
+-> enemies.md
+
+# Plataformas móviles
+Cualquier sprite puede ser una plataforma móvil: pon el class del objeto a platform. Se coloca y se mueve igual que un enemigo, con su punto final.
+-> enemies.md
+
+# Comportamiento de los enemigos
+La propiedad mode del enemigo cambia cómo se mueve: alerta (te persigue si te acercas), persecución, una dirección, en sentido horario o antihorario, y trampa (oculto hasta que te tiene enfilado).
+-> enemies.md
+
+# Vida y velocidad de cada enemigo
+Con la propiedad life (int) decides cuántos disparos aguanta un enemigo; con 99, o inmortal a true, es invencible. La propiedad speed va de 1 (lento) a 3 (rápido, por defecto).
+-> enemies.md
+
+# Enemigos que disparan
+Pon enemiesShoot a 1 o más en los atributos del juego y activa shoot en cada enemigo que deba disparar. enemiesShootDirection, enemiesShootSpeed y enemiesShootCooldown ajustan hacia dónde, a qué velocidad y cada cuánto.
+-> enemies.md
+
+# Saltar sobre los enemigos
+jumpOnEnemies deja saltar encima de los enemigos sin recibir daño. Con enemiesRespawnInScreen reaparecen tras matarlos y con enemiesSlowDown, en vez de morir, se ralentizan y vuelven a acelerar.
+-> enemies.md
+
+# Animación con 2 o 4 sprites
+La propiedad sprites de un enemigo o plataforma elige su animación: 0 usa 2 sprites (el elegido y el de su derecha), ideal para plataformas; sin ella usa 4, para enemigos que distinguen la dirección.
+-> enemies.md
+
+# Lateral o cenital
+gameView elige la vista: side para un plataformas de perfil, con salto, u overhead para una vista desde arriba, en la que el personaje se mueve en las cuatro direcciones.
+-> game-modes.md
+
+# Modos de juego
+gameMode cambia la dinámica: normal (mapa libre), arcade (hay que limpiar cada pantalla para pasar a la siguiente), levels (cada fila del mapa es un nivel) o vertical levels (cada columna es un nivel).
+-> game-modes.md
+
+# Modo arcade
+En arcade cada pantalla es independiente: al coger todos los items aparece la llave para pasar a la siguiente. Diseña las pantallas en una sola fila y coloca al protagonista en cada una; si sale por un borde, aparece por el contrario.
+-> game-modes.md
+
+# Modo exploración
+explorationModeEnabled añade al menú la opción de jugar en modo exploración: los enemigos se quedan quietos (las plataformas no) y se puede recorrer el mapa tranquilamente. Útil para jugadores novatos o para probar el mapa.
+-> game-modes.md
+
+# El protagonista en el mapa
+El objeto player marca dónde empieza el protagonista. En sus propiedades puedes cambiar color, energy y lives sin tocar los atributos generales del juego.
+-> game-modes.md
+
+# Atributos de cada pantalla
+Un objeto de class screen_attributes en una pantalla del mapa cambia solo esa pantalla: color de fondo (background), tile de fondo (tile), oscura al entrar (dark), HUD alternativo (hud2), jefe (bossEnergy)... En el Editor de mapa se editan con PROPIEDADES DE PANTALLA….
+-> screen-attributes.md
+
+# Pantallas oscuras
+Con el atributo dark la pantalla empieza a oscuras y usa los tiles de tiles_dark.zxp; los interruptores la encienden y la apagan. Con lanternHalo solo se ve un halo alrededor del protagonista cuando lleva la linterna.
+-> screen-attributes.md
+
+# Jefe final
+bossEnergy da a la pantalla una única barra de energía para todos sus enemigos. Si además marcas finalScreen, al vaciarla el juego termina.
+-> screen-attributes.md
+
+# Teletransporte
+Activa teleportEnabled, pon tiles teleport en la pantalla (mejor un bloque de 2×2) y en sus atributos indica teleportTo con el número de la pantalla de destino, contando desde 1 de izquierda a derecha y de arriba abajo. Solo un portal por pantalla.
+-> screen-attributes.md
+
+# Puzle de salidas
+Con puzzle y puzzleExit una pantalla se convierte en un laberinto: cada lado suma un valor (8 arriba, 2 abajo, 4 izquierda, 6 derecha) y solo se sale por el lado bueno con la suma exacta. Solo en el modo de juego normal.
+-> screen-attributes.md
+
+# Variantes de las pantallas SCR
+Una pantalla puede tener versiones distintas por idioma (title_es.scr), para el modo consola (title_console.scr) o para ULAplus (title_ulaplus.scr). Herramientas → Pantallas (SCR) las muestra junto a la normal.
+-> visual-interface.md
+
+# Efectos de sonido
+El motor usa 7 efectos (matar enemigo, dañarlo, disparo, llave, puerta, item y vida) hechos con BeepFX. Exporta el .asm a assets/fx/fx.asm y se ensamblan en cada compilación. Si usas los de serie, da crédito a su autor, Shiru8bit.
+-> sound_fx.md
+
+# Efectos que no paran el juego
+Activa newBeeperPlayer: el reproductor nuevo toca cada línea del efecto y devuelve el control, así el juego apenas se para. Haz líneas cortas en BeepFX (frames × frame length por debajo de 1000, mejor 500).
+-> sound_fx.md
+
+# Música por pantallas
+El atributo de pantalla music cambia la canción al entrar: music (o music1), music2, music3, title, ending, gameover o no_music. Si ya suena la misma, no se reinicia, así puedes poner una música por zona.
+-> screen-attributes.md
+
+# Músicas del juego
+Las músicas son .pt3 de Vortex Tracker. Herramientas → Sonidos (efectos y música) muestra cuáles usa el juego y avisa si falta exportar alguna.
+-> musics.md
+
+# Juegos para ZX Spectrum Next
+En Proyecto → Nuevo proyecto elige el motor ZX Spectrum Next (plantilla default_next). Para pasar un juego de 128K a Next, usa Clonar proyecto actual con ese motor y revisa después los gráficos y las pantallas.
+-> next.md
+
+# Probar en Next
+En Next, Compilar Juego genera un .nex en dist/. Se prueba con Ejecutar en emulador usando CSpect, que se configura en Configuración → Herramientas externas…. Las opciones Jugar Normal, RF y Experimental son solo de 128K.
+-> next.md
+
+# Gráficos a todo color en Next
+En Next los tiles y sprites salen de los PNG de assets/map/ (tiles.png, darktiles.png, sprites.png...). Cada hoja de sprites admite 15 colores más el transparente. En Herramientas → Gráficos puedes crear el PNG a partir del .zxp y editarlo con colores de 9 bits.
+-> next.md
+
+# Pantallas en Next
+En Next las pantallas son PNG de 256×192 con hasta 256 colores, en assets/screens/. Si una pantalla solo tiene .scr, al compilar se crea su PNG con los colores del Spectrum para que lo retoques. loading.png es la pantalla de carga del .nex.
+-> next.md
+
+# Scroll entre pantallas en Next
+En Next, el atributo screenScrollTransition hace que el cambio de pantalla sea con scroll en vez de un corte. Atributos del Juego solo muestra los atributos del motor del proyecto.
+-> next.md
+
+# Aventura gráfica
+Activa adventureTexts y añade en el mapa puntos de class text con el texto en su propiedad de idioma (es, en...). El jugador los lee pisando el punto y pulsando disparo; las líneas son de 15 caracteres, así que corta bien las palabras.
+-> adventure.md
+
+# Longitud de los textos de aventura
+adventureTextsLength fija el máximo de cada texto: 30, 45 o 60 caracteres (de 2 a 4 líneas de 15). Cuanto más corto, menos memoria ocupa. Caben hasta 250 textos en todo el juego.
+-> adventure.md
+
+# Pasos de la aventura
+adventureState indica en qué paso de la aventura aparece un texto, empezando por 1 y sin saltos; al completar el último se gana. Así un mismo sitio puede decir cosas distintas según el avance. Sin adventureState el texto es solo informativo.
+-> adventure.md
+
+# Textos ligados a items
+itemAction relaciona el texto con un item: 0 es informativo y se puede leer siempre; con el id de un item el texto sale al cogerlo y, junto a adventureState, obliga a recogerlos en orden. El id se ve en el panel de propiedades al elegir el item.
+-> adventure.md
+
+# Que no se vea lo que aún no toca
+adventureTextsHideTiles oculta los tiles de pasos de la aventura que todavía no se pueden coger (píntalos en el mapa y el motor los esconde) y adventureTextsShowTiles solo los pinta cuando ya aplican.
+-> adventure.md
+
+# Presentación de los textos
+Los textos de aventura se pueden mostrar a pantalla completa con un fondo (adventuretexts.scr y adventureTextsClearScreen), cambiar el color de pantalla al mostrarlos (adventureTextsBackgroundColor), sonar como una máquina de escribir (adventureTextsSound) o aceptarse con disparo.
+-> adventure.md
+
+# Modo de vidas
+Con livesMode cada impacto quita una vida: el protagonista muere y vuelve al punto por donde entró en la pantalla (o al inicio, en arcade). En este modo nunca es invulnerable, así que ajusta bien los enemigos.
+-> lives-mode.md
+
+# Sprite de muerte del protagonista
+En el modo de vidas, al morir se usa el penúltimo sprite de sprites.zxp, justo antes del de muerte de los enemigos. Dibújalo para que se note que ha perdido una vida.
+-> lives-mode.md
+
+# La documentación
+El botón Docs abre la documentación completa en una ventana aparte, con buscador. Los Amikonsejos se pueden volver a abrir desde Soporte → Amikonsejos.

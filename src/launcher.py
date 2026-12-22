@@ -41,7 +41,7 @@ from configuration.project import (DEFAULT_PROJECT, DEFAULT_PLATFORM, SUPPORTED_
                                    setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-version = "7.2.0"
+version = "7.3.0"
 RESTART_EXIT_CODE = 3
 
 # Secciones: clave -> (icono, clave de traduccion)
@@ -249,7 +249,7 @@ class ZXInfinityApp(QMainWindow):
 
         self.update_ui_texts()
         self.show_help_info()
-        QTimer.singleShot(0, self.check_boriel)  # con la ventana ya visible
+        QTimer.singleShot(0, self.startup_dialogs)  # con la ventana ya visible
 
         # avisa de cambios sin compilar: revisa las fechas de los ficheros cada pocos segundos
         self.build_check_timer = QTimer(self)
@@ -279,9 +279,20 @@ class ZXInfinityApp(QMainWindow):
         info.addLayout(name_row)
         self.build_info_label = QtUi.label("", "muted")
         self.build_info_label.setTextFormat(Qt.TextFormat.RichText)
+        self.build_info_label.setMinimumWidth(1)    # en ventanas estrechas se recorta: no obliga a ensanchar la ventana
         info.addWidget(self.build_info_label)
         layout.addLayout(info)
         layout.addStretch(1)
+        # accesos directos junto al logo (las mismas paginas que en el panel izquierdo)
+        self.header_buttons = []        # (boton, clave de traduccion)
+        shortcuts = QVBoxLayout()       # uno encima del otro
+        shortcuts.setSpacing(4)
+        for key, command in (("game_attributes", self.open_game_attributes_editor), ("map_editor", self.open_map_editor)):
+            btn = QtUi.button("", "toggle", lambda k=key, c=command: self.nav_action(k, c, False))   # toggle: mas bajo
+            shortcuts.addWidget(btn)
+            self.header_buttons.append((btn, key))
+        layout.addLayout(shortcuts)
+        layout.addSpacing(10)
         logo = QLabel()
         logo_path = os.path.join(os.getcwd(), "ui/infinity_logo.png")
         pixmap = QPixmap(logo_path)
@@ -746,7 +757,7 @@ class ZXInfinityApp(QMainWindow):
             widget.setText(f"{icon} {texts.get(label_key, section)}")
         for btn, key in self.nav_texts:
             btn.setText(texts.get(key, key))
-        for btn, key in self.quick_buttons:
+        for btn, key in self.quick_buttons + self.header_buttons:
             btn.setText(texts.get(key, key))
         self.project_caption_label.setText(texts.get("current_project", "Project") + ":")
         self.update_build_info()
@@ -875,6 +886,7 @@ class ZXInfinityApp(QMainWindow):
         menu.clear()
         texts = self.texts()
         self.add_action(menu, texts.get("quick_info", "Quick Info"), self.show_help_info)
+        self.add_action(menu, texts.get("tips_menu", "Amikonsejos"), self.show_tips)
         for label, key, url in SUPPORT_LINKS:
             self.add_action(menu, texts.get(key, label), lambda u=url: webbrowser.open(u))
 
@@ -1149,6 +1161,17 @@ class ZXInfinityApp(QMainWindow):
         self.log_heading(texts.get("quick_game", "Game data"))
         self.log_rows(self.project_info_rows())
 
+    def startup_dialogs(self):
+        """Al arrancar: aviso de Boriel si falta y, despues (o al terminar de instalarlo), el consejo del dia."""
+        tips = self.show_tips if self.app_settings.get("show_tips", True) else None
+        if self.check_boriel(tips) or getattr(self, "boriel_installer", None) is None:
+            if tips:
+                tips()
+
+    def show_tips(self):
+        from builder.TipsDialog import TipsDialog
+        TipsDialog(self).show()
+
     def check_boriel(self, on_ready=None):
         """Boriel no va con el motor: si no esta en boriel_dist/<sistema>/ (o es anterior a la minima), avisa y
         ofrece descargarlo e instalarlo o abrir la pagina de descargas. Devuelve si se puede compilar ya;
@@ -1202,9 +1225,16 @@ class ZXInfinityApp(QMainWindow):
         dialog.setWindowModality(Qt.WindowModality.WindowModal)
         dialog.setMinimumDuration(0)
         dialog.setMinimumWidth(480)
+        dialog.setAutoClose(False)   # si no, se cierra al llegar la descarga al 100% y no se ve la descompresion
+        dialog.setAutoReset(False)
         self.boriel_installer = BorielInstaller(self)
 
         def progress(done, total):
+            if done < 0:
+                dialog.setLabelText(texts.get("boriel_unpacking", "Unpacking {version}...").format(
+                    version=BORIEL_PACKAGE_VERSION))
+                dialog.setRange(0, 0)
+                return
             dialog.setMaximum(total // 1024 if total else 0)
             dialog.setValue(done // 1024)
 

@@ -734,6 +734,19 @@ Sub swapScreen(waitReady as ubyte)
 
     enemiesScreen = enemiesPerScreen(currentScreen)
 
+    #ifdef ENEMIES_ROTATION_ENABLED
+        #ifdef ENEMIES_ROTATION_LOOP
+            ' copia intacta de la lista detras de los huecos (la primera descompresion la pisa en parte)
+            dzx0Standard(ENEMIES_DATA_ADDRESS + enemiesInScreenOffsets(currentScreen), ENEMIES_POOL_ADDRESS)
+            for enemyId = 0 to MAX_ENEMIES_PER_SCREEN - 1
+                enemiesSlotSource(enemyId) = enemyId
+            next enemyId
+        #endif
+        enemiesPoolCount = enemiesScreen
+        if enemiesScreen > MAX_ENEMIES_PER_SCREEN then enemiesScreen = MAX_ENEMIES_PER_SCREEN
+        enemiesNext = enemiesScreen
+    #endif
+
     if screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED then screensStatus(currentScreen) = SCREEN_STATUS_VISITED
 
     firstTimeEnemiesScreen = 1

@@ -213,16 +213,19 @@ def packageGame(outputDir, nexPath):
             raise ValueError("%s no cabe en un banco de 16K" % fileName)
         return data.ljust(BANK_SIZE, b"\0")
 
-    banks[NEXT_BANK_T0] = graphicsBank("tiles_t0.bin")
-    banks[NEXT_BANK_T1] = graphicsBank("tiles_t1.bin")
-    banks[NEXT_BANK_S0] = graphicsBank("sprites_s0.bin")
-    banks[NEXT_BANK_S1] = graphicsBank("sprites_s1.bin")
+    # T1 y S1 solo si el juego los usa (NextGraphics borra los que no: skip en build.py)
+    for bank, fileName in ((NEXT_BANK_T0, "tiles_t0.bin"), (NEXT_BANK_T1, "tiles_t1.bin"),
+                           (NEXT_BANK_S0, "sprites_s0.bin"), (NEXT_BANK_S1, "sprites_s1.bin")):
+        if bank in (NEXT_BANK_T0, NEXT_BANK_S0) or Path(outputDir + "next/" + fileName).is_file():
+            banks[bank] = graphicsBank(fileName)
     # tiles y sprites usados (next_graficos.json, de NextGraphics)
     graphicsManifest = Path(outputDir + "next/next_graficos.json")
     graphics = json.loads(graphicsManifest.read_text(encoding="utf-8")) if graphicsManifest.is_file() else {}
     counts = {}
     for suffix, bank, name, unit, limit in (("t0", NEXT_BANK_T0, "Tiles", 64, 256), ("t1", NEXT_BANK_T1, "Tiles", 64, 256),
                                             ("s0", NEXT_BANK_S0, "Sprites", 128, 128), ("s1", NEXT_BANK_S1, "Sprites", 128, 128)):
+        if bank not in banks:
+            continue
         count = graphics.get(suffix, {}).get("elementos", 0)
         note(bank, name, NEXT_DATA_WINDOW, count * unit)
         counts[str(bank)] = [count, limit]
