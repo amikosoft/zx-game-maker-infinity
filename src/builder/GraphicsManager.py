@@ -42,6 +42,8 @@ KNOWN_GRAPHICS = {
     "enemyBullet":    ("Disparo enemigo: 2 frames de 8x8 que se alternan", "Enemy shot: 2 frames of 8x8 that alternate"),
     "sword":          ("Espada (shootingMode con sword): derecha, izquierda, arriba y abajo",
                        "Sword (shootingMode with sword): right, left, up and down"),
+    "crosshair":      ("Mirilla (shootingMode crosshair): apuntando y disparando",
+                       "Crosshair (shootingMode crosshair): aiming and shooting"),
 }
 
 TEXTS = {
@@ -123,7 +125,7 @@ def renderZxp(path, palette=None):
 # PNG asociado a cada .zxp cuando no se llama igual
 PNG_NAMES = {"tiles_dark": "darktiles"}
 # .zxp de sprites: su PNG es blanco sobre transparente; el resto (tiles) lleva los colores de los atributos
-SPRITE_GRAPHICS = {"sprites", "sprites_alt", "bullet", "bulletOverhead", "enemyBullet", "sword"}
+SPRITE_GRAPHICS = {"sprites", "sprites_alt", "bullet", "bulletOverhead", "enemyBullet", "sword", "crosshair"}
 
 
 def pngName(zxpName):
@@ -394,7 +396,7 @@ class GraphicsManager(EditorPage):
         from builder.PngEditor import PngEditorPage
         zxp = self.zxp(name)
         kind = ("sprites" if zxp.startswith("sprites") else "tiles" if zxp in ("tiles", "tiles_dark")
-                else "extra" if zxp in ("bullet", "bulletOverhead", "enemyBullet", "sword") else "other")
+                else "extra" if zxp in ("bullet", "bulletOverhead", "enemyBullet", "sword", "crosshair") else "other")
         app, ext = self.app, self.ext
 
         def back():

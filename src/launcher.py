@@ -23,8 +23,8 @@ os.chdir(os.path.join(os.path.dirname(sys.executable), "src") if FROZEN else os.
 FROZEN_SCRIPTS = {"make-game": "build", "make-graphics": "graphics", "make-music": "music", "sprites-preview": "sprites-preview"}
 
 import pyfiglet
-from PySide6.QtCore import QEvent, QObject, QProcess, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QMovie, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtCore import QEvent, QObject, QProcess, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QMovie, QPixmap, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFrame, QMessageBox,
                                QProgressDialog, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout,
@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDialog, Q
 from builder import QtUi
 from builder.GameAttributes import gameAttributesFile, getProjectPlatform, loadGameAttributes, platformName, saveGameAttributes
 from builder.ProjectWizard import ProjectWizard
-from builder.helper import DIST_FOLDER, PROJECT_NAME, getMapGameFileName, getProjectFileName
+from builder.helper import ASSETS_FOLDER, DIST_FOLDER, PROJECT_NAME, getMapGameFileName, getProjectFileName
 from builder.ExternalTools import appLogger, emulatorTool, runTool
 from configuration.project import (DEFAULT_PROJECT, DEFAULT_PLATFORM, SUPPORTED_PLATFORMS, getProjectPlatformName, TEMPLATE_PROJECTS, PROJECT_ENV, ProjectError, closeProjectVersion, cloneProject,
                                    createProject, deleteProject, formatSemver, isValidProjectName, projectExists, getProjectBuild, getProjectVersion,
@@ -41,7 +41,7 @@ from configuration.project import (DEFAULT_PROJECT, DEFAULT_PLATFORM, SUPPORTED_
                                    setProjectVersion, snapshotName)
 from translations import TRANSLATIONS
 
-version = "7.3.0"
+version = "7.4.0"
 RESTART_EXIT_CODE = 3
 
 # Secciones: clave -> (icono, clave de traduccion)
@@ -209,7 +209,7 @@ class ZXInfinityApp(QMainWindow):
         self.color_index = 0
 
         self.setWindowTitle(f"ZX Infini7y v{version}")
-        icon = os.path.join(os.getcwd(), "ui/logo.png")
+        icon = os.path.join(os.getcwd(), "ui/icon.ico")
         if os.path.exists(icon):
             self.setWindowIcon(QIcon(icon))
         self.resize(1150, 780)
@@ -880,6 +880,15 @@ class ZXInfinityApp(QMainWindow):
         if PROJECT_NAME not in TEMPLATE_PROJECTS:
             self.add_action(menu, texts.get("project_delete", "Delete current project..."),
                             self.delete_current_project, free)
+        menu.addSeparator()
+        self.add_action(menu, texts.get("project_open_assets", "Open assets folder"), lambda: self.open_folder(ASSETS_FOLDER))
+        self.add_action(menu, texts.get("project_open_dist", "Open dist folder"), lambda: self.open_folder(DIST_FOLDER))
+
+    def open_folder(self, folder):
+        """Abre una carpeta en el explorador de archivos del sistema."""
+        path = os.path.abspath(folder)
+        if not os.path.isdir(path) or not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+            QtUi.error(self, "Error", self.texts().get("open_folder_error", "Could not open the folder: {path}").format(path=path))
 
     def fill_support_menu(self):
         menu = self.support_menu
@@ -1272,7 +1281,8 @@ class ZXInfinityApp(QMainWindow):
     # ------------------------------------------------------------------ scripts
     def run_script(self, script_name, extra_args=None, stay=False):
         """Lanza scripts/<nombre>.sh (.ps1 en Windows), o en la version compilada zxinfinity, y vuelca su
-        salida en el log. stay: sin cambiar de pagina (la salida va al log igualmente)."""
+        salida en el log. stay (compilaciones automaticas): sin cambiar de pagina ni borrar el log, la
+        salida se añade al final."""
         if self.script_running:
             return
         if script_name == "make-game" and not self.check_boriel(lambda: self.run_script(script_name, extra_args)):
@@ -1285,8 +1295,11 @@ class ZXInfinityApp(QMainWindow):
             script_path = CLI_EXE
         else:
             script_path = os.path.join(os.getcwd(), "scripts", script_name + (".ps1" if windows else ".sh"))
-        self.log_clear()
-        self.printBanner()
+        if stay:
+            self.log_write("\n")
+        else:
+            self.log_clear()
+            self.printBanner()
         if not os.path.exists(script_path):
             self.log_write(f"No se encontró el script: {script_path}\n")
             return
@@ -1435,7 +1448,10 @@ class ZXInfinityApp(QMainWindow):
         platforms = list(SUPPORTED_PLATFORMS)
         wizard = ProjectWizard(self, self.current_lang, title, prompt, platforms,
                                [texts["platform_" + p] for p in platforms], platform, note, reference, validate)
-        if wizard.exec() != QDialog.DialogCode.Accepted:
+        accepted = wizard.exec() == QDialog.DialogCode.Accepted
+        # si sigue vivo al reiniciar el launcher, Qt falla al cerrarse y no se vuelve a abrir
+        wizard.deleteLater()
+        if not accepted:
             return
         name, changes = wizard.name, wizard.changes
         try:

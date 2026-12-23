@@ -102,7 +102,7 @@ VIEW_COLUMNS = 2             # vista de un tipo de tile: de 2 en 2 (1 2 / 3 4)
 # los otros tiles cuyos colores comparten la paleta de Layer 2
 TILE_PARTNERS = {"tiles.png": "darktiles.png", "darktiles.png": "tiles.png"}
 # los de 8x8 (balas, espada) van detras de cada hoja de sprites y comparten sus 15 colores
-SPRITE_EXTRAS = ("bullet.png", "bulletOverhead.png", "enemyBullet.png", "sword.png")
+SPRITE_EXTRAS = ("bullet.png", "bulletOverhead.png", "enemyBullet.png", "sword.png", "crosshair.png")
 
 
 def level8(c3):

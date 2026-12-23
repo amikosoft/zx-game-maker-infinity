@@ -11,6 +11,9 @@
     if shootPressed then shootPressed = shootPressed - 1
 #endif
 
+#ifdef CROSSHAIR_ENABLED
+    #include "crosshairMovement.bas"
+#else
 #ifdef CONSOLE_MODE
     #ifdef PERMANENT_MOVEMENT_ENABLED
         #ifdef PERMANENT_MOVEMENT_FREE
@@ -242,6 +245,7 @@
             #endif
         #endif
     End If
+#endif
 #endif
 
 #ifdef PREVENT_JUMP_ON_FIRE

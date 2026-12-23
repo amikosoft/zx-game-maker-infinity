@@ -25,11 +25,22 @@
         #endif
     End If
     
+    #ifdef CROSSHAIR_ENABLED
+        ' mirilla: 2 sprites (crosshair.zxp), apuntando y disparando (al principio de la espera)
+        #ifdef WEAPON_ENABLED
+        If crosshairX <> 255 and hasWeapon Then
+        #else
+        If crosshairX <> 255 Then
+        #endif
+            Draw1x1Sprite(BULLET_SPRITE_RIGHT_ID + ((crosshairTimer > CROSSHAIR_FLASH_END) bAND 1), crosshairX, crosshairY)
+        End If
+    #else
     #ifdef SHOOTING_ENABLED
         ' bala, boomerang o golpe de espada (con su sprite, sword.zxp)
         If bulletPositionX <> 0 Then
             Draw1x1Sprite(currentBulletSpriteId, bulletPositionX, bulletPositionY)
         End If
+    #endif
     #endif
     
     RenderFrame()

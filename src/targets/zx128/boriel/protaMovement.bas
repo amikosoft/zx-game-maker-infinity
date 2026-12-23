@@ -124,6 +124,9 @@ Sub shoot()
         dim isSword as ubyte = 0
         If currentAmmo Then
             currentAmmo = currentAmmo - 1
+            #ifdef AMMO_MAGAZINE
+                ammoReloadStart = PEEK(Uinteger, 23672) ' la recarga cuenta desde el ultimo disparo
+            #endif
             printHud()
         Else
             isSword = 1
@@ -133,6 +136,9 @@ Sub shoot()
         #ifdef AMMO_ENABLED
             If not currentAmmo Then Return
             currentAmmo = currentAmmo - 1
+            #ifdef AMMO_MAGAZINE
+                ammoReloadStart = PEEK(Uinteger, 23672) ' la recarga cuenta desde el ultimo disparo
+            #endif
             printHud()
         #endif
     #endif
@@ -633,6 +639,15 @@ End Sub
     
     Function validaTexto(validateTile as ubyte) as ubyte
         dim someTextFound as ubyte = 0
+        #ifdef CROSSHAIR_PICKUP
+            ' item cogido con la mirilla: su texto se busca en la celda del item, no junto al personaje
+            dim textX as ubyte = protaX
+            dim textY as ubyte = protaY
+            if crosshairPicking then
+                textX = (c << 1) + 1
+                textY = (l << 1) + 1
+            end if
+        #endif
         #ifdef IS_TEXT_ADVENTURE
             dim adventureStateTmp as ubyte = currentAdventureState
         #EndIf
@@ -642,8 +657,13 @@ End Sub
             dim cordX as ubyte = textsCoord(texto, 1)
             dim cordY as ubyte = textsCoord(texto, 2)
             
+            #ifdef CROSSHAIR_PICKUP
+            If (textX-1) <= cordX And (textX+4) >= cordX Then
+                If (textY-1) <= cordY And (textY+4) >= cordY Then
+            #else
             If (protaX-1) <= cordX And (protaX+4) >= cordX Then
                 If (protaY-1) <= cordY And (protaY+4) >= cordY Then
+            #endif
                     dim tileText as ubyte = GetTile(cordX>>1, cordY>>1)
                     
                     if tileText Then
@@ -709,14 +729,52 @@ Sub fireKey()
         if not isActionPerformed then isActionPerformed = validaTexto(0)
     #endif
     
+    #ifdef CROSSHAIR_ENABLED
+        if isActionPerformed or crosshairTimer then return
+        #include "functionsBas/crosshairShoot.bas"
+    #else
     #ifdef SHOOTING_ENABLED
         if not isActionPerformed then shoot()
+    #endif
     #endif
 End Sub
 
 Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
+    #ifdef CROSSHAIR_PICKUP
+    ' con la mirilla solo se cogen items: el pegamento y los checkpoints son siempre del personaje
+    #ifdef CHECKPOINTS_ENABLED
+        if crosshairPicking and tile = FLAG_TILE then return 0
+    #endif
+    if not crosshairPicking then
+    #endif
     #ifdef GLUE_TILE_ENABLED
         if IS_GLUE_TERRAIN_TILE(tile) then isOnGlue = 1
+    #endif
+    #ifdef CROSSHAIR_PICKUP
+        #ifdef CROSSHAIR_PICKUP_ONLY
+            #ifdef WEAPON_ENABLED
+            if hasWeapon then ' sin el arma no se puede disparar: los coge el personaje
+            #endif
+            #ifdef AMMO_ENABLED
+            #ifndef AMMO_MAGAZINE
+            if currentAmmo then ' sin municion tampoco
+            #endif
+            #endif
+            #ifdef CHECKPOINTS_ENABLED
+                if withoutFire and tile <> FLAG_TILE then return 0
+            #else
+                if withoutFire then return 0
+            #endif
+            #ifdef AMMO_ENABLED
+            #ifndef AMMO_MAGAZINE
+            end if
+            #endif
+            #endif
+            #ifdef WEAPON_ENABLED
+            end if
+            #endif
+        #endif
+    end if
     #endif
 
     if withoutFire then
@@ -1045,6 +1103,9 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                 Return tile
         #endif
         #ifdef AMMO_ENABLED
+            #ifdef AMMO_MAGAZINE
+                ' cargador: el item de municion no hace nada
+            #else
             #ifndef COINS_FOR_AMMO_ENABLED
                 Elseif IS_AMMO_TILE(tile) Then
                     currentAmmo = currentAmmo + AMMO_INCREMENT
@@ -1062,6 +1123,7 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
                     
                     itemPickup()
                     Return tile
+            #endif
             #endif
         #endif
         #ifdef AMMO_DISTANCE
@@ -1403,9 +1465,29 @@ Function checkTileObject(tile As Ubyte, withoutFire as ubyte) As Ubyte
 End Function
 
 Sub checkObjectContact(withoutFire as ubyte)
+    #ifdef CROSSHAIR_PICKUP
+    dim contactCol as ubyte = protaCol
+    dim contactLin as ubyte = protaLin
+    dim contactSize as ubyte = 1
+    if crosshairPicking then
+        ' solo la celda que hay en el centro de la mirilla
+        contactCol = (crosshairX + 1) >> 1
+        contactLin = (crosshairY + 1) >> 1
+        contactSize = 0
+    end if
+    for c=contactCol to (contactCol+contactSize)
+        for l=contactLin to (contactLin+contactSize)
+    #else
     for c=protaCol to (protaCol+1)
         for l=protaLin to (protaLin+1)
+    #endif
+            #ifdef CROSSHAIR_PICKUP
+            if not crosshairPicking then
+            #endif
             If withoutFire and isADamageTile(c, l) Then decrementLife()
+            #ifdef CROSSHAIR_PICKUP
+            end if
+            #endif
 
             #ifdef IN_GAME_TEXT_ENABLED
                 dim tile as ubyte = GetTile(c, l)
@@ -1442,6 +1524,9 @@ End Sub
 
 Sub protaMovement()
     isPlayerBucle = 1
+    #ifdef CROSSHAIR_PICKUP
+        crosshairPicking = 0
+    #endif
 
     #ifdef LIVES_MODE_GRAVEYARD
         #ifdef ENERGY_ENABLED
@@ -1464,6 +1549,14 @@ Sub protaMovement()
     #endif
     
     checkObjectContact(1)
+    #ifdef CROSSHAIR_PICKUP
+        ' items con la mirilla (crosshairPickup): al dispararles (bulletPositionX solo tiene valor en la vuelta
+        ' del tiro). Si el personaje acaba de cambiar de pantalla, no
+        if bulletPositionX and not moveScreen then
+            crosshairPicking = 1
+            checkObjectContact(1)
+        end if
+    #endif
     
     #ifdef SIDE_VIEW
         #include "functionsBas/checkJumpGravity.bas"

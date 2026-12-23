@@ -12,7 +12,7 @@ La ventana tiene tres zonas:
 
 ## Menú Proyecto
 
-Crear, abrir, clonar, renombrar y borrar proyectos, cerrar versiones (copias de seguridad en ZIP) y restaurarlas. Está explicado en [Gestión de proyectos](proyectos.md).
+Crear, abrir, clonar, renombrar y borrar proyectos, cerrar versiones (copias de seguridad en ZIP) y restaurarlas. Está explicado en [Gestión de proyectos](proyectos.md). Al final del menú, **Abrir carpeta assets** y **Abrir carpeta dist** abren esas carpetas del proyecto en el explorador de archivos.
 
 ## Menú Jugar y compilar
 

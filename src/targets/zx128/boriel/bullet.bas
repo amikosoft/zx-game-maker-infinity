@@ -37,8 +37,11 @@ End Function
                     resetBullet()
                     
                     #ifdef AMMO_ENABLED
+                    #ifndef AMMO_MAGAZINE
+                        ' con cargador no se recupera: cada lanzamiento gasta
                         currentAmmo = currentAmmo + 1
                         printHud()
+                    #endif
                     #endif
                     Return
                 end if

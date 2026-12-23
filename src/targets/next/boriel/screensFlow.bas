@@ -421,6 +421,10 @@ Sub playGame()
             ' while GetKeyScanCode():wend
             waitForReleaseKey()
 
+            #ifdef AMMO_MAGAZINE
+                ammoReloadStart = PEEK(Uinteger, 23672) ' la pausa no sirve para recargar
+            #endif
+
             #ifndef GAMEMAP_SCREEN_ENABLED
                 #ifdef MESSAGES_ENABLED
                     messageLoopCounter = 1
@@ -585,6 +589,11 @@ Sub playGame()
             ' #endif
             moveEnemies()
 
+            #ifdef CROSSHAIR_ENABLED
+                ' mirilla: el disparo solo dura la vuelta en la que se hace
+                bulletPositionX = 0
+                if crosshairTimer then crosshairTimer = crosshairTimer - HALF_LOOP
+            #else
             #ifdef SWORD_ONLY
                 ' solo espada: el golpe no se mueve, solo dura (sin compilar el movimiento de la bala)
                 if swordTimer then
@@ -596,6 +605,7 @@ Sub playGame()
                     moveBullet()
                 #endif
             #endif
+            #endif
         End If
         
         If currentLife = 0 and not invincible Then
@@ -604,6 +614,23 @@ Sub playGame()
         
         #ifdef CHANGER_ENABLED
             if changerHeld then changerHeld = changerHeld - 1
+        #endif
+
+        #ifdef AMMO_MAGAZINE
+            ' cargador (ammoMagazine): se llena, vacio o a medias, al pasar AMMO_RELOAD_FRAMES sin disparar
+            ' (FRAMES: 50 por segundo). Con balas aun, no cuenta mientras dura el disparo
+            if currentAmmo <> INITIAL_AMMO then
+                #ifdef CROSSHAIR_ENABLED
+                if currentAmmo and crosshairTimer then
+                #else
+                if currentAmmo and bulletPositionX then
+                #endif
+                    ammoReloadStart = PEEK(Uinteger, 23672)
+                elseif PEEK(Uinteger, 23672) - ammoReloadStart >= AMMO_RELOAD_FRAMES then
+                    currentAmmo = INITIAL_AMMO
+                    printHud()
+                end if
+            end if
         #endif
 
         If invincible Then
@@ -752,6 +779,11 @@ Sub swapScreen(waitReady as ubyte)
         enemiesPoolCount = enemiesScreen
         if enemiesScreen > MAX_ENEMIES_PER_SCREEN then enemiesScreen = MAX_ENEMIES_PER_SCREEN
         enemiesNext = enemiesScreen
+        #ifdef ENEMIES_ROTATION_RANDOM
+            #ifdef ENEMIES_ROTATION_ONCE
+                enemiesRandom = enemiesScreen
+            #endif
+        #endif
     #endif
 
     if screensStatus(currentScreen) < SCREEN_STATUS_COMPLETED then screensStatus(currentScreen) = SCREEN_STATUS_VISITED
@@ -760,6 +792,9 @@ Sub swapScreen(waitReady as ubyte)
 
     #ifdef SHOOTING_ENABLED
         bulletPositionX = 0
+        #ifdef CROSSHAIR_ENABLED
+            crosshairX = 255 ' se vuelve a colocar junto al personaje
+        #endif
         #ifdef SWORD_ENABLED
             swordTimer = 0
         #endif
@@ -767,6 +802,14 @@ Sub swapScreen(waitReady as ubyte)
         #ifdef PREVENT_JUMP_ON_FIRE
             shootPressed = 0
         #endif
+    #endif
+
+    #ifdef AMMO_RELOAD_ON_SCREEN
+        ' arcade y levels: cada pantalla empieza con el cargador lleno
+        if currentAmmo <> INITIAL_AMMO then
+            currentAmmo = INITIAL_AMMO
+            mustPrintHud = 1
+        end if
     #endif
     
     #ifdef ARCADE_MODE

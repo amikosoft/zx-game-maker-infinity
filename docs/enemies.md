@@ -20,6 +20,8 @@ El sprite seleccionado será el usado para la plataforma pudiendo usarse cualqui
 
 * **totalEnemiesPerScreen** permite poner en cada pantalla más enemigos de los que se ven a la vez (**maxEnemiesPerScreen**). Solo se activa si es mayor que **maxEnemiesPerScreen**. En pantalla están los primeros de la lista (según la propiedad **order** de cada enemigo, o en el orden en que se crearon en Tiled) y, al morir uno, entra el siguiente parpadeando en su posición inicial. Con **enemiesRespawnInScreen** la lista vuelve a empezar (sin repetir uno que ya esté en pantalla); sin él, cuando ha salido el último ya no aparecen más. Ojo: un enemigo invencible o una plataforma no mueren y ocupan su hueco para siempre.
 
+* **enemiesRotationRandom** hace que, con **totalEnemiesPerScreen**, al morir un enemigo entre uno al azar de la lista en vez del siguiente. Los primeros en pantalla siguen siendo los primeros de la lista. Con **enemiesRespawnInScreen** puede volver a salir el que acaba de morir; sin él, cada enemigo sale una sola vez.
+
 * **enemiesSlowDown** indica al motor que en lugar de morir los enemigos se ralentizen aumentando su velocidad de nuevo poco a poco hasta llegar al máximo de velocidad, que es 3. Ejemplo: Tienes un enemigo velocidad 1, lo ralentizas... a continuación se para unos instantes y empieza a acelerar hasta que llega a velocidad 3.
 
 * **enemiesSound** activa sonido para aquellos enemigos que tienen una sóla dirección de movimiento, como los *one direction* o los enemigos trampa. El sonido lo harán al final de su trayecto. Por ejemplo, se simula el sonido de una gota o del choque con algo.

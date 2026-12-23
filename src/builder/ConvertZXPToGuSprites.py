@@ -6,6 +6,22 @@ from builder.ZXPToSpritesConversor import ZXPToSpritesConversor
 from builder.PreshiftedSpritesWriter import PreshiftedSpritesWriter
 from builder.SpriteMaskGenerator import SpriteMaskGenerator
 
+# mirilla por defecto (crosshair.zxp): apuntando y disparando
+DEFAULT_CROSSHAIR = """ZX-Paintbrush image
+
+0001100010011001
+0011110001011010
+0100001000100100
+1101101111000011
+1101101111000011
+0100001000100100
+0011110001011010
+0001100010011001
+
+47 47
+"""
+
+
 class ConvertZXPToGuSprites:
     @staticmethod
     def unshiftSprites(sprites):
@@ -39,7 +55,11 @@ class ConvertZXPToGuSprites:
         if helper.getBulletAnimation() == True or helper.getBoomerangEnabled() == True:
             bulletCount = 2
             bulletFile = str(Path(helper.MAP_FOLDER, "bullet.zxp"))
-        sprites.extend(ConvertZXPToGuSprites.withPng(ZXPToSpritesConversor.convert(bulletFile, bulletCount, 8, 8), bulletFile))
+        if helper.getCrosshairEnabled():
+            # mirilla: sus 2 sprites en lugar de los de la bala
+            sprites.extend(ConvertZXPToGuSprites.crosshairSprites())
+        else:
+            sprites.extend(ConvertZXPToGuSprites.withPng(ZXPToSpritesConversor.convert(bulletFile, bulletCount, 8, 8), bulletFile))
 
         # bala enemiga: 2 frames de enemyBullet.zxp (alternan al moverse)
         if helper.getEnemiesShoot() > 0:
@@ -58,6 +78,18 @@ class ConvertZXPToGuSprites:
         for i, sprite in enumerate(sprites):
             sprite.png = (png, frames[i] if frames else i)
         return sprites
+
+    @staticmethod
+    def crosshairSprites():
+        """Los 2 sprites de la mirilla (crosshair.zxp): apuntando y disparando. Si el proyecto no lo tiene,
+        se crea con una mirilla por defecto para poder editarla."""
+        crosshairFile = Path(helper.MAP_FOLDER, "crosshair.zxp")
+        if not crosshairFile.is_file():
+            print("crosshair.zxp not found: created with a default crosshair")
+            crosshairFile.write_text(DEFAULT_CROSSHAIR)
+        if ConvertZXPToGuSprites.frames8x8(str(crosshairFile)) < 2:
+            raise ValueError("crosshair.zxp necesita 2 sprites de 8x8 (apuntando y disparando)")
+        return ConvertZXPToGuSprites.withPng(ZXPToSpritesConversor.convert(str(crosshairFile), 2, 8, 8), crosshairFile)
 
     @staticmethod
     def swordSprites():

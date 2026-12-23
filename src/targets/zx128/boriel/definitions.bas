@@ -118,6 +118,17 @@ Dim moveScreen As Ubyte
 Dim currentScreen As Ubyte = 0
 Dim currentBulletSpriteId As Ubyte
 
+#ifdef CROSSHAIR_ENABLED
+    ' mirilla (shootingMode = crosshair): crosshairX = 255 -> sin colocar (se pone al entrar en la pantalla)
+    Dim crosshairX As Ubyte = 255
+    #ifdef CROSSHAIR_PICKUP
+        Dim crosshairPicking As Ubyte = 0 ' 1 mientras se miran los items bajo la mirilla
+    #endif
+    Dim crosshairY As Ubyte = 0
+    ' vueltas hasta poder volver a disparar
+    Dim crosshairTimer As Ubyte = 0
+#endif
+
 #ifdef SWORD_ENABLED
     ' espada: la bala con velocidad 0; swordTimer = frames que le quedan al golpe (0 = la bala es un disparo)
     Dim swordTimer As Ubyte
@@ -343,6 +354,10 @@ Const SCREEN_STATUS_COMPLETED as ubyte = 3
     #else
         ' sin bucle los huecos son las primeras filas de la lista (las siguientes no se tocan hasta salir)
         #define ENEMIES_POOL_ADDRESS DECOMPRESSED_ENEMIES_SCREEN_DATA_ADDRESS
+        #ifdef ENEMIES_ROTATION_RANDOM
+            ' rota entre los que faltan por salir (enemiesNext a enemiesPoolCount - 1): el que toca al morir uno
+            Dim enemiesRandom as Ubyte
+        #endif
     #endif
 #endif
 

@@ -143,6 +143,18 @@ Sub moveEnemies()
 
     If enemiesScreen Then
         isPlayerBucle = 0
+
+        #ifdef ENEMIES_ROTATION_RANDOM
+            ' rotacion aleatoria: la posicion de la lista avanza en cada vuelta y al morir uno entra el que toque
+            #ifdef ENEMIES_ROTATION_LOOP
+                enemiesNext = enemiesNext + 1
+                if enemiesNext >= enemiesPoolCount then enemiesNext = 0
+            #else
+                enemiesRandom = enemiesRandom + 1
+                if enemiesRandom >= enemiesPoolCount then enemiesRandom = enemiesNext
+            #endif
+        #endif
+
         ' enemyPtr apunta a los atributos del enemigo actual en decompressedEnemiesScreen:
         ' leerlos con PEEK/POKE evita la rutina generica de arrays (__ARRAY) en cada acceso
         enemyPtr = DECOMPRESSED_ENEMIES_SCREEN_DATA_ADDRESS - ENEMY_ROW_SIZE
@@ -195,14 +207,27 @@ Sub moveEnemies()
                     #else
                         ' sin bucle: cuando ha salido el ultimo de la lista ya no salen mas
                         if enemiesNext < enemiesPoolCount then
-                            rotNext = enemiesNext
-                            enemiesNext = enemiesNext + 1
+                            #ifdef ENEMIES_ROTATION_RANDOM
+                                ' el primero pendiente pasa a la fila del que sale: asi no se repite ninguno
+                                rotNext = enemiesRandom
+                                dim rotFirst as uinteger = ENEMIES_POOL_ADDRESS + cast(uinteger, enemiesNext) * ENEMY_ROW_SIZE
+                                enemiesNext = enemiesNext + 1
+                                if enemiesRandom < enemiesNext then enemiesRandom = enemiesNext
+                            #else
+                                rotNext = enemiesNext
+                                enemiesNext = enemiesNext + 1
+                            #endif
                         end if
                     #endif
                     if rotNext <> 255 then
                         dim rotSrc as uinteger = ENEMIES_POOL_ADDRESS + cast(uinteger, rotNext) * ENEMY_ROW_SIZE
                         for rotI = 0 to ENEMY_ROW_SIZE - 1
                             POKE enemyPtr + rotI, PEEK(rotSrc + rotI)
+                            #ifdef ENEMIES_ROTATION_RANDOM
+                                #ifdef ENEMIES_ROTATION_ONCE
+                                    POKE rotSrc + rotI, PEEK(rotFirst + rotI)
+                                #endif
+                            #endif
                         next rotI
                         enemiesInitialLife(enemyId) = PEEK(Byte, enemyPtr + ENEMY_ALIVE)
                         POKE Byte enemyPtr + ENEMY_ALIVE, -98

@@ -209,6 +209,11 @@ def getSwordEnabled():
     with open(OUTPUT_FOLDER + "config.bas", "r") as f:
         return "#DEFINE SWORD_ENABLED" in f.read()
 
+def getCrosshairEnabled():
+    """Disparo con mirilla activo (lo decide tiled-build.py: shootingMode crosshair y disparo)."""
+    with open(OUTPUT_FOLDER + "config.bas", "r") as f:
+        return "#DEFINE CROSSHAIR_ENABLED" in f.read()
+
 def getBoomerangEnabled():
     return getShootingMode() in ("boomerang", "boomerang_sword")
 

@@ -281,7 +281,7 @@ class ScreenCanvas(QWidget):
         self.textCache = {}
         self.energyBarChar = barChar("hudEnergyBarChar")
         # ammoDistance: el hueco de la municion es una barra de 3 posiciones
-        self.ammoBar = bool(getGameAttribute("ammoDistance", False, MAPS_FILE))
+        self.ammoBar = bool(getGameAttribute("ammoDistance", False, MAPS_FILE) and not getGameAttribute("ammoMagazine", False, MAPS_FILE))
         self.ammoBarChar = barChar("hudAmmoBarChar")
         self.ammoBarColor = int(getGameAttribute("hudAmmoBarColor", 6, MAPS_FILE) or 0) & 7
         self.ammoBarEmptyColor = int(getGameAttribute("hudAmmoBarEmptyColor", 0, MAPS_FILE) or 0) & 7
@@ -497,7 +497,7 @@ class HudEditor(EditorPage):
         for key in ("energyBar", "enemyEnergyBar"):
             if key in self.widths:
                 self.widths[key] = barLength
-        if "ammo" in self.widths and getGameAttribute("ammoDistance", False, MAPS_FILE):
+        if "ammo" in self.widths and getGameAttribute("ammoDistance", False, MAPS_FILE) and not getGameAttribute("ammoMagazine", False, MAPS_FILE):
             # ammoDistance: la municion es una barra con una posicion por nivel
             levels = int(getGameAttribute("ammoDistanceLevels", 4, MAPS_FILE) or 4)
             self.widths["ammo"] = max(2, min(10, levels))

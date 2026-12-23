@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLineEdit, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
 
@@ -365,7 +365,12 @@ class GameAttributesEditor(EditorPage):
         self.addFooterButton(self.texts["reset"], None, self.resetDefaults, left=True)
 
         self.buildCategoryButtons()
+        # se abre en el ultimo grupo visto, si existe en este proyecto (algunos son de una sola plataforma)
+        last = self.app.app_settings.get("attributes_group")
+        if last in self.categoryButtons:
+            self.selected = last
         self.render()
+        QTimer.singleShot(0, self, lambda: sideScroll.ensureWidgetVisible(self.categoryButtons[self.selected]))
 
     def buildCategoryButtons(self):
         for btn in self.categoryButtons.values():
@@ -393,6 +398,9 @@ class GameAttributesEditor(EditorPage):
 
     def selectCategory(self, key):
         self.selected = key
+        if self.app.app_settings.get("attributes_group") != key:
+            self.app.app_settings["attributes_group"] = key
+            self.app.save_settings()
         self.query = ""
         if self.searchEntry.text():
             self.searchEntry.clear()

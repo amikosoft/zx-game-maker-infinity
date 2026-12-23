@@ -166,7 +166,31 @@
             "boomerang",
             "sword",
             "bullet_sword",
-            "boomerang_sword"
+            "boomerang_sword",
+            "crosshair"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 24,
+        "name": "crosshairSpeed",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "normal",
+            "double"
+        ],
+        "valuesAsFlags": false
+    },
+    {
+        "id": 25,
+        "name": "crosshairPickup",
+        "storageType": "string",
+        "type": "enum",
+        "values": [
+            "player",
+            "crosshair",
+            "both"
         ],
         "valuesAsFlags": false
     },

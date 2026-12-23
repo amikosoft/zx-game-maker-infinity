@@ -69,8 +69,8 @@ IM2_Tick:
     push bc
     push de
 
-#ifdef DEMO_MODE_ENABLED
-    ld hl,(23672)         ; contador FRAMES de la ROM (el modo demo mide el tiempo con el)
+#ifdef FRAMES_COUNTER_ENABLED
+    ld hl,(23672)         ; contador FRAMES de la ROM (modo demo y recarga del cargador, ammoMagazine)
     inc hl
     ld (23672),hl
 #endif

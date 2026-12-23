@@ -63,7 +63,7 @@ Motor para crear juegos de ZX Spectrum 128K y ZX Spectrum Next sin programar: el
 ### Disparo y armas
 
 * Disparo en 8 direcciones (o sólo horizontal en vista lateral)
-* Armas: bala, boomerang, espada, o bala/boomerang que pasa a espada sin munición
+* Armas: bala, boomerang, espada, mirilla, o bala/boomerang que pasa a espada sin munición
 * Item de arma: hay que cogerlo (o comprarlo) para poder disparar
 * Munición, distancia del disparo, balas animadas y colisiones configurables (con el escenario y con las balas enemigas)
 

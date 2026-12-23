@@ -65,6 +65,7 @@ maxEnemiesPerScreen = 3
 # enemigos que puede tener cada pantalla; si es mayor que maxEnemiesPerScreen se muestran a la vez
 # solo maxEnemiesPerScreen y van rotando (al morir uno entra el siguiente de la lista)
 totalEnemiesPerScreen = 0
+enemiesRotationRandom = False
 maxAnimatedTilesPerScreen = 6
 
 animatedTilesMode = "Standar"
@@ -303,6 +304,8 @@ checkpointsEnabled = False
 
 ammo = -1
 ammoIncrement = 10
+ammoMagazine = False      # la municion es un cargador que se recarga solo al vaciarse
+ammoReloadTime = 20       # decimas de segundo que tarda en recargarse
 
 musicEnabled = 0
 musicToggleEnabled = False
@@ -388,6 +391,9 @@ enemiesAlertDistance = 10
 bulletType = 'bullet'
 shootingMode = 'bullet'
 swordFrames = 4
+crosshairSpeed = 'normal'
+crosshairPickup = 'player' # quien coge los items: player, crosshair o both
+crosshairCooldown = 7      # vueltas del juego entre disparos de la mirilla
 weaponNeedsItem = False
 weaponOnce = None   # obsoleto: sustituido por respawnWeapon (ver migracion antes de los indices)
 bulletDisableCollisions = False
@@ -591,6 +597,8 @@ if 'properties' in data:
                 maxEnemiesPerScreen = 8
         elif property['name'] == 'totalEnemiesPerScreen':
             totalEnemiesPerScreen = min(property['value'], 32)
+        elif property['name'] == 'enemiesRotationRandom':
+            enemiesRotationRandom = property['value']
         elif property['name'] == 'spritesWithColors':
             spritesWithColors = 1 if property['value'] else 0
         elif property['name'] == 'backgroundAttribute':
@@ -611,6 +619,10 @@ if 'properties' in data:
             ammo = property['value']
         elif property['name'] == 'ammoIncrement':
             ammoIncrement = property['value']
+        elif property['name'] == 'ammoMagazine':
+            ammoMagazine = property['value']
+        elif property['name'] == 'ammoReloadTime':
+            ammoReloadTime = int(property['value'])
         elif property['name'] == 'musicEnabled':
             musicEnabled = 1 if property['value'] else 0
         elif property['name'] == 'musicToggleEnabled':
@@ -735,6 +747,12 @@ if 'properties' in data:
             shootingMode = property['value']
         elif property['name'] == 'swordFrames':
             swordFrames = int(property['value'])
+        elif property['name'] == 'crosshairSpeed':
+            crosshairSpeed = property['value']
+        elif property['name'] == 'crosshairPickup':
+            crosshairPickup = property['value']
+        elif property['name'] == 'crosshairCooldown':
+            crosshairCooldown = max(2, min(255, int(property['value'])))
         elif property['name'] == 'weaponNeedsItem':
             weaponNeedsItem = property['value']
         elif property['name'] == 'weaponOnce':
@@ -982,9 +1000,25 @@ if 'properties' in data:
     levelsMode = 1 if gameMode in ('levels', 'vertical levels') else 0
     verticalLevels = gameMode == 'vertical levels'
 
+    # cargador: ammo es su capacidad. Los items de arma y de municion quedan desconectados
+    if shooting != 1:
+        ammoMagazine = False
+    if ammoMagazine:
+        if ammo < 1:
+            print("WARNING: ammoMagazine needs ammo greater than 0 (shots of the magazine): using 10")
+            ammo = 10
+        if ammoDistance:
+            print("WARNING: ammoDistance is not compatible with ammoMagazine: it is ignored")
+            ammoDistance = False
+        if weaponNeedsItem:
+            print("WARNING: weaponNeedsItem is not compatible with ammoMagazine: it is ignored")
+            weaponNeedsItem = False
+        coinsForAmmo = 0
+        coinsForWeapon = 0
+
     # modo de disparo: bullet, boomerang, sword, bullet_sword o boomerang_sword (la espada es la bala con
     # velocidad 0; en los combinados se usa cuando no queda municion)
-    if shootingMode not in ('bullet', 'boomerang', 'sword', 'bullet_sword', 'boomerang_sword'):
+    if shootingMode not in ('bullet', 'boomerang', 'sword', 'bullet_sword', 'boomerang_sword', 'crosshair'):
         print("WARNING: unknown shootingMode '" + str(shootingMode) + "': using bullet")
         shootingMode = 'bullet'
     bulletType = 'boomerang' if shootingMode.startswith('boomerang') else 'bullet'
@@ -992,6 +1026,15 @@ if 'properties' in data:
     if swordEnabled and shootingMode != 'sword' and ammo < 0:
         print("WARNING: shootingMode " + shootingMode + " with infinite ammo (-1): the sword is only used without ammo, so it is never used")
         swordEnabled = False
+
+    # mirilla: no hay bala, sus 2 sprites (crosshair.zxp) ocupan el sitio de los de la bala animada
+    crosshairEnabled = shooting == 1 and shootingMode == 'crosshair'
+    if crosshairEnabled:
+        bulletAnimation = 1
+        shootingPreventJump = False # con el disparo pulsado el personaje nunca se mueve ni salta
+        if permanentMovement != 'Disabled':
+            print("WARNING: permanentMovement is not compatible with shootingMode crosshair: it is ignored")
+            permanentMovement = 'Disabled'
 
     # en modo arcade/levels no hay banderas (checkpoints)
     if checkpointsEnabled and (arcadeMode or levelsMode):
@@ -1274,6 +1317,9 @@ if ammoDistance and shooting != 1:
     ammoDistance = False
 if ammoDistance and swordEnabled:
     print("WARNING: ammoDistance is not compatible with the sword (shootingMode): it is ignored")
+    ammoDistance = False
+if ammoDistance and crosshairEnabled:
+    print("WARNING: ammoDistance is not compatible with the crosshair (shootingMode): it is ignored")
     ammoDistance = False
 if ammoDistance and int(bulletDistance) <= 0:
     exitWithErrorMessage("ammoDistance needs bulletDistance greater than 0 (it is the full distance)")
@@ -1641,6 +1687,12 @@ elif ammo > -1:
     configStr += "const INITIAL_AMMO as ubyte = " + str(ammo) + "\n"
     configStr += "dim currentAmmo as ubyte = " + str(ammo) + "\n"
     configStr += "const AMMO_INCREMENT as ubyte = " + str(ammoIncrement) + "\n"
+    if ammoMagazine:
+        configStr += "#DEFINE AMMO_MAGAZINE\n"
+        if arcadeMode or levelsMode:
+            configStr += "#DEFINE AMMO_RELOAD_ON_SCREEN\n"
+        configStr += "const AMMO_RELOAD_FRAMES as uinteger = " + str(max(1, min(13000, ammoReloadTime)) * 5) + "\n"
+        configStr += "dim ammoReloadStart as uinteger = 0\n"
 
 if musicEnabled == 1:
     configStr += "#DEFINE MUSIC_ENABLED\n"
@@ -1773,6 +1825,13 @@ for layer in data['layers']:
                     screenObjects[idx]['weapon'] = 1
                 elif isInTileRange(tile, 'appear', appearTile):
                     hasAppearTiles = True
+
+# la interrupcion de la musica (128/im2.bas) solo cuenta FRAMES si algo mide el tiempo con el
+if demoModeEnabled or ammoMagazine:
+    configStr += "#DEFINE FRAMES_COUNTER_ENABLED\n"
+
+if ammoMagazine and any(objects.get('ammo') or objects.get('weapon') for objects in screenObjects.values()):
+    print("WARNING: there are ammo or weapon tiles in the map but ammoMagazine is enabled: they are ignored")
 
 # tiles appear: solo se ven con la pantalla completada; se comportan segun su zona del tileset (solidos,
 # plataformas o decorado). Al completarla se redibuja la pantalla (quita los bloques enemigos y pinta
@@ -2053,6 +2112,18 @@ if swordEnabled:
         # proyectil + espada (la espada solo se usa sin municion: con municion infinita no hay espada)
         configStr += "#DEFINE SWORD_COMBINED\n"
 
+if crosshairEnabled:
+    configStr += "#DEFINE CROSSHAIR_ENABLED\n"
+    configStr += "const CROSSHAIR_COOLDOWN as ubyte = " + str(crosshairCooldown) + "\n"
+    # el sprite de disparo se ve mientras quede mas espera que esta (la primera mitad, 4 vueltas como mucho)
+    configStr += "const CROSSHAIR_FLASH_END as ubyte = " + str(max(crosshairCooldown - 4, (crosshairCooldown - 1) // 2)) + "\n"
+    if crosshairSpeed == 'double':
+        configStr += "#DEFINE CROSSHAIR_DOUBLE_SPEED\n"
+    if crosshairPickup in ('crosshair', 'both'):
+        configStr += "#DEFINE CROSSHAIR_PICKUP\n"
+        if crosshairPickup == 'crosshair':
+            configStr += "#DEFINE CROSSHAIR_PICKUP_ONLY\n"
+
 # item weapon: sin cogerlo no se puede disparar ni atacar (cualquier arma), y se pierde al morir
 if shooting == 1 and weaponNeedsItem:
     if not weaponTile:
@@ -2257,6 +2328,8 @@ else:
     if enemiesRotation:
         configStr += "#DEFINE ENEMIES_ROTATION_ENABLED\n"
         configStr += "#DEFINE ENEMIES_ROTATION_LOOP\n" if enemiesRespawnInScreen else "#DEFINE ENEMIES_ROTATION_ONCE\n"
+        if enemiesRotationRandom:
+            configStr += "#DEFINE ENEMIES_ROTATION_RANDOM\n"
     if enemiesRespawnInScreen or enemiesRotation:
         configStr += "#DEFINE ENEMIES_RESPAWN_IN_SCREEN_ENABLED\n"
 
